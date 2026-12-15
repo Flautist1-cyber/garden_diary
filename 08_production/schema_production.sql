@@ -174,3 +174,17 @@ CREATE TABLE IF NOT EXISTS feedback (
     created_at TEXT NOT NULL DEFAULT (datetime('now'))
 );
 CREATE INDEX IF NOT EXISTS idx_fb_created ON feedback(created_at);
+
+-- ─── NEW: harvests (Касса урожая, A1) ────────────────────────────────────────
+CREATE TABLE IF NOT EXISTS harvests (
+    id         INTEGER PRIMARY KEY AUTOINCREMENT,
+    plot_id    INTEGER NOT NULL REFERENCES plots(id) ON DELETE CASCADE,
+    crop       TEXT NOT NULL,
+    variety    TEXT,
+    qty_kg     REAL NOT NULL DEFAULT 0,
+    price_kg   REAL,
+    harvest_date TEXT NOT NULL,
+    note       TEXT,
+    created_at TEXT NOT NULL DEFAULT (datetime('now'))
+);
+CREATE INDEX IF NOT EXISTS idx_harv_plot ON harvests(plot_id, harvest_date);
