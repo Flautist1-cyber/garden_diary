@@ -474,6 +474,24 @@ window.__gdErrs=[];
   .stat b{font-size:16px; font-weight:800; color:var(--green-d); margin-top:2px}
   .stat span{font-size:10.5px; color:var(--ink2); margin-top:1px}
   .stat.wide{grid-column:1/-1}
+  /* 📚 База знаний (п.6 ТЗ): под-секции вкладки «Растения» */
+  .ksegs{display:flex; gap:6px; background:#eef0e7; border-radius:13px; padding:4px; margin-bottom:12px}
+  .kseg{flex:1; border:0; background:none; border-radius:10px; padding:9px 4px; font-size:12.5px; font-weight:700;
+    cursor:pointer; font-family:inherit; color:var(--ink2)}
+  .kseg.on{background:#fff; color:var(--green-d); box-shadow:0 1px 4px rgba(34,48,31,.12)}
+  .kcard{background:#fffdf8; border:1px solid var(--line); border-radius:14px; margin-bottom:9px; overflow:hidden}
+  .khead{display:flex; align-items:center; gap:10px; padding:11px 13px; cursor:pointer}
+  .khead .ke{font-size:22px}
+  .khead b{font-size:14px; font-weight:800}
+  .kar{margin-left:auto; color:var(--ink2); transition:.2s}
+  .kcard.open .kar{transform:rotate(180deg)}
+  .kbody{display:none; padding:2px 13px 10px; border-top:1px solid var(--line)}
+  .kcard.open .kbody{display:block}
+  .krow{display:flex; gap:9px; padding:9px 0; border-bottom:1px dashed var(--line)}
+  .krow:last-child{border-bottom:0}
+  .krow i{font-style:normal; font-size:15px}
+  .krow b{display:block; font-size:11px; font-weight:800; color:var(--green-d); text-transform:uppercase; letter-spacing:.4px}
+  .krow span{display:block; font-size:12.5px; color:var(--ink2); line-height:1.45; margin-top:2px}
   .mrow>div{flex:1; min-width:0}
   .mchips{display:flex; gap:6px; flex-wrap:wrap; margin-top:6px}
   .mprev{display:flex; gap:7px; flex-wrap:wrap; margin-top:6px}
@@ -881,6 +899,10 @@ window.__gdErrs=[];
 
     <!-- ================= РАСТЕНИЯ ================= -->
     <section class="screen" id="s-plants">
+      <div class="ksegs" id="plantSecs" role="group" aria-label="Раздел растений">
+        <button class="kseg on" data-psec="mine">🌱 Мои растения</button>
+        <button class="kseg" data-psec="know">📚 База знаний</button>
+      </div>
       <div class="search" id="plantSearchWrap">
         <span aria-hidden="true">🔎</span>
         <input type="search" id="plantSearch" placeholder="Сорт, культура, грядка…" aria-label="Поиск по сортам">
@@ -888,6 +910,7 @@ window.__gdErrs=[];
       </div>
       <div class="chips" id="plantFilters" role="group" aria-label="Фильтр по статусу"></div>
       <div id="plantList"></div>
+      <div id="knowList" style="display:none"></div>
       <div class="sec" id="shopTitle">🛒 Купить в следующем сезоне</div>
       <div class="card" id="shopList"></div>
       <button class="sbtn" id="plantAdd" style="width:100%">＋ Добавить сорт</button>
@@ -2068,8 +2091,73 @@ document.querySelectorAll('#jfilters .chip').forEach(ch=>ch.addEventListener('cl
 function plantStars(n){
   return '<span class="stars">'+'★'.repeat(n)+'<span class="off">'+'★'.repeat(Math.max(0,5-n))+'</span></span>';
 }
+/* =====================================================
+   БАЗА ЗНАНИЙ (п.6 ТЗ)
+   Шесть культур с практикой: посев, уход, что после чего, болезни.
+   Раскрываются по тапу, ищутся тем же полем, что и сорта.
+   ===================================================== */
+const KNOW=[
+  {id:'tom', emo:'🍅', t:'Томат', tag:'рассада → грунт', rows:[
+    ['🌱','Посев и высадка','Рассада — посев 1–20 марта в кассеты. В грунт — 5–10 июня, когда ночью теплее +14 °C.'],
+    ['💧','Полив и подкормка','Раз в 2–3 дня под корень, по листьям не лить. Первая — азотом, при цветении — калием.'],
+    ['🔄','Что после чего','Хорошо после огурца, капусты и бобовых. Плохо после картофеля, перца и после себя же.'],
+    ['🩺','Болезни','Вершинная гниль — нехватка кальция и рывки полива. Фитофтора — проветривать и убирать нижние листья.'] ]},
+  {id:'cuc', emo:'🥒', t:'Огурец', tag:'телица, шпалера', rows:[
+    ['🌱','Посев и высадка','Рассада — 20 апреля – 10 мая, либо сразу в теплицу с 25 мая. Шаг между кустами 35 см.'],
+    ['💧','Полив и подкормка','Тёплая вода каждые 1–2 дня, мульча обязательна. С первой завязи — подкормка еженедельно.'],
+    ['🔄','Что после чего','После томата, капусты и тыквы. Огурец после огурца — только в другой грунт.'],
+    ['🩺','Болезни','Мучнистая роса — от сухого воздуха и сквозняков. Горечь — жара и полив холодной водой.'] ]},
+  {id:'cab', emo:'🎃', t:'Кабачок', tag:'два куста на 6 соток', rows:[
+    ['🌱','Посев и высадка','Рассада 15–25 мая или сразу в лунку при +18 °C. Больше двух кустов не нужно — заглохнет.'],
+    ['💧','Полив и подкормка','Много воды и толстая мульча. Зола и калий раз в 10 дней до сбора.'],
+    ['🔄','Что после чего','После бобовых и капусты. Занимает всю грядку — планируйте заранее.'],
+    ['🩺','Болезни','Мучнистая роса и гниль у основания: не загущать, поливать под корень.'] ]},
+  {id:'str', emo:'🍓', t:'Клубника', tag:'усы → новое место', rows:[
+    ['🌱','Посев и высадка','Усы укореняют в июне–июле, на постоянное место пересаживают в августе.'],
+    ['💧','Полив и подкормка','После сбора обрезать листья и кормить фосфором. Мульча вместо прополки.'],
+    ['🔄','Что после чего','Хорошо после лука, бобовых и бархатцев. Плохо после картофеля и старой клубники.'],
+    ['🩺','Болезни','Серая гниль — загущение. Вертициллёз — менять место на 4 года.'] ]},
+  {id:'herb', emo:'🌿', t:'Зелень и подоконник', tag:'домашний огород', rows:[
+    ['🌱','Посев и высадка','Лук на перо, салат и укроп — посев порциями раз в 2 недели, круглый год.'],
+    ['💧','Полив и подкормка','Свет 12–14 часов с досветкой. Полив сверху, воду в поддоне не оставлять.'],
+    ['🔄','Что после чего','Салат после редиса и шпината. Базилик хорошо живёт рядом с томатом в горшке.'],
+    ['🩺','Болезни','Чёрная ножка — слишком густо. Гниль корней — застой воды: дренаж и проветривание.'] ]},
+  {id:'indo', emo:'🪴', t:'Комнатные', tag:'уход по дням', rows:[
+    ['🌱','Пересадка','Раз в 2 года весной, горшок толще прежнего на 2–3 см. Дренаж обязателен.'],
+    ['💧','Полив и подкормка','Полив после просыха верхних 2 см. Подкормка с марта по сентябрь раз в 2 недели.'],
+    ['🔄','Соседи по подоконнику','Мята и петуния рядом с томатом, базилик — с перцем. Мята отдельно: душит соседей.'],
+    ['🩺','Болезни','Клещ — сухость воздуха. Щитовка — осмотр молодых листьев. Червец — ватный налёт.'] ]}
+];
+function renderKnow(q){
+  const box=$('knowList'); if(!box) return;
+  const s=String(q||'').trim().toLowerCase();
+  const list=KNOW.filter(k=>!s || k.t.toLowerCase().indexOf(s)>=0 || k.tag.toLowerCase().indexOf(s)>=0
+    || k.rows.some(r=>(r[1]+' '+r[2]).toLowerCase().indexOf(s)>=0));
+  box.innerHTML=list.length ? list.map((k,i)=>
+    '<div class="kcard'+(i===0?' open':'')+'" data-k="'+k.id+'">'
+    +'<div class="khead"><span class="ke">'+k.emo+'</span><div class="grow"><b>'+k.t+'</b><div class="ss">'+k.tag+'</div></div><span class="kar">▾</span></div>'
+    +'<div class="kbody">'+k.rows.map(r=>'<div class="krow"><i>'+r[0]+'</i><div><b>'+r[1]+'</b><span>'+r[2]+'</span></div></div>').join('')+'</div></div>'
+  ).join('')
+  : '<div class="note">Ничего не нашлось. Попробуйте «томат», «полив» или «болезни».</div>';
+  box.querySelectorAll('.khead').forEach(h=>h.addEventListener('click',()=>h.parentElement.classList.toggle('open')));
+}
+function setPlantSec(sec){
+  S.psec=sec;
+  document.querySelectorAll('.kseg').forEach(b=>b.classList.toggle('on',b.dataset.psec===sec));
+  const mine=sec==='mine';
+  ['plantSearchWrap','plantFilters','plantList','shopTitle','shopList'].forEach(id=>{
+    const el=$(id); if(el) el.style.display=mine?'':'none';
+  });
+  $('knowList').style.display=mine?'none':'';
+  if(!mine) renderKnow(S.plantQ);
+}
+if($('plantSecs')) $('plantSecs').addEventListener('click',e=>{
+  const b=e.target.closest('.kseg'); if(b) setPlantSec(b.dataset.psec);
+});
+
 function renderPlants(){
   const list=$('plantList'); if(!list) return;
+  if(S.psec==='know') renderKnow(S.plantQ);
   const q=(S.plantQ||'').trim().toLowerCase();
   const hit=v=>(v.name+' '+v.place+' '+v.note+' '+(VAR_STATUS[v.status]||{}).label).toLowerCase().includes(q);
   const fbox=$('plantFilters');

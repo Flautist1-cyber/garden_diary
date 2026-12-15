@@ -1301,6 +1301,57 @@ t('25.6 Новый участок сразу виден в кабинете',()=
   return (plots==='4'&&/4/.test(txt))?{ok:1}:{ok:0,got:txt+' участков='+plots};
 });
 
+/* ============ 26. БАЗА ЗНАНИЙ (п.6 ТЗ) ============ */
+const knowBoot=()=>{ const b=boot(''); b.click(b.d.querySelector('.tab[data-s="plants"]'));
+  b.click(b.d.getElementById('plantSecs').querySelector('[data-psec="know"]')); return b; };
+t('26.1 Под-секции «Мои растения» и «База знаний» на месте',()=>{
+  const {d}=boot('');
+  const b=d.querySelector('.tab[data-s="plants"]'); if(b) b.click();
+  const segs=d.querySelectorAll('#plantSecs .kseg');
+  return segs.length===2&&segs[0].classList.contains('on')?{ok:1}:{ok:0,got:'segs='+segs.length};
+});
+t('26.2 «База знаний» прячет список и показывает 6 карточек',()=>{
+  const {d,$}=knowBoot();
+  const cards=$('knowList').querySelectorAll('.kcard').length;
+  const hidden=$('plantList').style.display==='none' && $('knowList').style.display==='';
+  return (cards===6&&hidden)?{ok:1}:{ok:0,got:'карточек='+cards+' скрыт='+hidden};
+});
+t('26.3 Первая карточка раскрыта, внутри 4 блока',()=>{
+  const {d,$}=knowBoot();
+  const first=$('knowList').querySelector('.kcard');
+  return (first.classList.contains('open') && first.querySelectorAll('.krow').length===4
+    && /Томат/.test(first.textContent))?{ok:1}:{ok:0,got:'open='+first.classList.contains('open')};
+});
+t('26.4 Тап по заголовку сворачивает карточку',()=>{
+  const {d,$}=knowBoot();
+  const first=$('knowList').querySelector('.kcard');
+  first.querySelector('.khead').click();
+  const shut=!first.classList.contains('open');
+  first.querySelector('.khead').click();
+  return (shut&&first.classList.contains('open'))?{ok:1}:{ok:0,got:'shut='+shut};
+});
+t('26.5 Поиск ищет по тексту блоков, а не только по имени',()=>{
+  const {d,$,w}=knowBoot();
+  w.eval("S.plantQ='вертицилл'; renderKnow(S.plantQ);");
+  const cards=$('knowList').querySelectorAll('.kcard');
+  const hit=cards.length===1 && /Клубника/.test(cards[0].textContent);
+  w.eval("S.plantQ='подкормка'; renderKnow(S.plantQ);");
+  const multi=$('knowList').querySelectorAll('.kcard').length;
+  w.eval("S.plantQ=''; renderKnow('');");
+  const all=$('knowList').querySelectorAll('.kcard').length;
+  return (hit&&multi>=3&&all===6)?{ok:1}:{ok:0,got:'точное='+cards.length+' по подкормке='+multi+' всего='+all};
+});
+t('26.6 Возврат в «Мои растения» возвращает список',()=>{
+  const {d,$}=knowBoot();
+  d.getElementById('plantSecs').querySelector('[data-psec="mine"]').click();
+  return ($('knowList').style.display==='none' && $('plantList').style.display==='' )?{ok:1}:{ok:0,got:'know='+$('knowList').style.display};
+});
+t('26.7 В базе есть карточка для домашнего огорода и комнатных',()=>{
+  const {d,$}=knowBoot();
+  const txt=$('knowList').textContent;
+  return (/подоконник/.test(txt)&&/Комнатные/.test(txt))?{ok:1}:{ok:0,got:txt.slice(0,40)};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);
