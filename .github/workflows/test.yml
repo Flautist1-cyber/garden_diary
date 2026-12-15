@@ -1,0 +1,98 @@
+name: Tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  prototype:
+    name: Прототип (jsdom)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Установить зависимости
+        working-directory: 03_prototype/qa
+        run: npm ci || npm install
+
+      - name: Запустить тесты
+        working-directory: 03_prototype/qa
+        run: node test_suite.js
+
+  backend:
+    name: Бэкенд (urllib)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Запустить тесты
+        working-directory: 07_backend
+        run: python3 test_api.py
+
+  production:
+    name: Production (auth+media+sync)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Проверить синтаксис server.py
+        working-directory: 08_production
+        run: python3 -m py_compile server.py
+
+      - name: Запустить тесты (51/51)
+        working-directory: 08_production
+        run: python3 test_prod.py
+
+  lint:
+    name: Статика
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+
+      - name: Проверить синтаксис server.py (MVP)
+        working-directory: 07_backend
+        run: python3 -m py_compile server.py
+
+      - name: Проверить синтаксис test_api.py
+        working-directory: 07_backend
+        run: python3 -m py_compile test_api.py
+
+      - name: Проверить синтаксис server.py (Production)
+        working-directory: 08_production
+        run: python3 -m py_compile server.py
+
+      - name: Проверить синтаксис test_prod.py
+        working-directory: 08_production
+        run: python3 -m py_compile test_prod.py
+
+      - name: Проверить index.html (базовые id)
+        working-directory: 03_prototype
+        run: |
+          for id in syncBtn syncModal syncUrl syncUser syncPass syncUp syncDown syncClose syncStatus; do
+            grep -q "id=\"$id\"" index.html || { echo "❌ Нет id=$id"; exit 1; }
+          done
+          echo "✅ Все sync-id найдены"
+
+      - name: Проверить sw.js и manifest.json
+        working-directory: 03_prototype
+        run: |
+          test -f sw.js && echo "✅ sw.js" || { echo "❌ sw.js"; exit 1; }
+          test -f manifest.json && echo "✅ manifest.json" || { echo "❌ manifest.json"; exit 1; }

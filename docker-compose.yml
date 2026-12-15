@@ -1,0 +1,115 @@
+# ============================================================
+#  «Электронный дневник садовода» — Docker Compose
+#
+#  dev:    docker compose up backend              — MVP-бэкенд (8765)
+#  prod:   docker compose up backend-prod         — Production (8770)
+#  full:   docker compose --profile full up       — всё + PostgreSQL
+#  test:   docker compose --profile test up       — прогон тестов
+# ============================================================
+
+services:
+  # ── MVP-бэкенд (Python stdlib + SQLite, 8 таблиц) ──
+  backend:
+    build:
+      context: ./07_backend
+      dockerfile: Dockerfile
+    container_name: garden-backend
+    ports:
+      - "8765:8765"
+    volumes:
+      - garden-data:/data
+    environment:
+      - GD_DB=/data/garden.db
+      - GD_QUIET=1
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8765/api/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # ── Production-бэкенд (Python stdlib + SQLite, 12 таблиц) ──
+  backend-prod:
+    build:
+      context: ./08_production
+      dockerfile: Dockerfile
+    container_name: garden-backend-prod
+    ports:
+      - "8770:8770"
+    volumes:
+      - garden-prod-data:/data
+    environment:
+      - GD_QUIET=1
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python3", "-c",
+             "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8770/api/health')"]
+      interval: 10s
+      timeout: 3s
+      retries: 3
+
+  # ── PostgreSQL (продакшен-схема, 38 таблиц) ──
+  pg:
+    image: postgres:15-alpine
+    container_name: garden-pg
+    profiles: [full]
+    ports:
+      - "5432:5432"
+    environment:
+      POSTGRES_DB: garden_diary
+      POSTGRES_USER: garden
+      POSTGRES_PASSWORD: garden2026
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./01_schema/schema.sql:/docker-entrypoint-initdb.d/01_schema.sql:ro
+      - ./01_schema/seed.sql:/docker-entrypoint-initdb.d/02_seed.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U garden -d garden_diary"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
+  # ── Тесты (одноразовый прогон) ──
+  test-prototype:
+    image: node:20-slim
+    container_name: garden-test-proto
+    profiles: [test]
+    working_dir: /app
+    volumes:
+      - ./03_prototype:/app
+    command: >
+      sh -c "npm test"
+    depends_on:
+      - backend
+
+  test-backend:
+    image: python:3.12-slim
+    container_name: garden-test-api
+    profiles: [test]
+    working_dir: /app
+    volumes:
+      - ./07_backend:/app
+    command: >
+      sh -c "python3 test_api.py"
+    depends_on:
+      backend:
+        condition: service_healthy
+
+  test-production:
+    image: python:3.12-slim
+    container_name: garden-test-prod
+    profiles: [test]
+    working_dir: /app
+    volumes:
+      - ./08_production:/app
+    command: >
+      sh -c "python3 test_prod.py"
+    depends_on:
+      backend-prod:
+        condition: service_healthy
+
+volumes:
+  garden-data:
+  garden-prod-data:
+  pg-data:

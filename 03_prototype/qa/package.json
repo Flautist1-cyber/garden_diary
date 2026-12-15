@@ -1,0 +1,11 @@
+{
+  "name": "qa",
+  "version": "1.0.0",
+  "description": "QA-сбйт дневника садовода: 83 jsdom-теста",
+  "main": "test_suite.js",
+  "scripts": {
+    "test": "node test_suite.js"
+  },
+  "keywords": [],
+  "type": "commonjs"
+}

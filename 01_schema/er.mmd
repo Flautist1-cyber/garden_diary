@@ -1,0 +1,69 @@
+%% ER-модель «Электронный дневник садовода» (mermaid-источник; графика — er_diagram.png)
+%% Рендер: mermaid.live или npx @mermaid-js/mermaid-cli -i er.mmd -o er.svg
+erDiagram
+  users { uuid id PK, text name, text email, text region, jsonb settings }
+  plots { uuid id PK, uuid user_id FK, text name, text climate_zone, privacy_level privacy, boolean is_default }
+  plot_objects { uuid id PK, uuid plot_id FK, uuid zone_id FK, object_type type, text name, boolean is_active }
+  plants { bigint id PK, bigint family_id FK, text name, plant_category category, smallint nitrogen_group }
+  plant_varieties { uuid id PK, bigint plant_id FK, text name, uuid created_by }
+  plantings { uuid id PK, uuid plot_id FK, uuid object_id FK, bigint plant_id FK, uuid variety_id FK, date sow_date, date transplant_date, planting_status status, int season_year }
+  care_events { uuid id PK, uuid planting_id FK, uuid instance_id FK, uuid task_id FK, care_type type, timestamptz event_date }
+  tasks { uuid id PK, uuid user_id FK, uuid plot_id FK, uuid planting_id FK, text title, date due_date, task_status status, jsonb recurrence }
+  posts { uuid id PK, uuid author_id FK, text body_md, privacy_level visibility, text share_token }
+  media { uuid id PK, media_owner owner_type, uuid owner_id, media_kind kind, text s3_key, date taken_date }
+
+  users ||--o{ plots : "владеет"
+  plots ||--o{ zones : "зоны"
+  plots ||--o{ plot_objects : "объекты"
+  zones ||--o{ plot_objects : "в зоне"
+  users ||--o{ tasks : "задачи"
+  plots ||--o{ tasks : "на участке"
+  task_templates ||--o{ tasks : "шаблон"
+  tasks ||--o{ care_events : "завершена"
+  plantings ||--o{ care_events : "уход"
+  plant_instances ||--o{ care_events : "уход"
+  plot_objects ||--o{ care_events : "объект"
+  plot_objects ||--o{ plantings : "грядка"
+  plants ||--o{ plantings : "культура"
+  plant_varieties ||--o{ plantings : "сорт"
+  plant_families ||--o{ plants : "семейство"
+  plants ||--o{ plant_varieties : "сорта"
+  plantings ||--o{ harvests : "урожай"
+  plant_instances ||--o{ harvests : "урожай"
+  plot_objects ||--o{ plant_instances : "деревья"
+  plants ||--o{ plant_instances : "вид"
+  plant_varieties ||--o{ plant_instances : "сорт"
+  plantings ||--o{ journal_entries : "о посадке"
+  plot_objects ||--o{ journal_entries : "о грядке"
+  plot_objects ||--o{ bed_plans : "план грядки"
+  plants ||--o{ bed_plans : "культура"
+  users ||--o{ catalog_entries : "каталог"
+  plants ||--o{ catalog_entries : "культура"
+  plant_varieties ||--o{ catalog_entries : "сорт"
+  plants ||--o{ plant_threats : ""
+  threats ||--o{ plant_threats : ""
+  threats ||--o{ agrochemical_threats : ""
+  agrochemicals ||--o{ agrochemical_threats : ""
+  plants ||--o{ agrochemical_crops : ""
+  agrochemicals ||--o{ agrochemical_crops : ""
+  fertilizers ||--o{ fertilizer_compatibility : "a < b"
+  fertilizers ||--o{ care_events : "препарат"
+  agrochemicals ||--o{ care_events : "препарат"
+  article_categories ||--o{ articles : "категория"
+  articles ||--o{ article_links : ""
+  users ||--o{ posts : "автор"
+  post_topics ||--o{ posts : "тема"
+  plots ||--o{ posts : "участок"
+  journal_entries |o--o| posts : "источник"
+  posts ||--o{ comments : ""
+  comments ||--o{ reactions : ""
+  posts ||--o{ reactions : ""
+  users ||--o{ follows : "подписчик"
+  users ||--o{ follows : "автор"
+  users ||--o{ saved_posts : ""
+  posts ||--o{ saved_posts : ""
+  users ||--o{ push_tokens : "устройства"
+  users ||--o{ notifications : ""
+  users ||--o{ user_devices : "синк"
+  users ||--o{ data_exports : ""
+  users ||--o{ goals : "цели"

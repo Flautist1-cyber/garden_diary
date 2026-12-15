@@ -1,0 +1,14 @@
+# бэкапы прототипа (не часть сайта)
+03_prototype/index_backup*.html
+# QA
+03_prototype/qa/node_modules/
+03_prototype/qa/test_suite_backup.js
+03_prototype/qa/pres_shots/
+# бэкенд
+07_backend/__pycache__/
+*.pyc
+# системное
+.DS_Store
+._*
+03_prototype/qa/node_modules
+03_prototype/qa/phase2/

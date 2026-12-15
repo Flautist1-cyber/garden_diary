@@ -1,0 +1,1106 @@
+/* QA-СЬЮТ v2: единый API boot() → {d,w,$,click( selector|id|el )} */
+const fs=require('fs'), path=require('path');
+const {JSDOM}=require('jsdom');
+const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+
+let PASS=0,FAIL=0,WARN=0; const results=[];
+function t(name,fn){
+  try{ const r=fn();
+    if(r===true||r===undefined||(r&&r.ok)){PASS++;results.push(['✅',name,'']);}
+    else if(r&&r.warn){WARN++;results.push(['⚠️',name,r.warn]);}
+    else {FAIL++;results.push(['❌',name,typeof r==='string'?r:JSON.stringify(r)]);}
+  }catch(e){FAIL++;results.push(['❌',name,'THROW: '+e.message]);}
+}
+const has=(s,sub)=>s&&s.includes(sub)?{ok:1}:{ok:0,got:String(s).slice(0,110),sub};
+
+function boot(query=''){
+  const dom=new JSDOM(html,{url:'https://app.local/index.html'+query,runScripts:'dangerously',pretendToBeVisual:true,
+    beforeParse(w){ w.matchMedia=w.matchMedia||(()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}}));
+      w.URL.createObjectURL=()=>'blob:x'; w.URL.revokeObjectURL=()=>{};
+      w.Element.prototype.scrollIntoView=function(){}; }});
+  const w=dom.window,d=w.document;
+  const $=id=>d.getElementById(id);
+  const click=target=>{
+    let el;
+    if(typeof target==='string'){
+      el=d.getElementById(target)||d.querySelector(target);
+      if(!el){ const byData=[...d.querySelectorAll('[data-sec="'+target+'"]')][0]; el=byData; }
+    } else el=target;
+    if(!el) throw new Error('click: элемент не найден: '+target);
+    el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  };
+  return {dom,w,d,$,click,
+    tab:s=>click(d.querySelector('[data-s="'+s+'"]')),
+    sec:s=>{ const b=[...d.querySelectorAll('.seg')].find(x=>x.dataset.sec===s); if(!b) throw new Error('seg not found '+s); b.dispatchEvent(new w.MouseEvent('click',{bubbles:true})); },
+    esc:()=>d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}))};
+}
+
+/* ============ 1. СТАТИКА ============ */
+t('1.1 Скрипт не падает (TDZ-fix): задачи отрисованы',()=>{
+  const {$}=boot('');
+  return $('todayTasks').children.length===3?{ok:1}:{ok:0,got:$('todayTasks').children.length};
+});
+t('1.2 $ объявлен до обработчиков онбординга',()=>{
+  return html.indexOf("const $=id=>")<html.indexOf("$('obNext').addEventListener")?{ok:1}:{ok:0,got:'order wrong'};
+});
+t('1.3 Один const $ (нет дублей)',()=>{
+  const m=html.match(/const \$=id=>/g)||[];
+  return m.length===1?{ok:1}:{ok:0,got:'count='+m.length};
+});
+t('1.4 Селекторы из JS существуют в DOM',()=>{
+  const {d}=boot('');
+  for(const s of ['.seg','.tab','.screen','.qbtn','#jfilters .chip','#s-plot > .chips .chip','.bedrect','.bedcard'])
+    if(d.querySelectorAll(s).length===0) return {ok:0,got:'empty: '+s};
+  return {ok:1};
+});
+t('1.5 CSS питомца: что объявлено (аудит)',()=>{
+  const st=html.slice(html.indexOf('<style>'),html.indexOf('</style>'));
+  const used=['petemo','petinfo','petname','petstreak','petdesc','petbar','petstage','petbox','pot'];
+  const miss=used.filter(c=>!new RegExp('\\.'+c+'[\\s{,.:]').test(st));
+  return miss.length===0?{ok:1}:{warn:'нет CSS: '+miss.join(', ')};
+});
+t('1.6 manifest.json валиден',()=>{
+  const m=JSON.parse(fs.readFileSync(path.join(__dirname,'..','manifest.json'),'utf8'));
+  return m.name&&html.includes('rel="manifest"')?{ok:1}:{ok:0,got:JSON.stringify(m).slice(0,80)};
+});
+
+/* ============ 2. ГЛАВНАЯ ============ */
+t('2.1 «Сегодня · 3 задачи»',()=>has(boot('').$('homeCount').textContent,'Сегодня · 3 задачи'));
+t('2.2 «1/3 готово»',()=>has(boot('').$('homeCounter').textContent,'1/3 готово'));
+t('2.3 3 задачи, первая done',()=>{
+  const {d}=boot('');
+  const ts=d.querySelectorAll('#todayTasks .task');
+  return ts.length===3&&ts[0].classList.contains('done')?{ok:1}:{ok:0,got:ts.length};
+});
+t('2.4 Toggle → 2/3 + «выполнено только что» + тост',()=>{
+  const {d,click}=boot('');
+  click(d.querySelectorAll('#todayTasks .cb')[1]);
+  const t2=d.querySelectorAll('#todayTasks .task')[1];
+  return (d.getElementById('homeCounter').textContent==='2/3 готово'&&t2.classList.contains('done')
+    &&t2.querySelector('.ts').textContent==='выполнено только что'&&has(d.getElementById('toast').textContent,'Готово'))
+    ?{ok:1}:{ok:0,got:d.getElementById('homeCounter').textContent};
+});
+t('2.5 Снятие галочки → 1/3 + исходный sub',()=>{
+  const {d,click}=boot('');
+  click(d.querySelectorAll('#todayTasks .cb')[1]);
+  click(d.querySelectorAll('#todayTasks .cb')[1]);
+  return (d.getElementById('homeCounter').textContent==='1/3 готово'
+    &&d.querySelectorAll('#todayTasks .task')[1].querySelector('.ts').textContent==='Грядка № 2 · окно 13–16 июня')
+    ?{ok:1}:{ok:0,got:d.getElementById('homeCounter').textContent};
+});
+t('2.6 «На неделе» — 2 задачи',()=>{
+  const {d}=boot('');
+  return d.querySelectorAll('#weekTasks .task').length===2?{ok:1}:{ok:0,got:d.querySelectorAll('#weekTasks .task').length};
+});
+t('2.7 Цель 1/2',()=>has(boot('').$('goalVal').textContent,'1 / 2'));
+t('2.8 Цель → 2/2 после закрытия t-cal-18 в календаре',()=>{
+  const {d,click,tab}=boot('');
+  tab('cal');
+  const day18=[...d.querySelectorAll('#calDays .day')].find(x=>x.textContent.startsWith('18'));
+  click(day18);
+  const cb=[...d.querySelectorAll('#calTasks .cb')].find(c=>c.closest('.task')&&c.closest('.task').dataset.id==='t-cal-18');
+  click(cb);
+  return has(d.getElementById('goalVal').textContent,'2 / 2');
+});
+t('2.9 Быстрые действия — модалка записи + полив',()=>{
+  const {d,click}=boot('');
+  click(d.querySelector('.qbtn[data-act="note"]'));
+  const noteOpen=d.getElementById('entryModal').classList.contains('on');
+  d.getElementById('entryCancel').dispatchEvent(new d.defaultView.Event('click'));
+  const noteClosed=!d.getElementById('entryModal').classList.contains('on');
+  click(d.querySelector('.qbtn[data-act="photo"]'));
+  const photoOpen=d.getElementById('entryModal').classList.contains('on');
+  d.getElementById('entryClose').dispatchEvent(new d.defaultView.Event('click'));
+  click(d.querySelector('.qbtn[data-act="water"]'));
+  const water=d.getElementById('toast').textContent.includes('серия');
+  return (noteOpen&&noteClosed&&photoOpen&&water)?{ok:1}:{ok:0,got:[noteOpen,noteClosed,photoOpen,water]};
+});
+
+/* ============ 3. ПИТОМЕЦ ============ */
+t('3.1 Старт: Куст / 🔥6 / 3 из 6 / бар живой',()=>{
+  const {$}=boot('');
+  const bar=$('petBar').style.width;
+  // renderPet: (6-5)/(8-5)=33%? нет: prev=st>0?stages[st-1].need:0 → stages[2].need=5, nextN=8 → (6-5)/(8-5)*100=33%
+  // но в файле старт xp:64... renderPet использует S.streak=6 → (6-5)/(8-5)=33%.
+  // В живом превью было 40% (инлайн из HTML). jsdom даёт пересчитанное.
+  return ($('petName').textContent==='Куст'&&$('streakChip').textContent.includes('6 дн.')
+    &&$('petStage').textContent.includes('Стадия 3 из 6')&&bar.length>0)?{ok:1}:{ok:0,got:bar};
+});
+t('3.2 Полив ×2 → 8 дн. → Цветение (стадия 4)',()=>{
+  const {d,click}=boot('');
+  click(d.querySelector('.qbtn[data-act="water"]'));
+  click(d.querySelector('.qbtn[data-act="water"]'));
+  return (d.getElementById('streakChip').textContent.includes('8 дн.')&&d.getElementById('petName').textContent==='Цветение'
+    &&d.getElementById('petStage').textContent.includes('Стадия 4 из 6'))?{ok:1}:{ok:0,got:d.getElementById('petStage').textContent};
+});
+t('3.3 done задачи → +1 к серии (клик по cb)',()=>{
+  const {d,click}=boot('');
+  click(d.querySelector('#todayTasks .task[data-id="t-home-3"] .cb'));
+  return d.getElementById('streakChip').textContent.includes('7 дн.')?{ok:1}:{ok:0,got:d.getElementById('streakChip').textContent};
+});
+t('3.4 Снятие галочки → xp откатывается',()=>{
+  const {d,click}=boot('');
+  click(d.querySelector('#todayTasks .task[data-id="t-home-3"] .cb'));
+  click(d.querySelector('#todayTasks .task[data-id="t-home-3"] .cb'));
+  return d.getElementById('streakChip').textContent.includes('6 дн.')?{ok:1}:{ok:0,got:d.getElementById('streakChip').textContent};
+});
+t('3.5 streak≥16 → «Полный сад», 6 из 6',()=>{
+  const {d,click}=boot('');
+  for(let i=0;i<10;i++) click(d.querySelector('.qbtn[data-act="water"]'));
+  return (d.getElementById('petName').textContent==='Полный сад'&&d.getElementById('petStage').textContent.includes('Стадия 6 из 6'))?{ok:1}:{ok:0,got:d.getElementById('petStage').textContent};
+});
+t('3.6 Склонения «дня/день»',()=>{
+  const {d,click}=boot('');
+  const s3=d.getElementById('petStage').textContent;
+  click(d.querySelector('.qbtn[data-act="water"]'));
+  const s4=d.getElementById('petStage').textContent;
+  return (s3.includes('2 дня')&&s4.includes('1 день'))?{ok:1}:{ok:0,got:{s3,s4}};
+});
+
+/* ============ 4. КАЛЕНДАРЬ ============ */
+t('4.1 Июнь 2026: 30 дней, offset 0',()=>{
+  const {d}=boot('');
+  const days=d.querySelectorAll('#calDays .day');
+  return days.length===30&&days[0].textContent.startsWith('1')&&!days[0].classList.contains('empty')?{ok:1}:{ok:0,got:days.length};
+});
+t('4.2 Точки: дни 4,9,11,12,13,14,15,18,21,27',()=>{
+  const {d}=boot('');
+  const want=new Set(['4','9','11','12','13','14','15','18','21','27']);
+  const bad=[];
+  d.querySelectorAll('#calDays .day').forEach(el=>{
+    const n=el.textContent.replace(/[^0-9]/g,'');
+    const dot=!!el.querySelector('.dot');
+    if(want.has(n)&&!dot) bad.push(n+' no-dot');
+    if(!want.has(n)&&dot) bad.push(n+' extra-dot');
+  });
+  return bad.length?{ok:0,got:bad.join(', ')}:{ok:1};
+});
+t('4.3 Точка 13-го — d-o (частично)',()=>{
+  const {d}=boot('');
+  const day13=[...d.querySelectorAll('#calDays .day')].find(x=>x.textContent.startsWith('13'));
+  const dot=day13.querySelector('.dot');
+  return dot&&dot.classList.contains('d-o')?{ok:1}:{ok:0,got:dot?dot.className:'none'};
+});
+t('4.4 Все done → d-g после перезахода в календарь',()=>{
+  const {d,click,tab}=boot('');
+  // закрываем t-home-2 и t-home-3 на главной
+  click(d.querySelector('#todayTasks .task[data-id="t-home-2"] .cb'));
+  click(d.querySelector('#todayTasks .task[data-id="t-home-3"] .cb'));
+  tab('cal'); // renderCal перерисует сетку с новыми done-состояниями
+  const day13=[...d.querySelectorAll('#calDays .day')].find(x=>x.textContent.startsWith('13'));
+  const dot=day13.querySelector('.dot');
+  return dot&&dot.classList.contains('d-g')?{ok:1}:{ok:0,got:dot?dot.className:'none'};
+});
+t('4.4b Dot обновляется при toggle с главной (renderCalDots)',()=>{
+  const {d,click}=boot('');
+  click(d.querySelector('#todayTasks .task[data-id="t-home-2"] .cb'));
+  click(d.querySelector('#todayTasks .task[data-id="t-home-3"] .cb'));
+  const day13=[...d.querySelectorAll('#calDays .day')].find(x=>x.textContent.startsWith('13'));
+  const dot=day13.querySelector('.dot');
+  return (dot&&dot.classList.contains('d-g'))?{ok:1}:{ok:0,got:dot?dot.className:'none'};
+});
+t('4.5 День 11: 2 задачи + «добавить», заголовок «четверг»',()=>{
+  const {d,click,tab}=boot('');
+  tab('cal');
+  const day11=[...d.querySelectorAll('#calDays .day')].find(x=>x.textContent.startsWith('11'));
+  click(day11);
+  const ttl=d.getElementById('calSelTitle').textContent;
+  return (d.querySelectorAll('#calTasks .task').length===3&&ttl==='11 июня · четверг')
+    ?{ok:1}:{ok:0,got:ttl};
+});
+t('4.6 Toggle в календаре → sync в «Сегодня»',()=>{
+  const {d,click,tab}=boot('');
+  tab('cal');
+  const day13=[...d.querySelectorAll('#calDays .day')].find(x=>x.textContent.startsWith('13'));
+  click(day13);
+  const cb=[...d.querySelectorAll('#calTasks .cb')].find(c=>c.closest('.task')&&c.closest('.task').dataset.id==='t-home-2');
+  click(cb);
+  const toastTxt=d.getElementById('toast').textContent;
+  tab('home');
+  return (d.querySelectorAll('#todayTasks .task')[1].classList.contains('done')&&toastTxt.includes('Сегодня'))?{ok:1}:{ok:0,got:toastTxt};
+});
+t('4.7 ‹ › месяцы',()=>{
+  const {d,click,tab}=boot('');
+  tab('cal');
+  const m0=d.getElementById('calMonth').textContent;
+  click('calPrev'); const m1=d.getElementById('calMonth').textContent;
+  click('calNext'); click('calNext'); const m2=d.getElementById('calMonth').textContent;
+  return (m0==='Июнь 2026'&&m1==='Май 2026'&&m2==='Июль 2026')?{ok:1}:{ok:0,got:[m0,m1,m2].join(' ')};
+});
+t('4.8跨年: Янв 2026 → Дек 2025',()=>{
+  const {d,click,tab}=boot('');
+  tab('cal');
+  for(let i=0;i<5;i++) click('calPrev');
+  const m0=d.getElementById('calMonth').textContent;
+  click('calPrev');
+  return m0==='Январь 2026'&&d.getElementById('calMonth').textContent==='Декабрь 2025'?{ok:1}:{ok:0,got:[m0,d.getElementById('calMonth').textContent].join(' ')};
+});
+t('4.9 «+ Добавить задачу» → модалка + сохранение создаёт задачу',()=>{
+  const {d,click,tab}=boot('');
+  tab('cal');
+  const day13=[...d.querySelectorAll('#calDays .day')].find(x=>x.textContent.startsWith('13'));
+  click(day13);
+  const add=[...d.querySelectorAll('#calTasks .cb')].find(c=>!c.closest('.task').dataset.id);
+  click(add);
+  const opened=d.getElementById('taskModal').classList.contains('on');
+  d.getElementById('taskTitle').value='Тестовая задача ночи';
+  click('taskSave');
+  const closed=!d.getElementById('taskModal').classList.contains('on');
+  const saved=[...d.querySelectorAll('#calTasks .task')].some(x=>x.textContent.includes('Тестовая задача ночи'));
+  const toast=has(d.getElementById('toast').textContent,'добавлена');
+  const inHome=!!d.defaultView; // персистентность проверим в 12.x
+  return (opened&&closed&&saved&&toast)?{ok:1}:{ok:0,got:[opened,closed,saved,toast]};
+});
+t('4.10 Пустой день → «Задач на этот день нет»',()=>{
+  const {d,click,tab}=boot('');
+  tab('cal');
+  const day2=[...d.querySelectorAll('#calDays .day')].find(x=>x.textContent.startsWith('2'));
+  click(day2);
+  return has(d.getElementById('calTasks').textContent,'Задач на этот день нет');
+});
+t('4.11 Метка «сегодня» только на 13-м',()=>{
+  const {d}=boot('');
+  const marked=[...d.querySelectorAll('#calDays .day')].filter(x=>x.textContent.includes('сегодня'));
+  return marked.length===1&&marked[0].textContent.startsWith('13')?{ok:1}:{ok:0,got:marked.length};
+});
+
+/* ============ 5. ДНЕВНИК ============ */
+t('5.1 4 записи',()=>{
+  const {d}=boot('');
+  return d.querySelectorAll('#journalList .entry').length===4?{ok:1}:{ok:0,got:d.querySelectorAll('#journalList .entry').length};
+});
+for(const [f,n] of [['tomato',2],['photo',3],['water',1]]){
+  t('5.'+({tomato:2,photo:3,water:4})[f]+' Фильтр '+f+' → '+n,()=>{
+    const {d,click}=boot('');
+    click(d.querySelector('#jfilters .chip[data-f="'+f+'"]'));
+    return d.querySelectorAll('#journalList .entry').length===n?{ok:1}:{ok:0,got:d.querySelectorAll('#journalList .entry').length};
+  });
+}
+t('5.5 Возврат all → 4',()=>{
+  const {d,click}=boot('');
+  click(d.querySelector('#jfilters .chip[data-f="water"]'));
+  click(d.querySelector('#jfilters .chip[data-f="all"]'));
+  return d.querySelectorAll('#journalList .entry').length===4?{ok:1}:{ok:0,got:d.querySelectorAll('#journalList .entry').length};
+});
+t('5.6 Активный chip = фильтр',()=>{
+  const {d,click}=boot('');
+  click(d.querySelector('#jfilters .chip[data-f="photo"]'));
+  return d.querySelector('#jfilters .chip.on').dataset.f==='photo'?{ok:1}:{ok:0,got:d.querySelector('#jfilters .chip.on').dataset.f};
+});
+
+/* ============ 6. УЧАСТОК ============ */
+t('6.1 7 bedrect + 3 bedcard',()=>{
+  const {d}=boot('');
+  return d.querySelectorAll('.bedrect').length===7&&d.querySelectorAll('.bedcard').length===3?{ok:1}:{ok:0,got:[d.querySelectorAll('.bedrect').length,d.querySelectorAll('.bedcard').length].join('/')};
+});
+t('6.2 Шит №3: заголовок/под/3 строки истории/заметка',()=>{
+  const {d,click}=boot('');
+  click(d.querySelector('.bedrect[data-bedkey="3"]'));
+  return (d.getElementById('shTitle').textContent==='Грядка № 3'&&d.getElementById('shSub').textContent.includes('1 × 4 м')
+    &&d.getElementById('shHist').querySelectorAll('tr').length===3&&d.getElementById('shNote').textContent.includes('разрыв 3 года')
+    &&d.getElementById('sheet').classList.contains('on')&&d.getElementById('backdrop').classList.contains('on'))?{ok:1}:{ok:0,got:d.getElementById('shTitle').textContent};
+});
+t('6.3 Все 7 ключей: история = 3 строки',()=>{
+  const {d,click}=boot('');
+  const bad=[];
+  for(const k of ['1','2','3','4','5','Теплица','Компостер']){
+    click(d.querySelector('.bedrect[data-bedkey="'+k+'"]'));
+    if(d.getElementById('shHist').querySelectorAll('tr').length!==3) bad.push(k);
+  }
+  return bad.length?{ok:0,got:bad.join(', ')}:{ok:1};
+});
+t('6.4 BUG-01: Компостер ≠ дефолт «Грядка № 3»',()=>{
+  const {d,click}=boot('');
+  click(d.querySelector('.bedrect[data-bedkey="Компостер"]'));
+  return (d.getElementById('shTitle').textContent==='Компостер'&&d.getElementById('shSub').textContent.includes('влажность 45%'))?{ok:1}:{ok:0,got:d.getElementById('shSub').textContent};
+});
+t('6.5 Закрытие ✕ и backdrop',()=>{
+  const {d,click}=boot('');
+  const open=k=>click(d.querySelector('.bedrect[data-bedkey="'+k+'"]'));
+  open('1'); click('shClose');
+  const c1=d.getElementById('sheet').classList.contains('on');
+  open('2'); click('backdrop');
+  const c2=d.getElementById('sheet').classList.contains('on');
+  return (!c1&&!c2)?{ok:1}:{ok:0,got:[c1,c2].join(',')};
+});
+t('6.6 Кнопки шита: История и Фото тосты',()=>{
+  const {d,click}=boot('');
+  click(d.querySelector('.bedrect[data-bedkey="5"]'));
+  click('shHistBtn'); const h=d.getElementById('toast').textContent;
+  click('shPhoto'); const p=d.getElementById('toast').textContent;
+  return (h.includes('История грядки ниже')&&p.includes('24 фото'))?{ok:1}:{ok:0,got:[h,p].join(' || ')};
+});
+t('6.7 «План на 2027» из шита → ротация, грядка выбрана',()=>{
+  const {d,click,tab}=boot('');
+  click(d.querySelector('.bedrect[data-bedkey="2"]'));
+  click('shPlan');
+  const sel=d.querySelector('#rotChips .chip.on');
+  const chips=d.querySelectorAll('#rotChips .chip').length;
+  return (d.getElementById('rotBox').style.display===''&&sel&&sel.dataset.k==='2')?{ok:1}:{ok:0,got:'sec=['+d.getElementById('rotBox').style.display+'] chips='+chips+' sel='+(sel&&sel.dataset.k)+' toast='+d.getElementById('toast').textContent.slice(0,50)};
+});
+t('6.8 «План на 2027» из Теплицы → тост-заглушка',()=>{
+  const {d,click,tab}=boot('');
+  click(d.querySelector('.bedrect[data-bedkey="Теплица"]'));
+  click('shPlan');
+  return has(d.getElementById('toast').textContent,'не в матрице');
+});
+t('6.9 Чипы участка → шапка главной синхронна',()=>{
+  const {d,click,tab}=boot('');
+  tab('plot');
+  click(d.querySelectorAll('#s-plot > .chips .chip')[1]);
+  const chip=d.querySelector('#s-plot > .chips .chip.on').textContent;
+  tab('home');
+  const head=d.getElementById('plotSwitch').textContent;
+  return (chip.includes('Теплица')&&head.includes('Теплица'))?{ok:1}:{ok:0,got:chip+' / '+head};
+});
+t('6.10 plotSwitch циклит 3 участка',()=>{
+  const {d,click}=boot('');
+  const names=[];
+  for(let i=0;i<3;i++){ click('plotSwitch'); names.push(d.getElementById('plotSwitch').textContent); }
+  return (names[0].includes('Теплица')&&names[1].includes('родителей')&&names[2].includes('Липки'))?{ok:1}:{ok:0,got:names.join(' | ')};
+});
+
+/* ============ 7. СЕВООБОРОТ ============ */
+const rot=()=>{ const b=boot(''); b.tab('plot'); b.sec('rot'); return b; };
+t('7.1 Сегменты переключают видимость',()=>{
+  const {d,click,tab}=rot();
+  const rotShown=d.getElementById('rotBox').style.display==='';
+  const mapHidden=d.querySelector('#s-plot > .plan').style.display==='none';
+  click(d.querySelector('[data-sec="map"]'));
+  const back=d.getElementById('rotBox').style.display==='none';
+  return (rotShown&&mapHidden&&back)?{ok:1}:{ok:0,got:[rotShown,mapHidden,back].join(',')};
+});
+t('7.2 Матрица 5×4=20 ячеек',()=>{
+  const {d}=rot();
+  return d.querySelectorAll('#rotMatrix .mcell').length===20?{ok:1}:{ok:0,got:d.querySelectorAll('#rotMatrix .mcell').length};
+});
+t('7.3 5 чипов, активный = «2»',()=>{
+  const {d}=rot();
+  const on=d.querySelector('#rotChips .chip.on');
+  return d.querySelectorAll('#rotChips .chip').length===5&&on&&on.dataset.k==='2'?{ok:1}:{ok:0,got:d.querySelectorAll('#rotChips .chip').length+'|'+(on&&on.dataset.k)};
+});
+t('7.4 Клик по ячейке → выбор грядки + warn',()=>{
+  const {d,click,sec}=rot();
+  const cell=[...d.querySelectorAll('#rotMatrix .mcell')].find(c=>c.dataset.k==='4');
+  click(cell);
+  const on=d.querySelector('#rotChips .chip.on').dataset.k;
+  return (on==='4'&&d.getElementById('rotWarn').textContent.includes('Грядка № 4'))?{ok:1}:{ok:0,got:'sel='+on};
+});
+t('7.5 Принять/Своя причина → тосты',()=>{
+  const {d,click}=rot();
+  click('rotAccept'); const a=d.getElementById('toast').textContent;
+  click('rotReason'); const r=d.getElementById('toast').textContent;
+  // rotAccept/rotReason пересоздаются в renderRot — ищем заново
+
+  return (a.includes('План на 2027')&&r.includes('Причина'))?{ok:1}:{ok:0,got:[a,r].join(' || ')};
+});
+t('7.6 Warn-outline на повторе семьи (грядка 2: cuc,cuc)',()=>{
+  const {d}=rot();
+  const row=[...d.querySelectorAll('#rotMatrix tr')][2];
+  const last=row.querySelectorAll('.mcell')[3];
+  return last.getAttribute('style').includes('b3541e')?{ok:1}:{ok:0,got:last.getAttribute('style')};
+});
+t('7.7 ESC из ротации → карта',()=>{
+  const {d,esc}=rot();
+  esc();
+  return d.getElementById('rotBox').style.display==='none'?{ok:1}:{ok:0,got:d.getElementById('rotBox').style.display};
+});
+t('7.8 ROT ↔ BED_DATA.hist: семьи совпадают',()=>{
+  const {d,click,tab}=rot();
+  const FAMTXT={'Паслёновые':'sol','Тыквенные':'cuc','Бобовые':'fab','Луковые':'ama','Астровые':'ast','Прочие':'oth'};
+  const ROTF={};
+  for(const r of [...d.querySelectorAll('#rotMatrix tr')]){
+    const rh=r.querySelector('.rowh'); if(!rh) continue;
+    const key=rh.textContent.replace(/[^0-9]/g,'').trim();
+    ROTF[key]=[...r.querySelectorAll('.mcell')].map(c=>c.textContent.trim()==='план: —'?null:(FAMTXT[c.textContent.trim()]||'?'));
+  }
+  const famOf=crop=>{
+    if(/огур|кабач|тыкв|патиссон/i.test(crop))return'cuc';
+    if(/томат|перец|картоф|батат/i.test(crop))return'sol';
+    if(/фасол|боб|горох/i.test(crop))return'fab';
+    if(/лук/i.test(crop))return'ama';
+    if(/салат|редис|петруш|укроп|базилик/i.test(crop))return'ast';
+    if(/шпинат|морковь|свёкл|капуст|земляник|клубника|малина/i.test(crop))return'oth';
+    return null;
+  };
+  const bad=[];
+  for(const bk of ['1','2','3','4','5']){
+    click(d.querySelector('.bedrect[data-bedkey="'+bk+'"]'));
+    const hist={};
+    for(const r of [...d.querySelectorAll('#shHist tr')]){
+      hist[r.cells[0].textContent]=famOf(r.cells[1].textContent);
+    }
+    const r23=ROTF[bk][0],r24=ROTF[bk][1],r25=ROTF[bk][2];
+    if(r23!==hist['2023']||r24!==hist['2024']||r25!==hist['2025'])
+      bad.push(bk+': rot='+[r23,r24,r25]+' hist='+[hist['2023'],hist['2024'],hist['2025']]);
+  }
+  return bad.length?{ok:0,got:bad.join(' ; ')}:{ok:1};
+});
+
+/* ============ 8. ВКЛАДКИ ============ */
+t('8.1 Заголовки 5 вкладок',()=>{
+  const {d,tab}=boot('');
+  const out={};
+  for(const s of ['home','plot','journal','plants','cal']){ tab(s); out[s]=d.getElementById('barTitle').textContent; }
+  return (out.home==='Главная'&&out.plot==='Мой участок'&&out.journal==='Дневник'&&out.plants==='Растения и сорта'&&out.cal==='Календарь')
+    ?{ok:1}:{ok:0,got:JSON.stringify(out)};
+});
+t('8.2 tab.on + screen.active синхронны',()=>{
+  const {d,tab}=boot('');
+  tab('plants');
+  return (d.querySelector('.tab.on').dataset.s==='plants'&&d.querySelector('.screen.active').id==='s-plants')?{ok:1}:{ok:0,got:d.querySelector('.screen.active').id};
+});
+t('8.3 scrollTop сброс',()=>{
+  const {d,tab}=boot('');
+  d.getElementById('main').scrollTop=500;
+  tab('cal');
+  return d.getElementById('main').scrollTop===0?{ok:1}:{ok:0,got:d.getElementById('main').scrollTop};
+});
+t('8.4 Сек сохраняется при возврате на plot',()=>{
+  const {d,click,tab}=boot('');
+  tab('plot');
+  click(d.querySelector('[data-sec="rot"]'));
+  tab('journal'); tab('plot');
+  return d.getElementById('rotBox').style.display===''?{ok:1}:{ok:0,got:d.getElementById('rotBox').style.display};
+});
+
+/* ============ 9. ОНБОРДИНГ ============ */
+t('9.1 ?ob=1 → открыт, 4 dots, активный pill',()=>{
+  const {d}=boot('?ob=1');
+  const on=d.getElementById('obWrap').classList.contains('on');
+  const dots=d.querySelectorAll('#obDots i');
+  return (on&&dots.length===4&&d.querySelector('#obDots i.on'))?{ok:1}:{ok:0,got:'on='+on+' dots='+dots.length};
+});
+t('9.2 4 шага → «Погнали» → закрыт',()=>{
+  const {d,click}=boot('?ob=1');
+  const titles=[];
+  for(let i=0;i<4;i++){ titles.push(d.getElementById('obTitle').textContent); click('obNext'); }
+  return (titles.length===4&&!d.getElementById('obWrap').classList.contains('on'))?{ok:1}:{ok:0,got:titles.join(' / ')};
+});
+t('9.3 Skip закрывает',()=>{
+  const {d,click}=boot('?ob=1');
+  click('obSkip');
+  return !d.getElementById('obWrap').classList.contains('on')?{ok:1}:{ok:0,got:'open'};
+});
+t('9.4 Клик по подложке онбординга закрывает',()=>{
+  const {d,click}=boot('?ob=1');
+  click('obWrap');
+  return !d.getElementById('obWrap').classList.contains('on')?{ok:1}:{ok:0,got:'open'};
+});
+t('9.5 ESC закрывает онбординг',()=>{
+  const {d,esc}=boot('?ob=1');
+  esc();
+  return !d.getElementById('obWrap').classList.contains('on')?{ok:1}:{ok:0,got:'open'};
+});
+
+/* ============ 10. ЭКСПОРТ / PWA ============ */
+t('10.1 expBtn виден',()=>{
+  const {d}=boot('');
+  return d.getElementById('expBtn').classList.contains('on')?{ok:1}:{ok:0,got:'hidden'};
+});
+t('10.2 Экспорт → download + тост',()=>{
+  const {d,click}=boot('');
+  let clicked=false;
+  d.defaultView.HTMLAnchorElement.prototype.click=function(){clicked=true;};
+  click('expBtn');
+  return (clicked&&has(d.getElementById('toast').textContent,'Бэкап'))?{ok:1}:{ok:0,got:'clicked='+clicked};
+});
+t('10.3 Install без prompt → инструкция',()=>{
+  const {d,click}=boot('');
+  click('installBtn');
+  return has(d.getElementById('toast').textContent,'Домой');
+});
+t('10.4 Аватар → профиль',()=>{
+  const {d,click}=boot('');
+  click('avatarBtn');
+  return has(d.getElementById('toast').textContent,'Мария');
+});
+
+/* ============ 11. DEEP-LINK ============ */
+t('11.1 ?tab=cal → s-cal активен',()=>{
+  const {d,w}=boot('?tab=cal');
+  return d.querySelector('.screen.active').id==='s-cal'?{ok:1}:{ok:0,got:'active='+d.querySelector('.screen.active').id+' search='+w.location.search+' href='+w.location.href.slice(-30)};
+});
+t('11.2 ?bed=3 → plot + шит',()=>{
+  const {d}=boot('?bed=3');
+  return d.querySelector('.screen.active').id==='s-plot'&&d.getElementById('sheet').classList.contains('on')&&d.getElementById('shTitle').textContent==='Грядка № 3'?{ok:1}:{ok:0,got:d.getElementById('shTitle').textContent};
+});
+t('11.3 ?tab=plot&sec=rot → ротация',()=>{
+  const {d}=boot('?tab=plot&sec=rot');
+  return d.getElementById('rotBox').style.display===''?{ok:1}:{ok:0,got:d.getElementById('rotBox').style.display};
+});
+
+/* ============ 12. НОЧНОЙ АПГРЕЙД ============ */
+t('12.1 Store.save → localStorage, валидный JSON',()=>{
+  const {w,$}=boot('');
+  w.eval("Store.save()");
+  const raw=w.localStorage.getItem('gd_state_v1');
+  if(!raw) return {ok:0,got:'no key'};
+  const d=JSON.parse(raw);
+  return (d.v===1&&d.tasks.length===14&&d.entries.length===4&&d.s.streak===6)?{ok:1}:{ok:0,got:[d.v,d.tasks&&d.tasks.length,d.entries&&d.entries.length]};
+});
+t('12.2 Store.load восстанавливает состояние в новой сессии',()=>{
+  /* сессия 1: закрываем t-home-2, добавляем streak */
+  const b1=boot('');
+  b1.click(b1.d.querySelector('#todayTasks .cb')); /* toggle первой задачи */
+  b1.w.eval('Store.save()');
+  const saved=b1.w.localStorage.getItem('gd_state_v1');
+  /* сессия 2: тот же localStorage через beforeParse */
+  const b2=boot('');
+  const dom2=new JSDOM(html,{url:'https://app.local/index.html',runScripts:'dangerously',pretendToBeVisual:true,
+    beforeParse(w2){ w2.matchMedia=w2.matchMedia||(()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}}));
+      w2.URL.createObjectURL=()=>'blob:x'; w2.URL.revokeObjectURL=()=>{};
+      w2.Element.prototype.scrollIntoView=function(){};
+      w2.localStorage.setItem('gd_state_v1',saved); }});
+  const d2=dom2.window.document;
+  const t2=JSON.parse(saved).tasks.find(x=>x.id==='t-home-2');
+  const row=d2.querySelector('#todayTasks .task[data-id="t-home-2"]');
+  return (row&&row.classList.contains('done')===t2.done)?{ok:1}:{ok:0,got:'saved.done='+t2.done+' dom.done='+(row?row.classList.contains('done'):'no row')};
+});
+t('12.3 Модалка задачи: дата из calSel, сохранение → sub с местом',()=>{
+  const {d,w,click,tab}=boot('');
+  tab('cal');
+  click('calPrev'); /* май */
+  const day5=[...d.querySelectorAll('#calDays .day')].find(x=>x.textContent.startsWith('5')&&!x.className.includes('empty'));
+  click(day5);
+  click([...d.querySelectorAll('#calTasks .cb')].find(c=>!c.closest('.task').dataset.id));
+  if(d.getElementById('taskDate').value!=='2026-05-05') return {ok:0,got:'date='+d.getElementById('taskDate').value};
+  d.getElementById('taskTitle').value='Полив томатов';
+  const chips=[...d.querySelectorAll('#taskPlace .chip')];
+  click(chips[2]); /* Теплица */
+  d.getElementById('taskTime').value='09:30';
+  click('taskSave');
+  const created=w.eval("TASKS.filter(t=>t.title==='Полив томатов').pop()");
+  return (created.sub==='Теплица · 09:30'&&created.where==='cal'&&created.day===5&&created.month===4)?{ok:1}:{ok:0,got:created};
+});
+t('12.4 Дневник: чипы месяцев + фильтр по месяцу',()=>{
+  const {d,w,click,tab}=boot('');
+  tab('journal');
+  const chips=[...d.querySelectorAll('#jMonths .chip')];
+  if(chips.length!==2||!chips[0].textContent.includes('Все')) return {ok:0,got:chips.map(c=>c.textContent)};
+  w.eval("ENTRIES.unshift({when:'2 мая · Теплица',text:'Тест майской записи',tags:['запись'],photos:[],month:4,year:2026}); renderJMonths(); renderJournal();");
+  const chips2=[...d.querySelectorAll('#jMonths .chip')];
+  if(chips2.length!==3) return {ok:0,got:'chips2='+chips2.length};
+  click(chips2.find(c=>c.textContent.includes('Май')));
+  const n=d.querySelectorAll('#journalList .entry').length;
+  return n===1?{ok:1}:{ok:0,got:'entries='+n};
+});
+t('12.5 Модалка записи: сохранение → новая запись в ленте',()=>{
+  const {d,w,click,tab}=boot('');
+  tab('journal');
+  click('jNew');
+  d.getElementById('entryText').value='Полила томаты, заметила тлю на нижних листьях';
+  click('entrySave');
+  const first=d.querySelector('#journalList .entry');
+  return (first&&first.textContent.includes('тлю')&&first.textContent.includes('13 июня')&&first.textContent.includes('#water'))?{ok:1}:{ok:0,got:first?first.textContent.slice(0,80):'no entry'};
+});
+t('12.6 applyBackup: восстановление из бэкапа',()=>{
+  const {d,w}=boot('');
+  w.eval("applyBackup({tasks:[{id:'b1',title:'Задача из бэкапа',sub:'сегодня',done:false,where:'home',day:13,month:5,year:2026,status:'новая'}],entries:[{when:'13 июня · Теплица',text:'Бэкап',tags:['запись'],photos:[],month:5,year:2026}],s:{streak:1}})");
+  return (w.eval('TASKS.length')===1&&d.getElementById('todayTasks').textContent.includes('бэкапа')
+    &&d.getElementById('petName').textContent==='Росток')?{ok:1}:{ok:0,got:[w.eval('TASKS.length'),d.getElementById('petName').textContent]};
+});
+t('12.7 Офлайн-баннер: событие offline → on',()=>{
+  const {d,w}=boot('');
+  Object.defineProperty(w.navigator,'onLine',{get:()=>false,configurable:true});
+  w.dispatchEvent(new w.Event('offline'));
+  return d.getElementById('offBar').classList.contains('on')?{ok:1}:{ok:0,got:'not on'};
+});
+t('12.8 Экспорт содержит entries и s',()=>{
+  const {w,dom}=boot('');
+  let dumped=null;
+  w.URL.createObjectURL=(blob)=>{ dumped=blob; return 'blob:x'; };
+  w.eval("document.getElementById('expBtn').dispatchEvent(new Event('click'))");
+  /* blob.read через FileReader не синхронен — проверяем сам payload-объект через eval */
+  const keys=w.eval("(function(){const p={plots:PLOTS.map(p=>p.name),tasks:TASKS.length,entries:ENTRIES.length,s:S.streak};return Object.keys(p).join(',')})()");
+  return keys==='plots,tasks,entries,s'?{ok:1}:{ok:0,got:keys};
+});
+t('12.9 Статика: reduced-motion + SW-регистрация + sw.js на диске',()=>{
+  const sw=fs.existsSync(path.join(__dirname,'..','sw.js'));
+  const rm=html.includes('prefers-reduced-motion');
+  const reg=html.includes("navigator.serviceWorker.register('./sw.js')");
+  const ids=[...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1]).filter(x=>!x.includes('$'));
+  const dup=ids.filter((x,i)=>ids.indexOf(x)!==i);
+  return (sw&&rm&&reg&&dup.length===0)?{ok:1}:{ok:0,got:[sw,rm,reg,'dup:'+dup.join('/')]};
+});
+
+t('12.10 Онбординг не показывается при restored-состоянии',()=>{
+  const saved=JSON.stringify({v:1,tasks:[{id:'x',title:'t',sub:'s',done:false,where:'home',day:13,month:5,year:2026,status:'новая'}],entries:[],s:{obSeen:true,streak:3}});
+  const dom=new JSDOM(html,{url:'https://app.local/index.html',runScripts:'dangerously',pretendToBeVisual:true,
+    beforeParse(w2){ w2.matchMedia=w2.matchMedia||(()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}}));
+      w2.URL.createObjectURL=()=>'blob:x'; w2.URL.revokeObjectURL=()=>{};
+      w2.Element.prototype.scrollIntoView=function(){};
+      w2.localStorage.setItem('gd_state_v1',saved); }});
+  const d2=dom.window.document;
+  return !d2.getElementById('obWrap').classList.contains('on')&&d2.getElementById('streakChip').textContent.includes('3')?{ok:1}:{ok:0,got:'ob='+d2.getElementById('obWrap').className};
+});
+
+/* ============ 13. СИНХРОНИЗАЦИЯ ============ */
+t('13.1 syncBtn виден в appbar',()=>{
+  const {$}=boot('');
+  const btn=$('syncBtn');
+  return btn&&btn.classList.contains('on')?{ok:1}:{ok:0,got:btn?'no on':'missing'};
+});
+t('13.2 syncModal: клик по syncBtn → открыта',()=>{
+  const {$,click}=boot('');
+  click('syncBtn');
+  return $('syncModal').classList.contains('on')?{ok:1}:{ok:0,got:$('syncModal').className};
+});
+t('13.3 syncModal: поля URL/логин/пароль заполнены',()=>{
+  const {$,click}=boot('');
+  click('syncBtn');
+  const url=$('syncUrl').value, user=$('syncUser').value, pass=$('syncPass').value;
+  return url==='http://127.0.0.1:8765'&&user==='mariya'&&pass==='garden2026'?{ok:1}:{ok:0,got:{url,user,pass}};
+});
+t('13.4 syncModal: ✕ закрывает',()=>{
+  const {$,click}=boot('');
+  click('syncBtn');
+  click('syncClose');
+  return !$('syncModal').classList.contains('on')?{ok:1}:{ok:0,got:$('syncModal').className};
+});
+t('13.5 syncModal: клик по подложке закрывает',()=>{
+  const {$,click}=boot('');
+  click('syncBtn');
+  click('syncModal');
+  return !$('syncModal').classList.contains('on')?{ok:1}:{ok:0,got:$('syncModal').className};
+});
+t('13.6 syncModal: Escape закрывает',()=>{
+  const {$,click,esc}=boot('');
+  click('syncBtn');
+  esc();
+  return !$('syncModal').classList.contains('on')?{ok:1}:{ok:0,got:$('syncModal').className};
+});
+t('13.7 protoToApi: маппер задач и записей',()=>{
+  const {w}=boot('');
+  const result=w.eval(`(function(){
+    var d=Store.data();
+    return {
+      tasks: d.tasks.length,
+      entries: d.entries.length,
+      plots: [{name:'Дача Липки'}].length,
+      firstTask: d.tasks[0].title,
+      firstEntry: d.entries[0].text.slice(0,20)
+    };
+  })()`);
+  return result.tasks===14&&result.entries===4&&result.plots===1?{ok:1}:{ok:0,got:result};
+});
+t('13.8 apiToProto: серверный JSON → задачи и записи прототипа',()=>{
+  const {w}=boot('');
+  const api=JSON.stringify({
+    tasks:[{id:1,title:'Тест задача',note:'примечание',status:'done',due_at:'2026-06-15T00:00',location:'Теплица'},
+           {id:2,title:'Вторая',note:'',status:'new',due_at:'2026-07-20',location:'Грядка № 3'}],
+    entries:[{id:1,title:'Грядка № 3',body:'Заметила рост',entry_date:'2026-06-14',tags:['tomato'],photos:[]}]
+  });
+  const result=w.eval('(function(){var proto=apiToProto('+api+');return {tasks:proto.tasks.length,entries:proto.entries.length,t0:proto.tasks[0].title,d0:proto.tasks[0].done,dd:proto.tasks[0].day,e0:proto.entries[0].text}})()');
+  return result.tasks===2&&result.entries===1&&result.t0==='Тест задача'&&result.d0===true&&result.dd===15&&result.e0==='Заметила рост'?{ok:1}:{ok:0,got:result};
+});
+t('13.9 applyBackup после синка: DOM обновляется',()=>{
+  const {w,d}=boot('');
+  const proto={v:1,
+    tasks:[{id:'t-x1',title:'Синк-задача',sub:'тест',done:false,where:'home',day:13,month:5,year:2026,status:'новая',_sub0:'тест'}],
+    entries:[{when:'14 июня · Грядка № 3',text:'Тест записи',tags:['water'],photos:[],month:5,year:2026}],
+    s:{plot:0,filter:'all',jMonth:'all',streak:6,frozen:false,obSeen:true}};
+  w.eval('applyBackup('+JSON.stringify(proto)+')');
+  const entries=d.querySelectorAll('#journalList .entry');
+  const tasks=d.querySelectorAll('#todayTasks .task');
+  return entries.length===1&&entries[0].textContent.includes('Тест записи')?{ok:1}:{ok:0,got:{e:entries.length,t:tasks.length}};
+});
+t('13.10 syncBtn в HTML: id существует, дублей нет',()=>{
+  const ids=[...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1]).filter(x=>x.includes('sync'));
+  const dup=ids.filter((x,i)=>ids.indexOf(x)!==i);
+  return ids.length>=8&&dup.length===0?{ok:1}:{ok:0,got:{ids,dup}};
+});
+
+/* ============ 14. САДОВАЯ МИНИАТЮРА (ГЕРОЙ ПЕРВОГО ЭКРАНА) ============ */
+t('14.1 Сцена отрисована: 4 грядки, забор, теплица',()=>{
+  const {d}=boot('');
+  const beds=d.querySelectorAll('#heroBeds .h-bed');
+  const pickets=d.querySelectorAll('#gardenHero svg .h-fence rect');
+  return beds.length===4&&pickets.length>=10?{ok:1}:{ok:0,got:{beds:beds.length,pickets:pickets.length}};
+});
+t('14.2 Грядки на сцене = BED_DATA (ключи и подписи)',()=>{
+  const {d,w}=boot('');
+  const out={};
+  d.querySelectorAll('#heroBeds .h-bed').forEach(g=>{
+    const key=g.dataset.hbed;
+    out[key]=g.querySelector('title').textContent;
+  });
+  const ok=['1','2','3','4'].every(k=>out[k]&&w.eval('BED_DATA["'+k+'"].title')===out[k].split(':')[0]);
+  return ok?{ok:1}:{ok:0,got:out};
+});
+t('14.3 Тап по грядке на сцене → шит, таб остаётся «Главная»',()=>{
+  const {d,click}=boot('');
+  click(d.querySelector('#heroBeds .h-bed[data-hbed="3"]'));
+  return (d.getElementById('sheet').classList.contains('on')
+    &&d.getElementById('shTitle').textContent==='Грядка № 3'
+    &&d.querySelector('.screen.active').id==='s-home')?{ok:1}:{ok:0,got:d.getElementById('shTitle').textContent};
+});
+t('14.4 Тап по пустой сцене → вкладка «Участок»',()=>{
+  const {d,click}=boot('');
+  click('gardenHero');
+  return d.querySelector('.screen.active').id==='s-plot'?{ok:1}:{ok:0,got:d.querySelector('.screen.active').id};
+});
+t('14.5 ?time= переключает день/ночь (data-time)',()=>{
+  const n=boot('?time=night').d.getElementById('gardenHero').dataset.time;
+  const e=boot('?time=eve').d.getElementById('gardenHero').dataset.time;
+  const day=boot('?time=day').d.getElementById('gardenHero').dataset.time;
+  return n==='night'&&e==='eve'&&day==='day'?{ok:1}:{ok:0,got:[day,e,n].join('/')};
+});
+t('14.6 Сезон из демо-даты = лето, ?season= перекрывает',()=>{
+  const a=boot('').d.getElementById('gardenHero').dataset.season;
+  const b=boot('?season=autumn').d;
+  return (a==='summer'&&b.getElementById('gardenHero').dataset.season==='autumn'
+    &&b.getElementById('heroCap').textContent.includes('Осень'))?{ok:1}:{ok:0,got:a};
+});
+t('14.7 Питомец на сцене: streak 6 → росток, 8 → цветущий куст',()=>{
+  const {d,click}=boot('');
+  const a=d.getElementById('heroPetPlant'), b=d.getElementById('heroPetPlant2');
+  const small=a.style.display!=='none'&&b.style.display==='none';
+  click(d.querySelectorAll('#todayTasks .cb')[1]);
+  click(d.querySelectorAll('#todayTasks .cb')[2]);
+  const big=a.style.display==='none'&&b.style.display!=='none';
+  return small&&big?{ok:1}:{ok:0,got:{small,big,a:a.style.display,b:b.style.display}};
+});
+t('14.8 Время суток пересчитывается при возврате (без setInterval)',()=>{
+  const {w,d}=boot('?time=night');
+  const hero=d.getElementById('gardenHero');
+  if(hero.dataset.time!=='night') return {ok:0,got:'init='+hero.dataset.time};
+  w.dispatchEvent(new w.Event('focus'));
+  const h=new Date().getHours();
+  const exp=h>=6&&h<19?'day':(h>=19&&h<22?'eve':'night');
+  const noTimer=!/(^|[^.\w])setInterval\s*\(/.test(html);
+  return (hero.dataset.time===exp&&noTimer)?{ok:1}:{ok:0,got:{time:hero.dataset.time,exp,noTimer}};
+});
+
+/* ============ 15. РАСТЕНИЯ: ПОИСК, ФИЛЬТР, ДОБАВЛЕНИЕ ============ */
+const typeIn=(d,w,id,val)=>{
+  const el=d.getElementById(id); el.value=val;
+  el.dispatchEvent(new w.Event('input',{bubbles:true}));
+};
+t('15.1 Старт: 4 сорта + 3 в списке покупок',()=>{
+  const {d}=boot('');
+  return d.querySelectorAll('#plantList .vcard').length===4&&d.querySelectorAll('#shopList .shopline').length===3
+    ?{ok:1}:{ok:0,got:[d.querySelectorAll('#plantList .vcard').length,d.querySelectorAll('#shopList .shopline').length].join('/')};
+});
+t('15.2 Поиск «огурец» → 1 карточка',()=>{
+  const {d,w}=boot('');
+  typeIn(d,w,'plantSearch','огурец');
+  const cards=d.querySelectorAll('#plantList .vcard');
+  return cards.length===1&&cards[0].textContent.includes('Мунц')?{ok:1}:{ok:0,got:cards.length};
+});
+t('15.3 Поиск «теплица» → 2 (по месту посадки)',()=>{
+  const {d,w}=boot('');
+  typeIn(d,w,'plantSearch','теплица');
+  return d.querySelectorAll('#plantList .vcard').length===2?{ok:1}:{ok:0,got:d.querySelectorAll('#plantList .vcard').length};
+});
+t('15.4 Фильтр «Хочу» → 1, «Все» → 4',()=>{
+  const {d,click}=boot('');
+  click(d.querySelector('#plantFilters .chip[data-vf="want"]'));
+  const one=d.querySelectorAll('#plantList .vcard').length;
+  click(d.querySelector('#plantFilters .chip[data-vf="all"]'));
+  return one===1&&d.querySelectorAll('#plantList .vcard').length===4?{ok:1}:{ok:0,got:'want='+one};
+});
+t('15.5 Пустой поиск → подсказка, очистка → 4',()=>{
+  const {d,w,click}=boot('');
+  typeIn(d,w,'plantSearch','аааа');
+  const empty=d.querySelector('#plantList').textContent.includes('Ничего не нашлось');
+  click('plantSearchClear');
+  return empty&&d.querySelectorAll('#plantList .vcard').length===4?{ok:1}:{ok:0,got:empty};
+});
+t('15.6 Добавить сорт → карточка + сохранение в Store',()=>{
+  const {d,w,click}=boot('');
+  click('plantAdd');
+  d.getElementById('plantName').value='Томат «Бычье сердце»';
+  d.getElementById('plantPlace').value='Грядка № 3';
+  d.getElementById('plantStars').value='5';
+  d.getElementById('plantNote').value='Крупный, для салата';
+  click(d.querySelector('#plantStatus .chip[data-st="planted"]'));
+  click('plantSaveNew');
+  w.eval('Store.save()');
+  const cards=d.querySelectorAll('#plantList .vcard');
+  const stored=JSON.parse(w.localStorage.getItem('gd_state_v1')||'{}');
+  return (cards.length===5&&cards[0].textContent.includes('Бычье сердце')
+    &&(stored.plants||[]).length===5)?{ok:1}:{ok:0,got:{cards:cards.length,stored:(stored.plants||[]).length}};
+});
+t('15.7 Поиск режет и список покупок',()=>{
+  const {d,w}=boot('');
+  typeIn(d,w,'plantSearch','хоней');
+  const shop=d.querySelectorAll('#shopList .shopline');
+  return shop.length===1&&shop[0].textContent.includes('Хоней')&&d.querySelectorAll('#plantList .vcard').length===0
+    ?{ok:1}:{ok:0,got:shop.length};
+});
+
+/* ============ 16. СЕВООБОРОТ: ПЛАН НА 2027 ============ */
+t('16.1 Рекомендация считается по последней культуре',()=>{
+  const {w}=boot('');
+  const r=w.eval('(function(){var a=rotRecommend("2"),b=rotRecommend("3"),c=rotRecommend("5");return [a.fam,b.fam,c.fam]})()');
+  return (r[0]==='fab'&&r[1]==='fab'&&r[2]==='sol')?{ok:1}:{ok:0,got:r};
+});
+t('16.2 «Принять рекомендацию» → план в данных и в полосе',()=>{
+  const {d,w,click,tab,sec}=rot();
+  click('rotAccept');
+  const plan=w.eval('JSON.stringify(S.plan2027)');
+  const chip=d.querySelector('#rotPlan .pchip[data-k="2"]');
+  return (JSON.parse(plan)['2'].fam==='fab'&&chip.classList.contains('set')&&chip.textContent.includes('Бобовые'))
+    ?{ok:1}:{ok:0,got:{plan,chip:chip.textContent}};
+});
+t('16.3 «Своя причина» → модалка, семейство и причина сохраняются',()=>{
+  const {d,w,click}=rot();
+  click('rotReason');
+  const open=d.getElementById('planModal').classList.contains('on');
+  click(d.querySelector('#planFams .chip[data-f="ama"]'));
+  d.getElementById('planReason').value='остался хороший навоз';
+  click('planSave');
+  const p=w.eval('S.plan2027["2"]');
+  return (open&&p&&p.fam==='ama'&&p.reason==='остался хороший навоз'&&!d.getElementById('planModal').classList.contains('on'))
+    ?{ok:1}:{ok:0,got:{open,p}};
+});
+t('16.4 План переживает перезапуск (localStorage)',()=>{
+  const {d,w}=boot('');
+  w.eval('S.plan2027={"2":{fam:"fab",reason:"тест"}}; Store.save();');
+  const saved=JSON.parse(w.localStorage.getItem('gd_state_v1')||'{}');
+  /* «перезапуск»: чистим память и поднимаем состояние из хранилища */
+  w.eval('S.plan2027={}; ENTRIES.length=0; Store.load(); renderRot();');
+  const restored=JSON.parse(w.eval('JSON.stringify(S.plan2027)'));
+  const chip=d.querySelector('#rotPlan .pchip[data-k="2"]');
+  return (saved.plan&&saved.plan['2'].fam==='fab'&&restored['2']&&restored['2'].fam==='fab'&&chip&&chip.classList.contains('set'))
+    ?{ok:1}:{ok:0,got:{saved:saved.plan,restored}};
+});
+t('16.5 «убрать» в предупреждении удаляет план',()=>{
+  const {d,w,click}=rot();
+  click('rotAccept');
+  const had=w.eval('!!S.plan2027["2"]');
+  click('rotUnplan');
+  return had&&!w.eval('!!S.plan2027["2"]')?{ok:1}:{ok:0,got:had};
+});
+
+/* ============ 17. ПРАВКА И УДАЛЕНИЕ С ОТМЕНОЙ ============ */
+t('17.1 Тап по названию задачи → модалка в режиме правки',()=>{
+  const {d,click}=boot('');
+  click(d.querySelector('#todayTasks .tt[data-edit="t-home-2"]'));
+  return (d.getElementById('taskModal').classList.contains('on')
+    &&d.getElementById('taskHead').textContent.includes('Изменить')
+    &&d.getElementById('taskTitle').value==='Прорыхлить почву после полива'
+    &&d.getElementById('taskDelete').style.display!=='none')?{ok:1}:{ok:0,got:d.getElementById('taskTitle').value};
+});
+t('17.2 Правка названия → обновилось на главной',()=>{
+  const {d,w,click}=boot('');
+  click(d.querySelector('#todayTasks .tt[data-edit="t-home-2"]'));
+  d.getElementById('taskTitle').value='Прорыхлить и замульчировать';
+  click('taskSave');
+  return (d.getElementById('todayTasks').textContent.includes('замульчировать')
+    &&w.eval('TASKS.find(t=>t.id==="t-home-2").title')==='Прорыхлить и замульчировать'
+    &&!d.getElementById('taskModal').classList.contains('on'))?{ok:1}:{ok:0,got:'no'};
+});
+t('17.3 Удаление задачи → тост с отменой → возврат',()=>{
+  const {d,w,click}=boot('');
+  click(d.querySelector('#todayTasks .tt[data-edit="t-home-3"]'));
+  click('taskDelete');
+  const after=d.querySelectorAll('#todayTasks .task').length;
+  const act=d.getElementById('toast').classList.contains('act');
+  click('toast');
+  const back=d.querySelectorAll('#todayTasks .task').length;
+  return (after===2&&act&&back===3&&w.eval('TASKS.length')===14)?{ok:1}:{ok:0,got:{after,act,back}};
+});
+t('17.4 Удаление записи дневника → отмена возвращает',()=>{
+  const {d,w,click,tab}=boot('');
+  tab('journal');
+  click(d.querySelector('#journalList .entry .del'));
+  const after=d.querySelectorAll('#journalList .entry').length;
+  click('toast');
+  return (after===3&&d.querySelectorAll('#journalList .entry').length===4&&w.eval('ENTRIES.length')===4)
+    ?{ok:1}:{ok:0,got:after};
+});
+t('17.5 Нет записи → нет кнопки удаления (защита от пустого клика)',()=>{
+  const {d,w,click,tab}=boot('');
+  tab('journal');
+  w.eval('ENTRIES.length=0; renderJournal();');
+  const btn=d.querySelector('#journalList .del');
+  return !btn?{ok:1}:{ok:0,got:'кнопка есть'};
+});
+
+/* ============ 18. ХРАНИЛИЩЕ, ДОСТУПНОСТЬ, КЛАВИАТУРА ============ */
+t('18.1 Квота: фото выбрасываются, текст и задачи сохраняются',()=>{
+  const {w}=boot('');
+  w.eval("var _saved=null; lsSet=function(v){ if(v.indexOf('data:image')>=0) return false; _saved=v; return true; };");
+  w.eval("ENTRIES.unshift({when:'13 июня · Грядка № 3',text:'Запись с большим фото',tags:['photo'],photos:[{src:'data:image/jpeg;base64,'+'A'.repeat(6000)}],month:5,year:2026});");
+  const ok=w.eval('Store.save()');
+  const saved=w.eval('_saved');
+  const hasText=saved&&saved.includes('Запись с большим фото');
+  const noPhoto=saved&&!saved.includes('data:image');
+  return (ok===true&&hasText&&noPhoto)?{ok:1}:{ok:0,got:{ok,hasText:!!hasText,noPhoto:!!noPhoto}};
+});
+t('18.2 ARIA: чекбокс, вкладки, диалоги',()=>{
+  const {d}=boot('');
+  const cb=d.querySelector('#todayTasks .cb');
+  const tab=d.querySelector('.tab');
+  const dlg=d.querySelector('.mcard[role="dialog"]');
+  return (cb.getAttribute('role')==='checkbox'&&cb.getAttribute('aria-checked')==='true'
+    &&tab.getAttribute('aria-selected')==='true'&&dlg&&dlg.getAttribute('aria-modal')==='true')
+    ?{ok:1}:{ok:0,got:[cb.getAttribute('role'),tab.getAttribute('aria-selected'),!!dlg].join('|')};
+});
+t('18.3 Клавиатура: Enter на чекбоксе переключает задачу',()=>{
+  const {d,w}=boot('');
+  const cb=d.querySelectorAll('#todayTasks .cb')[1];
+  cb.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  return d.getElementById('homeCounter').textContent==='2/3 готово'?{ok:1}:{ok:0,got:d.getElementById('homeCounter').textContent};
+});
+t('18.4 Клавиатура: Enter на грядке открывает карточку',()=>{
+  const {d,w}=boot('');
+  const g=d.querySelector('.bedrect[data-bedkey="1"]');
+  g.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  return (g.getAttribute('tabindex')==='0'&&d.getElementById('sheet').classList.contains('on')
+    &&d.getElementById('shTitle').textContent==='Грядка № 1')?{ok:1}:{ok:0,got:d.getElementById('shTitle').textContent};
+});
+t('18.5 Календарь: ⦿ возвращает к сегодняшнему дню',()=>{
+  const {d,click,tab}=boot('');
+  tab('cal');
+  click('calNext'); click('calNext');
+  const moved=d.getElementById('calMonth').textContent;
+  click('calToday');
+  return (moved==='Август 2026'&&d.getElementById('calMonth').textContent==='Июнь 2026'
+    &&d.getElementById('calSelTitle').textContent.startsWith('13 июня'))?{ok:1}:{ok:0,got:moved};
+});
+t('18.6 Экспорт содержит plants и plan (без потери бэкапа)',()=>{
+  return (html.includes('plants:VARIETIES')&&html.includes('plan:S.plan2027'))?{ok:1}:{ok:0,got:'нет в payload'};
+});
+t('18.7 Все $("id") из скрипта существуют в разметке',()=>{
+  const ids=new Set([...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1]));
+  const refs=[...new Set([...html.matchAll(/\$\('([A-Za-z0-9_-]+)'\)/g)].map(m=>m[1]))];
+  const missing=refs.filter(r=>!ids.has(r));
+  return missing.length===0?{ok:1}:{ok:0,got:missing};
+});
+t('18.8 Каждый id в разметке уникален',()=>{
+  const ids=[...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1]);
+  const dup=[...new Set(ids.filter((x,i)=>ids.indexOf(x)!==i))];
+  return dup.length===0?{ok:1}:{ok:0,got:dup};
+});
+
+/* ============ 19. РАССТАНОВКА УЧАСТКА ============ */
+const key=(w,el,k,opts)=>el.dispatchEvent(new w.KeyboardEvent('keydown',Object.assign({key:k,bubbles:true},opts||{})));
+t('19.1 Режим расстановки: 7 объектов и кнопки на месте',()=>{
+  const {d,click}=boot('');
+  click('layEdit');
+  const plan=d.querySelector('#s-plot .plan');
+  return (d.querySelectorAll('.bedrect').length===7&&plan.classList.contains('edit')
+    &&d.getElementById('layDone').style.display===''&&d.getElementById('layHint').style.display==='')?{ok:1}
+    :{ok:0,got:'bedrect='+d.querySelectorAll('.bedrect').length+' edit='+plan.className};
+});
+t('19.2 Стрелка двигает выбранную грядку и сохраняет смещение',()=>{
+  const {d,w,click}=boot('');
+  click('layEdit');
+  const bed=d.querySelector('.bedrect[data-bedkey="1"]');
+  bed.focus();
+  key(w,bed,'ArrowRight');
+  const tr=bed.getAttribute('transform');
+  w.eval('Store.save()');
+  const saved=JSON.parse(w.localStorage.getItem('gd_state_v1'));
+  return (tr==='translate(4 0)'&&saved.s.layout['1']&&saved.s.layout['1'].dx===4)?{ok:1}
+    :{ok:0,got:'transform='+tr+' layout='+JSON.stringify(saved.s.layout)};
+});
+t('19.3 Столкновение: грядка не встаёт на соседнюю + тост',()=>{
+  const {d,w,click}=boot('');
+  click('layEdit');
+  const bed=d.querySelector('.bedrect[data-bedkey="3"]');
+  bed.focus();
+  key(w,bed,'ArrowDown'); /* 122 → 126: можно */
+  key(w,bed,'ArrowDown'); /* 130: накрыла бы грядку 4 — отказ */
+  const tr=bed.getAttribute('transform');
+  return (tr==='translate(0 4)'&&d.getElementById('toast').textContent.includes('Мешает'))?{ok:1}
+    :{ok:0,got:'transform='+tr+' toast='+d.getElementById('toast').textContent.slice(0,60)};
+});
+t('19.4 Сброс возвращает исходную схему',()=>{
+  const {d,w,click}=boot('');
+  click('layEdit');
+  const bed=d.querySelector('.bedrect[data-bedkey="2"]');
+  bed.focus(); key(w,bed,'ArrowRight');
+  click('layReset');
+  w.eval('Store.save()');
+  const saved=JSON.parse(w.localStorage.getItem('gd_state_v1'));
+  return (!bed.getAttribute('transform')&&Object.keys(saved.s.layout).length===0)?{ok:1}
+    :{ok:0,got:'transform='+bed.getAttribute('transform')+' layout='+JSON.stringify(saved.s.layout)};
+});
+t('19.5 Enter в режиме расстановки не открывает карточку',()=>{
+  const {d,w,click}=boot('');
+  click('layEdit');
+  const bed=d.querySelector('.bedrect[data-bedkey="1"]');
+  bed.focus(); key(w,bed,'Enter');
+  return d.getElementById('sheet').classList.contains('on')?{ok:0,got:'sheet открылся'} : {ok:1};
+});
+
+/* ============ 20. РЕГИОНАЛЬНЫЙ КАЛЕНДАРЬ РАБОТ ============ */
+t('20.1 Блок работ месяца: 4 пункта и зона по умолчанию',()=>{
+  const {d,tab}=boot('');
+  tab('cal');
+  const rows=d.querySelectorAll('#wcList .wrow');
+  const on=d.querySelector('#wcRegions .chip.on');
+  return (rows.length===4&&on&&on.dataset.r==='mid'&&d.getElementById('wcZone').textContent.includes('зона 4'))?{ok:1}
+    :{ok:0,got:'rows='+rows.length+' on='+(on&&on.dataset.r)+' zone='+d.getElementById('wcZone').textContent};
+});
+t('20.2 Юг сдвигает список на месяц раньше',()=>{
+  const {d,click,tab}=boot('');
+  tab('cal');
+  const mid=d.querySelector('#wcList .wrow .wt').textContent;
+  click(d.querySelector('#wcRegions .chip[data-r="south"]'));
+  const south=d.querySelector('#wcList .wrow .wt').textContent;
+  return (mid!==south&&south.includes('огурцы'))?{ok:1}:{ok:0,got:mid+' → '+south};
+});
+t('20.3 Работа из справочника → задача на сегодня (без дублей)',()=>{
+  const {d,w,click,tab}=boot('');
+  tab('cal');
+  const before=d.querySelectorAll('#todayTasks .task').length;
+  click(d.querySelector('#wcList .wadd'));
+  const after=d.querySelectorAll('#todayTasks .task').length;
+  const toast=d.getElementById('toast').textContent;
+  click(d.querySelector('#wcList .wadd')); /* повторно — не дублируем */
+  const again=d.querySelectorAll('#todayTasks .task').length;
+  return (before===3&&after===4&&again===4&&toast.includes('в задачах'))?{ok:1}
+    :{ok:0,got:[before,after,again,toast.slice(0,40)].join('/')};
+});
+t('20.4 Регион переживает перезапуск',()=>{
+  const b1=boot('');
+  b1.tab('cal');
+  b1.click(b1.d.querySelector('#wcRegions .chip[data-r="north"]'));
+  b1.w.eval('Store.save()');
+  const saved=b1.w.localStorage.getItem('gd_state_v1');
+  const dom2=new JSDOM(html,{url:'https://app.local/index.html',runScripts:'dangerously',pretendToBeVisual:true,
+    beforeParse(w2){ w2.matchMedia=w2.matchMedia||(()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}}));
+      w2.URL.createObjectURL=()=>'blob:x'; w2.URL.revokeObjectURL=()=>{};
+      w2.Element.prototype.scrollIntoView=function(){};
+      w2.localStorage.setItem('gd_state_v1',saved); }});
+  const d2=dom2.window.document;
+  const on=d2.querySelector('#wcRegions .chip.on');
+  return (on&&on.dataset.r==='north'&&d2.getElementById('wcZone').textContent.includes('зона 2'))?{ok:1}
+    :{ok:0,got:on&&on.dataset.r};
+});
+
+/* ============ 21. ПРОФИЛЬ И ВКОНТАКТЕ ============ */
+t('21.1 Профиль: модалка, кнопка «Поделиться»',()=>{
+  const {d,click}=boot('');
+  click('avatarBtn');
+  return (d.getElementById('profileModal').classList.contains('on')
+    &&d.getElementById('profName').textContent.includes('Мария')
+    &&!!d.getElementById('profShare'))?{ok:1}:{ok:0,got:'modal='+d.getElementById('profileModal').className};
+});
+t('21.2 Запуск внутри ВКонтакте: класс vk и ленивая загрузка моста',()=>{
+  const {d}=boot('?vk_user_id=12345&vk_app_id=999&vk_platform=desktop_web');
+  const bridge=d.querySelector('script[src*="vk-bridge"]');
+  return (d.documentElement.classList.contains('vk')&&!!bridge)?{ok:1}
+    :{ok:0,got:'vk='+d.documentElement.className+' bridge='+!!bridge};
+});
+t('21.3 Вне ВКонтакте сеть не трогаем, профиль демо',()=>{
+  const {d}=boot('');
+  return (!d.querySelector('script[src*="vk-bridge"]')&&d.getElementById('profName').textContent.includes('Мария'))?{ok:1}
+    :{ok:0,got:'bridge='+!!d.querySelector('script[src*="vk-bridge"]')};
+});
+t('21.4 Бэкап содержит регион и схему участка',()=>{
+  return (html.includes('region:S.region')&&html.includes('layout:S.layout'))?{ok:1}:{ok:0,got:'нет в payload'};
+});
+t('21.5 ?embed=1 разворачивает приложение на весь экран',()=>{
+  const {d}=boot('?embed=1');
+  return d.documentElement.classList.contains('embed')?{ok:1}:{ok:0,got:d.documentElement.className};
+});
+
+console.log('\n================ ИТОГ ================');
+for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
+console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);

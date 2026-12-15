@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>VK screenshot</title>
+<style>
+  html,body{margin:0;height:100%;overflow:hidden;background:#f7f5ec}
+  iframe{display:block;width:100vw;height:100vh;border:0}
+</style>
+</head>
+<body>
+<script>
+  /* чистый первый экран для скриншотов: гасим онбординг до загрузки приложения */
+  try{ localStorage.setItem('gd_state_v1', JSON.stringify({v:1, s:{obSeen:true}})); }catch(e){}
+  var q=new URLSearchParams(location.search);
+  var f=document.createElement('iframe');
+  f.src='index.html?embed=1&tab='+(q.get('tab')||'home');
+  document.body.appendChild(f);
+</script>
+</body>
+</html>
