@@ -465,17 +465,17 @@ t('8.4 Сек сохраняется при возврате на plot',()=>{
 });
 
 /* ============ 9. ОНБОРДИНГ ============ */
-t('9.1 ?ob=1 → открыт, 4 dots, активный pill',()=>{
+t('9.1 ?ob=1 → открыт, 5 dots, активный pill',()=>{
   const {d}=boot('?ob=1');
   const on=d.getElementById('obWrap').classList.contains('on');
   const dots=d.querySelectorAll('#obDots i');
-  return (on&&dots.length===4&&d.querySelector('#obDots i.on'))?{ok:1}:{ok:0,got:'on='+on+' dots='+dots.length};
+  return (on&&dots.length===5&&d.querySelector('#obDots i.on'))?{ok:1}:{ok:0,got:'on='+on+' dots='+dots.length};
 });
-t('9.2 4 шага → «Погнали» → закрыт',()=>{
+t('9.2 5 шагов → «Погнали» → закрыт',()=>{
   const {d,click}=boot('?ob=1');
   const titles=[];
-  for(let i=0;i<4;i++){ titles.push(d.getElementById('obTitle').textContent); click('obNext'); }
-  return (titles.length===4&&!d.getElementById('obWrap').classList.contains('on'))?{ok:1}:{ok:0,got:titles.join(' / ')};
+  for(let i=0;i<5;i++){ titles.push(d.getElementById('obTitle').textContent); click('obNext'); }
+  return (titles.length===5&&!d.getElementById('obWrap').classList.contains('on'))?{ok:1}:{ok:0,got:titles.join(' / ')};
 });
 t('9.3 Skip закрывает',()=>{
   const {d,click}=boot('?ob=1');
