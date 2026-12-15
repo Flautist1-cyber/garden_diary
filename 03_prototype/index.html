@@ -103,6 +103,20 @@ window.__gdErrs=[];
         cursor:pointer; font-family:inherit; display:flex; flex-direction:column; align-items:center; gap:4px}
   .qbtn.alt{background:#fff; color:var(--ink); border:1px solid var(--line)}
   .qbtn .ic{font-size:19px}
+  /* 🧭 сетка разделов на главной: 6 крупных плиток (ТЗ клиентки, п.7) */
+  .navgrid{display:grid; grid-template-columns:repeat(3,1fr); gap:8px; margin:2px 0 14px}
+  .navtile{display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px;
+    background:#fff; border:1px solid var(--line); border-radius:16px; padding:13px 4px 11px;
+    font:inherit; font-size:11.5px; font-weight:700; color:var(--ink); cursor:pointer; text-align:center;
+    min-height:78px; box-shadow:0 1px 2px rgba(34,48,31,.05);
+    transition:transform .12s, box-shadow .12s, border-color .12s}
+  .navtile .nic{font-size:24px; line-height:1}
+  .navtile .nsub{font-size:9.5px; font-weight:600; color:var(--ink2)}
+  .navtile.hot{background:linear-gradient(165deg,#f1f8ea,#fff); border-color:#cfe3c3}
+  .navtile:active{transform:scale(.97)}
+  .navtile:hover{border-color:var(--green); box-shadow:0 3px 10px rgba(44,92,43,.13)}
+  .navtile:focus-visible{outline:2px solid var(--green); outline-offset:2px}
+  @media (min-width:560px){ .navgrid{grid-template-columns:repeat(6,1fr)} }
   .goal{display:flex; justify-content:space-between; font-size:13px}
   .goal b{color:var(--green-d)}
   /* ---------- 🏡 садовая миниатюра (первый экран) ---------- */
@@ -680,6 +694,16 @@ window.__gdErrs=[];
           <div class="petbar"><i id="petBar"></i></div>
           <div class="petstage" id="petStage">Стадия 3 из 6</div>
         </div>
+      </div>
+      <!-- 🧭 шесть крупных разделов: участки, домашний огород, комнатные,
+           план работ, каталог, дневник (ТЗ клиентки, п.7) -->
+      <div class="navgrid" id="navGrid" role="navigation" aria-label="Разделы приложения">
+        <button class="navtile hot" data-nav="plot"><span class="nic" aria-hidden="true">🗺️</span>Мои участки<span class="nsub" id="navPlots">3 участка</span></button>
+        <button class="navtile" data-nav="kind:home"><span class="nic" aria-hidden="true">🍅</span>Домашний огород<span class="nsub" id="navSub_home">создать</span></button>
+        <button class="navtile" data-nav="kind:houseplant"><span class="nic" aria-hidden="true">🪴</span>Комнатные<span class="nsub" id="navSub_houseplant">создать</span></button>
+        <button class="navtile" data-nav="cal"><span class="nic" aria-hidden="true">📅</span>План работ<span class="nsub">июнь</span></button>
+        <button class="navtile" data-nav="plants"><span class="nic" aria-hidden="true">📚</span>Каталог<span class="nsub">сорта</span></button>
+        <button class="navtile" data-nav="journal"><span class="nic" aria-hidden="true">📔</span>Дневник<span class="nsub">4 записи</span></button>
       </div>
       <div class="card">
         <div class="row" style="justify-content:space-between"><div class="sec" style="margin:0" id="homeCount">Сегодня · 3 задачи</div><span id="homeCounter" style="font-size:12px;color:var(--green-d);font-weight:700">1/3 готово</span></div>
@@ -1474,7 +1498,14 @@ document.querySelectorAll('.qbtn').forEach(b=>b.addEventListener('click',()=>{
 /* переключение участка (шапка главной ↔ чипы на «Участке») */
 function plotSub(){ const p=PLOTS[S.plot]; return p.area; }
 function syncPlotChips(){
-  document.querySelectorAll('#s-plot > .chips .chip').forEach((ch,i)=>ch.classList.toggle('on',i===S.plot));
+  const box=document.querySelector('#s-plot > .chips');
+  /* участков могло добавиться (домашний огород, комнатные) — чипы рисуем из PLOTS */
+  if(box && box.children.length!==PLOTS.length){
+    box.innerHTML=PLOTS.map((p,i)=>'<span class="chip'+(i===S.plot?' on':'')+'" role="button" tabindex="0">'+p.name+'</span>').join('');
+    box.querySelectorAll('.chip').forEach((ch,i)=>ch.addEventListener('click',()=>applyPlot(i)));
+  }
+  if(box) [...box.children].forEach((ch,i)=>ch.classList.toggle('on',i===S.plot));
+  syncNavCounters();
 }
 function applyPlot(i,silent){
   S.plot=i;
@@ -1486,6 +1517,43 @@ function applyPlot(i,silent){
   if(!silent) toast('Участок: '+p.name.replace(/^\S+\s*/,''));
 }
 $('plotSwitch').addEventListener('click',()=>applyPlot((S.plot+1)%PLOTS.length));
+
+/* =====================================================
+   СЕТКА РАЗДЕЛОВ (п.7) + ТИПЫ УЧАСТКОВ (п.5)
+   Участок — сущность с type: 'garden' | 'home' | 'houseplant'.
+   Плитки «Домашний огород» и «Комнатные» открывают свой участок,
+   а если его ещё нет — создают. Один код на все три режима.
+   ===================================================== */
+const PLOT_KIND={
+  home:{icon:'🍅', name:'Домашний огород', area:'подоконник · 3 ёмкости'},
+  houseplant:{icon:'🪴', name:'Комнатные растения', area:'5 растений · 2 подоконника'}
+};
+function plotIdxOfKind(t){ return PLOTS.findIndex(p=>(p.type||'garden')===t); }
+function openKind(t){
+  const k=PLOT_KIND[t]; if(!k) return;
+  const i=plotIdxOfKind(t);
+  if(i<0){
+    PLOTS.push({id:t, type:t, name:k.icon+' '+k.name, area:k.area});
+    applyPlot(PLOTS.length-1,true);
+    toast(k.icon+' '+k.name+' — готов. Добавь растения и работы.');
+  } else applyPlot(i);
+  setTab('plot');
+}
+function syncNavCounters(){
+  const g=PLOTS.length;   /* всего участков: сады + домашний + комнатные */
+  const el=$('navPlots');
+  if(el) el.textContent=g+' '+plural(g,'участок','участка','участков');
+  Object.keys(PLOT_KIND).forEach(t=>{
+    const n=$('navSub_'+t);
+    if(n) n.textContent=plotIdxOfKind(t)>=0?'открыть':'создать';
+  });
+}
+$('navGrid').addEventListener('click',e=>{
+  const b=e.target.closest('.navtile'); if(!b) return;
+  const nav=b.dataset.nav||'';
+  if(nav.indexOf('kind:')===0) openKind(nav.slice(5));
+  else setTab(nav);
+});
 
 /* =====================================================
    ПРОФИЛЬ И ВКОНТАКТЕ
@@ -2331,6 +2399,7 @@ const Store={
       entries:ENTRIES,
       plants:VARIETIES,
       plan:S.plan2027,
+      plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden'})),
       s:{plot:S.plot,filter:S.filter,jMonth:S.jMonth,calMonth:S.calMonth,calYear:S.calYear,calSel:S.calSel,
          rotSel:S.rotSel,sec:S.sec,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,
          plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout}};
@@ -2375,6 +2444,12 @@ const Store={
       d.plants.forEach(v=>VARIETIES.push(v));
     }
     if(d.plan&&typeof d.plan==='object') S.plan2027=d.plan;
+    /* участки, включая созданные плитками «Домашний огород» и «Комнатные» */
+    if(Array.isArray(d.plots)&&d.plots.length){
+      PLOTS.length=0;
+      d.plots.forEach(p=>PLOTS.push({id:p.id||'p'+PLOTS.length, name:p.name||'Участок', area:p.area||'', type:p.type||'garden'}));
+      if(!(S.plot>=0&&S.plot<PLOTS.length)) S.plot=0;
+    }
     if(d.s) Object.keys(d.s).forEach(k=>{ if(d.s[k]!==undefined) S[k]=d.s[k]; });
     /* распознаём только известные регионы и безопасные смещения */
     if(!REGIONS.some(r=>r.key===S.region)) S.region='mid';

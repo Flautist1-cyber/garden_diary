@@ -1140,6 +1140,59 @@ t('22.7 Реплики без дублей в сессии + кино-парод
     ?{ok:1}:{ok:0,got:'нет ротации'};
 });
 
+/* ============ 23. СЕТКА РАЗДЕЛОВ + ТИПЫ УЧАСТКОВ (п.5, п.7 ТЗ) ============ */
+t('23.1 На главной 6 плиток разделов',()=>{
+  const {$}=boot('');
+  const g=$('navGrid');
+  return g&&g.children.length===6?{ok:1}:{ok:0,got:'grid='+(!!g)+' плиток='+(g?g.children.length:0)};
+});
+t('23.2 Плитки ведут в нужные вкладки',()=>{
+  const need=['data-nav="plot"','data-nav="kind:home"','data-nav="kind:houseplant"','data-nav="cal"','data-nav="plants"','data-nav="journal"'];
+  const miss=need.filter(s=>!html.includes(s));
+  return miss.length===0?{ok:1}:{ok:0,got:'miss='+miss.join(' ')};
+});
+t('23.3 «Мои участки» → вкладка Участок',()=>{
+  const {d,click,w}=boot('');
+  click(d.querySelector('.navtile[data-nav="plot"]'));
+  return w.eval('S.tab')==='plot'?{ok:1}:{ok:0,got:'tab='+w.eval('S.tab')};
+});
+t('23.4 «Домашний огород» создаёт участок и открывает его',()=>{
+  const {d,click,w}=boot('');
+  const before=w.eval('PLOTS.length');
+  click(d.querySelector('.navtile[data-nav="kind:home"]'));
+  const after=w.eval('PLOTS.length');
+  return (after===before+1&&w.eval('S.tab')==='plot'&&/Домашний огород/.test(w.eval('PLOTS[S.plot].name')))
+    ?{ok:1}:{ok:0,got:+'участков '+before+'→'+after+' tab='+w.eval('S.tab')+' имя='+w.eval('PLOTS[S.plot].name')};
+});
+t('23.5 Повторный тап не дублирует участок',()=>{
+  const {d,click,w}=boot('');
+  const sel='.navtile[data-nav="kind:houseplant"]';
+  click(d.querySelector(sel)); click(d.querySelector(sel));
+  const n=w.eval("PLOTS.filter(p=>p.type==='houseplant').length");
+  return n===1?{ok:1}:{ok:0,got:'houseplant-участков='+n};
+});
+t('23.6 Чипы участков перерисовываются под новый список',()=>{
+  const {d,click,w}=boot('');
+  const before=d.querySelectorAll('#s-plot > .chips .chip').length;
+  click(d.querySelector('.navtile[data-nav="kind:home"]'));
+  const after=d.querySelectorAll('#s-plot > .chips .chip').length;
+  return after===before+1?{ok:1}:{ok:0,got:'чипов '+before+'→'+after};
+});
+t('23.7 Участки сохраняются в localStorage',()=>{
+  const {d,click,w}=boot('');
+  click(d.querySelector('.navtile[data-nav="kind:home"]'));
+  w.eval('Store.save()');
+  const raw=JSON.parse(w.localStorage.getItem('gd_state_v1')||'null');
+  return raw&&Array.isArray(raw.plots)&&raw.plots.some(p=>p.type==='home')
+    ?{ok:1}:{ok:0,got:raw?'plots='+(raw.plots?raw.plots.length:'нет'):'raw пустой'};
+});
+t('23.8 Счётчик участков на плитке обновляется',()=>{
+  const {d,click,$}=boot('');
+  const was=$('navPlots').textContent;
+  click(d.querySelector('.navtile[data-nav="kind:home"]'));
+  return $('navPlots').textContent!==was?{ok:1}:{ok:0,got:'без изменений: '+$('navPlots').textContent};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);
