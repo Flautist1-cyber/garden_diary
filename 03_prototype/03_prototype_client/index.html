@@ -9,6 +9,32 @@
 <meta name="apple-mobile-web-app-title" content="Дневник садовода">
 <link rel="manifest" href="manifest.json">
 <title>Электронный дневник садовода — прототип MVP</title>
+<script>
+/* ОТЛАДОЧНЫЙ ШИНА ОКШИБОК — включается ?dbg=1 (или всегда, если ?errlog=1).
+   Нужен потому, что в file-превью консоли нет: ошибка копится в window.__gdErrs
+   и при ?errlog=1 показывается панелью внизу. */
+window.__gdErrs=[];
+(function(){
+  /* пишем всегда: в file-превью консоли нет, а флаг нужен лишь для
+     молчаливого режима — буфер копится бесплатно */
+  var quiet=/[?&](noerrlog)=1/.test(location.search);
+  function push(o){ if(quiet) return; window.__gdErrs.push(o);
+    var b=document.getElementById('__gdErr');
+    if(!b){ b=document.createElement('pre'); b.id='__gdErr';
+      b.style.cssText='position:fixed;left:4px;right:4px;bottom:4px;z-index:99999;margin:0;background:rgba(10,20,10,.92);color:#9f6;font:10px/1.35 monospace;padding:6px;border-radius:8px;max-height:45%;overflow:auto;white-space:pre-wrap';
+      (document.body||document.documentElement).appendChild(b); }
+    b.textContent=window.__gdErrs.map(function(x){ return (x.l||'?')+':'+(x.c||'?')+'  '+x.m+(x.s?'\n'+x.s:''); }).join('\n—\n');
+  }
+  addEventListener('error',function(e){
+    push({m:e.message||'Script error.', l:e.lineno, c:e.colno, f:(e.filename||'').split('/').pop(),
+         s:e.error&&e.error.stack?String(e.error.stack).split('\n').slice(0,4).join('\n').slice(0,300):''});
+  },true);
+  addEventListener('unhandledrejection',function(e){
+    var r=e.reason; push({m:'Promise: '+((r&&r.message)||(r&&r.name)||String(r)).slice(0,120),
+      s:r&&r.stack?String(r.stack).split('\n').slice(0,3).join('\n').slice(0,200):''});
+  });
+})();
+</script>
 <style>
   :root{
     --green:#3d7a3a; --green-d:#2c5c2b; --green-l:#eaf3e6;
@@ -1761,7 +1787,15 @@ function vkBoot(){
   const s=document.createElement('script');
   s.src='./vk-bridge.min.js';
   s.async=true;
-  s.onerror=()=>{ const f=document.createElement('script'); f.src='https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js'; f.async=true; f.onload=vkConnect; document.head.appendChild(f); };
+  /* crossOrigin: без него любая ошибка внутри библиотеки приходит как
+     безымянный «Script error.» — детали прячет CORS */
+  s.crossOrigin='anonymous';
+  s.onerror=()=>{
+    const f=document.createElement('script');
+    f.src='https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js';
+    f.async=true; f.crossOrigin='anonymous'; f.onload=vkConnect;
+    document.head.appendChild(f);
+  };
   s.onload=vkConnect;
   document.head.appendChild(s);
 }
@@ -2618,8 +2652,12 @@ function netState(){
 }
 window.addEventListener('offline',netState);
 window.addEventListener('online',netState);
-if('serviceWorker' in navigator && location.protocol!=='file:' && location.protocol!=='about:'){
-  window.addEventListener('load',()=>{ navigator.serviceWorker.register('./sw.js').catch(()=>{}); });
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    /* в превью и в iframe с opaque origin register() бросает SecurityError
+       синхронно — превью-харнессу SW не нужен, глотаем молча */
+    try{ navigator.serviceWorker.register('./sw.js').catch(()=>{}); }catch(e){}
+  });
 }
 
 /* =====================================================
