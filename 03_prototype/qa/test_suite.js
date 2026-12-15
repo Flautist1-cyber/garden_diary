@@ -1405,6 +1405,61 @@ t('27.7 Бейдж не дублируется при перерисовке',()
   return all>=1?{ok:1}:{ok:0,got:'бейджей='+all};
 });
 
+/* ============ 28. ПЛАН РАБОТ ПО СЕЗОНАМ (п.4 ТЗ) ============ */
+const seasonBoot=()=>{ const b=boot(''); b.click(b.d.querySelector('.tab[data-s="cal"]'));
+  b.click(b.d.getElementById('calSecs').querySelector('[data-csec="season"]')); return b; };
+t('28.1 В календаре две под-секции',()=>{
+  const {d}=boot('');
+  const segs=d.querySelectorAll('#calSecs .kseg');
+  return segs.length===2&&segs[0].classList.contains('on')?{ok:1}:{ok:0,got:'segs='+segs.length};
+});
+t('28.2 «План по сезонам» прячет календарь и рисует 4 таба',()=>{
+  const {d,$}=seasonBoot();
+  const tabs=$('seasonBox').querySelectorAll('.sstab').length;
+  const hid=$('calDays').parentElement.style.display==='none'||d.getElementById('calDays').style.display==='none';
+  return (tabs===4&&$('seasonBox').style.display==='')?{ok:1}:{ok:0,got:'табов='+tabs+' box='+$('seasonBox').style.display};
+});
+t('28.3 Весна показывает три месяца с работами',()=>{
+  const {d,$}=seasonBoot();
+  const mons=$('seasonBox').querySelectorAll('.smon').length;
+  const works=$('seasonBox').querySelectorAll('.swork').length;
+  const titles=$('seasonBox').querySelectorAll('.smt');
+  const t0=titles[0]?titles[0].textContent:'';
+  return (mons===3&&works>=6&&t0==='Март')?{ok:1}:{ok:0,got:'мес='+mons+' работ='+works+' первый='+t0};
+});
+t('28.4 Тап по сезону меняет месяц и подпись',()=>{
+  const {d,$}=seasonBoot();
+  $('seasonBox').querySelector('[data-s="winter"]').click();
+  const titles=$('seasonBox').querySelectorAll('.smt');
+  const t0=titles[0]?titles[0].textContent:'';
+  const note=$('seasonBox').querySelector('.note').textContent;
+  return (titles.length===3&&t0==='Декабрь'&&/Подоконник/.test(note))?{ok:1}:{ok:0,got:'мес='+titles.length+' первый='+t0};
+});
+t('28.5 Тап по работе ставит задачу',()=>{
+  const {d,$,w}=seasonBoot();
+  const before=w.eval('TASKS.length');
+  const btn=$('seasonBox').querySelector('.swork');
+  const title=btn.dataset.w;
+  btn.click();
+  const after=w.eval('TASKS.length');
+  const added=w.eval("TASKS[TASKS.length-1].title");
+  return (after===before+1&&added===title)?{ok:1}:{ok:0,got:'было='+before+' стало='+after+' title='+added};
+});
+t('28.6 Повторный тап не плодит дубль',()=>{
+  const {d,$,w}=seasonBoot();
+  const btn=$('seasonBox').querySelector('.swork');
+  btn.click();
+  const n1=w.eval('TASKS.length');
+  btn.click();
+  return (w.eval('TASKS.length')===n1)?{ok:1}:{ok:0,got:'после 1-го='+n1+' после 2-го='+w.eval('TASKS.length')};
+});
+t('28.7 Возврат в «Календарь» возвращает сетку дней',()=>{
+  const {d,$}=seasonBoot();
+  d.getElementById('calSecs').querySelector('[data-csec="cal"]').click();
+  const shown=$('seasonBox').style.display==='none' && $('calDays').style.display==='';
+  return shown?{ok:1}:{ok:0,got:'box='+$('seasonBox').style.display+' days='+$('calDays').style.display};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);

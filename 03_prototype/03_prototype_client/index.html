@@ -503,6 +503,19 @@ window.__gdErrs=[];
     background:#eef3e8; border-radius:8px; padding:3px 8px}
   .mcard select{width:100%; border:1px solid var(--line); border-radius:11px; padding:9px 11px; font:inherit;
     font-size:13.5px; margin-top:5px; background:#fff; color:var(--ink)}
+  /* 🌾 План работ по сезонам (п.4 ТЗ) */
+  .sstabs{display:flex; gap:6px; margin-bottom:10px}
+  .sstab{flex:1; border:1px solid var(--line); background:#fff; border-radius:11px; padding:8px 2px;
+    font-size:12px; font-weight:700; cursor:pointer; font-family:inherit; white-space:nowrap}
+  .sstab.on{background:var(--green); color:#fff; border-color:var(--green)}
+  .smon{margin-bottom:11px}
+  .smt{font-size:11px; font-weight:800; color:var(--ink2); text-transform:uppercase; letter-spacing:.5px; margin:0 0 5px 2px}
+  .swork{display:flex; align-items:center; gap:9px; width:100%; background:#fffdf8; border:1px solid var(--line);
+    border-radius:12px; padding:9px 11px; margin-bottom:6px; cursor:pointer; font:inherit; font-size:12.5px; text-align:left}
+  .swork i{font-style:normal; font-size:15px}
+  .swork span{flex:1}
+  .swork b{color:var(--green); font-size:15px}
+  .swork:active{background:#f2f6ee}
   .mrow>div{flex:1; min-width:0}
   .mchips{display:flex; gap:6px; flex-wrap:wrap; margin-top:6px}
   .mprev{display:flex; gap:7px; flex-wrap:wrap; margin-top:6px}
@@ -930,6 +943,11 @@ window.__gdErrs=[];
 
     <!-- ================= КАЛЕНДАРЬ ================= -->
     <section class="screen" id="s-cal">
+      <div class="ksegs" id="calSecs" role="group" aria-label="Раздел календаря">
+        <button class="kseg on" data-csec="cal">📅 Календарь</button>
+        <button class="kseg" data-csec="season">🌾 План по сезонам</button>
+      </div>
+      <div id="seasonBox" style="display:none"></div>
       <div class="calhead">
         <button class="carnav" id="calPrev" aria-label="Предыдущий месяц">‹</button><b id="calMonth">Июнь 2026</b>
         <div class="row" style="gap:6px">
@@ -1572,7 +1590,7 @@ function setTab(id){
   $('barTitle').textContent=TITLES[id][0];
   $('barSub').textContent=TITLES[id][1];
   $('main').scrollTop=0;
-  if(id==='cal') renderCal();
+  if(id==='cal'){ renderCal(); if(S.csec==='season') renderSeason(S.cseason||'spring'); }
   if(id==='plants'){ renderPlants(); renderCare(); }
   if(id==='plot'){ syncPlotChips(); setSec(S.sec); $('barSub').textContent=plotSub(); }
 }
@@ -2143,6 +2161,49 @@ function paintPlotBadges(){
   });
 }
 if($('plantList')) new MutationObserver(paintPlotBadges).observe($('plantList'),{childList:true});
+
+/* =====================================================
+   ПЛАН РАБОТ ПО СЕЗОНАМ (п.4 ТЗ)
+   Не новый справочник, а надстройка над MONTH_WORKS:
+   четыре сезона × три месяца × работы из карточки месяца.
+   Тап по работе — и она в задачах (addWorkTask с защитой от дублей).
+   ===================================================== */
+const SEASONS=[
+  {id:'spring', ic:'🌸', t:'Весна', months:[2,3,4], peak:'Рассада, грядки и обрезка сада — главный марафон сезона'},
+  {id:'summer', ic:'☀️', t:'Лето', months:[5,6,7], peak:'Полив, подкормки и сбор — держим руки на пульсе'},
+  {id:'autumn', ic:'🍂', t:'Осень', months:[8,9,10], peak:'Посадка саженцев, мульча, листья и перекопка'},
+  {id:'winter', ic:'❄️', t:'Зима', months:[11,0,1], peak:'Подоконник, план сезона и заказ семян'}
+];
+function renderSeason(sid){
+  const box=$('seasonBox'); if(!box) return;
+  const s=SEASONS.find(x=>x.id===sid)||SEASONS[0];
+  S.cseason=s.id;
+  const tabs='<div class="sstabs">'+SEASONS.map(x=>
+    '<button class="sstab'+(x.id===s.id?' on':'')+'" data-s="'+x.id+'">'+x.ic+' '+x.t+'</button>').join('')+'</div>';
+  const months=s.months.map(m=>{
+    const ws=MONTH_WORKS[m]||[];
+    return '<div class="smon"><div class="smt">'+MON[m]+'</div>'
+      +ws.map(w=>'<button class="swork" data-w="'+esc(w[1])+'"><i>'+w[0]+'</i><span>'+esc(w[1])+'</span><b>＋</b></button>').join('')
+      +'</div>';
+  }).join('');
+  box.innerHTML=tabs+'<div class="note" style="margin-bottom:10px">'+s.ic+' '+s.peak+'</div>'+months;
+  box.querySelectorAll('.sstab').forEach(b=>b.addEventListener('click',()=>renderSeason(b.dataset.s)));
+  box.querySelectorAll('.swork').forEach(b=>b.addEventListener('click',()=>addWorkTask(b.dataset.w)));
+}
+function setCalSec(sec){
+  S.csec=sec;
+  document.querySelectorAll('#calSecs .kseg').forEach(b=>b.classList.toggle('on',b.dataset.csec===sec));
+  const season=sec==='season';
+  document.querySelectorAll('#s-cal > *').forEach(el=>{
+    if(el.id==='calSecs'||el.id==='seasonBox') return;
+    el.style.display=season?'none':'';
+  });
+  $('seasonBox').style.display=season?'':'none';
+  if(season) renderSeason(S.cseason||'spring');
+}
+if($('calSecs')) $('calSecs').addEventListener('click',e=>{
+  const b=e.target.closest('.kseg'); if(b) setCalSec(b.dataset.csec);
+});
 
 /* =====================================================
    БАЗА ЗНАНИЙ (п.6 ТЗ)
