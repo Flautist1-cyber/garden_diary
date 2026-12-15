@@ -444,6 +444,29 @@ window.__gdErrs=[];
           padding:9px 11px; font:inherit; font-size:13.5px; margin-top:5px; background:#fff; color:var(--ink)}
   .mcard textarea{min-height:88px; resize:vertical; line-height:1.45}
   .mrow{display:flex; gap:9px}
+  .mrow input{flex:1; min-width:0}
+  /* 🖼 обложка участка (п.3 ТЗ): своё фото или тематическая иллюстрация */
+  .plotcover{position:relative; border-radius:var(--radius); overflow:hidden; margin-bottom:9px; aspect-ratio:16/9; box-shadow:0 2px 8px rgba(34,48,31,.1)}
+  .pcimg{position:absolute; inset:0; background-size:cover; background-position:center}
+  .pcimg[data-art="summer"],.ath[data-art="summer"]{background-image:linear-gradient(170deg,#cfe6f2,#dcecc8 52%,#b9dc9e)}
+  .pcimg[data-art="autumn"],.ath[data-art="autumn"]{background-image:linear-gradient(170deg,#f0d3ab,#e2c184 55%,#c9a463)}
+  .pcimg[data-art="green"],.ath[data-art="green"]{background-image:linear-gradient(170deg,#dcecdf,#bcdcc4 55%,#8fbf9c)}
+  .pcimg[data-art="home"],.ath[data-art="home"]{background-image:linear-gradient(170deg,#f4e7d6,#e8d5c0 55%,#c9b79c)}
+  .pcimg[data-art="plants"],.ath[data-art="plants"]{background-image:linear-gradient(170deg,#e6f0e4,#cfe3d2 60%,#a9cdb4)}
+  .pcimg::after{content:""; position:absolute; inset:0; background:repeating-linear-gradient(115deg,rgba(255,255,255,.14) 0 12px,transparent 12px 26px)}
+  .pcveil{position:absolute; inset:auto 0 0 0; height:64%; background:linear-gradient(to top,rgba(18,28,16,.72),rgba(18,28,16,0))}
+  .pcname{position:absolute; left:12px; right:52px; bottom:9px; color:#fff; font-size:15px; font-weight:800; text-shadow:0 1px 3px rgba(0,0,0,.45)}
+  .pcedit{position:absolute; right:9px; top:9px; width:32px; height:32px; border:0; border-radius:50%;
+    background:rgba(255,255,255,.92); cursor:pointer; font-size:14px; line-height:1; box-shadow:0 1px 4px rgba(0,0,0,.18)}
+  .pcedit:active{transform:scale(.94)}
+  .plotdesc{font-size:12.5px; color:var(--ink2); margin:0 0 9px; line-height:1.45}
+  .metarow{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:12px}
+  .metarow .mt{background:#fff; border:1px solid var(--line); border-radius:10px; padding:5px 9px; font-size:11px; font-weight:600}
+  .metarow .mt b{color:var(--green-d); font-weight:800}
+  .arthumbs{display:flex; gap:7px; overflow-x:auto; scrollbar-width:none; padding:5px 0 2px}
+  .arthumbs::-webkit-scrollbar{display:none}
+  .arthumbs .ath{flex:0 0 64px; height:44px; border-radius:10px; border:2px solid var(--line); cursor:pointer; background-size:cover}
+  .arthumbs .ath.on{border-color:var(--green); box-shadow:0 0 0 2px rgba(44,92,43,.18)}
   .mrow>div{flex:1; min-width:0}
   .mchips{display:flex; gap:6px; flex-wrap:wrap; margin-top:6px}
   .mprev{display:flex; gap:7px; flex-wrap:wrap; margin-top:6px}
@@ -722,6 +745,15 @@ window.__gdErrs=[];
 
     <!-- ================= УЧАСТОК ================= -->
     <section class="screen" id="s-plot">
+      <!-- 🖼 обложка участка: своё фото или тематическая иллюстрация (п.3 ТЗ) -->
+      <div class="plotcover">
+        <div class="pcimg" id="pcImg" data-art="summer"></div>
+        <div class="pcveil"></div>
+        <div class="pcname" id="pcName">🏡 Дача «Липки»</div>
+        <button class="pcedit" id="pcEdit" aria-label="Редактировать участок" title="Название, описание, параметры">✏️</button>
+      </div>
+      <p class="plotdesc" id="pcDesc"></p>
+      <div class="metarow" id="pcMeta"></div>
       <div class="segs">
         <button class="seg on" data-sec="map">🗺️ Участок</button>
         <button class="seg" data-sec="rot">🔄 Севооборот</button>
@@ -906,6 +938,28 @@ window.__gdErrs=[];
       <button class="sbtn main" id="shPlan">План на 2027</button>
       <button class="sbtn" id="shPhoto">📷 Фото</button>
       <button class="sbtn" id="shHistBtn">🕓 История</button>
+    </div>
+  </div>
+
+  <!-- ---------- обложка и описание участка (п.3) ---------- -->
+  <div class="mwrap" id="plotModal">
+    <div class="mcard" role="dialog" aria-modal="true" aria-labelledby="pmHead">
+      <div class="row" style="justify-content:space-between"><h3 id="pmHead">Участок</h3><button class="carnav" id="pmClose" aria-label="Закрыть">✕</button></div>
+      <label for="pmName">Название</label>
+      <input id="pmName" type="text" maxlength="42">
+      <label for="pmDesc">Описание</label>
+      <textarea id="pmDesc" maxlength="180" style="min-height:56px"></textarea>
+      <label>Обложка</label>
+      <div class="arthumbs" id="pmArts"></div>
+      <div class="mrow" style="margin-top:8px">
+        <button class="sbtn" id="pmPhoto">📷 Своё фото</button>
+        <button class="sbtn" id="pmPhotoDel">🎨 Иллюстрация</button>
+      </div>
+      <input type="file" id="pmFile" accept="image/*" hidden>
+      <label>Параметры</label>
+      <div class="mrow" style="margin-top:5px"><input id="pmSoil" type="text" maxlength="18"><input id="pmSun" type="text" maxlength="18"></div>
+      <div class="mrow" style="margin-top:8px"><input id="pmWater" type="text" maxlength="18"><input id="pmPlanted" type="text" maxlength="18"></div>
+      <div class="mrow" style="margin-top:12px"><button class="sbtn main" id="pmSave">Сохранить</button></div>
     </div>
   </div>
 
@@ -1104,9 +1158,15 @@ window.__gdErrs=[];
    ДАННЫЕ (модель данных как в 01_schema, упрощённо)
    ===================================================== */
 const PLOTS=[
-  {id:'lipki', name:'🏡 Дача «Липки»', area:'6 соток'},
-  {id:'teplitsa', name:'🌿 Теплица', area:'18 м²'},
-  {id:'roditeli', name:'👵 Огород родителей', area:'8 соток'}
+  {id:'lipki', name:'🏡 Дача «Липки»', area:'6 соток', cover:'summer',
+   desc:'Южный склон, суглинок. Забор от соседей, плетень у грядки № 2 — оттуда и тянет холодом.',
+   meta:{soil:'суглинок', sun:'юг', water:'2 раза в нед.', planted:'48 растений'}},
+  {id:'teplitsa', name:'🌿 Теплица', area:'18 м²', cover:'green',
+   desc:'Плёночная, отапливается в мае. Огурцы и томаты на шпалере.',
+   meta:{soil:'торф', sun:'юго-восток', water:'через день', planted:'22 куста'}},
+  {id:'roditeli', name:'👵 Огород родителей', area:'8 соток', cover:'autumn',
+   desc:'Классика: картофель, морковь, свёкла. Рядом яблони и смородина.',
+   meta:{soil:'чернозём', sun:'юг', water:'дождь', planted:'0,3 га'}}
 ];
 
 /* задачи: сток задач. done — состояние. sync: true → дублируется в календаре */
@@ -1437,13 +1497,13 @@ const TITLES={
 function setSec(sec){
   S.sec=sec;
   document.querySelectorAll('.seg').forEach(b=>b.classList.toggle('on', b.dataset.sec===sec));
-  document.querySelectorAll('#s-plot > .chips, #s-plot > .plan, #s-plot > .bedcard, #s-plot > .laybar, #s-plot > .layhint, #s-plot > div[style]').forEach(el=>{
+  document.querySelectorAll('#s-plot > .chips, #s-plot > .plan, #s-plot > .bedcard, #s-plot > .laybar, #s-plot > .layhint, #s-plot > .plotcover, #s-plot > .plotdesc, #s-plot > .metarow, #s-plot > div[style]').forEach(el=>{
     el.style.display = (sec==='map')?'':'none';
   });
   const rotBox=$('rotBox');
   if(rotBox) rotBox.style.display = (sec==='rot')?'':'none';
   if(sec==='rot'){ $('barTitle').textContent='Севооборот'; $('barSub').textContent='история грядок по годам'; renderRot(); }
-  else { $('barTitle').textContent='Мой участок'; $('barSub').textContent=plotSub(); layApply(); }
+  else { $('barTitle').textContent='Мой участок'; $('barSub').textContent=plotSub(); renderPlotCover(); layApply(); }
   if(sec!=='map'&&S.layEdit){ S.layEdit=false; save(); }
   layMode();
 }
@@ -1512,6 +1572,7 @@ function applyPlot(i,silent){
   const p=PLOTS[S.plot];
   $('plotSwitch').textContent=p.name+' ▾';
   syncPlotChips();
+  renderPlotCover();
   if(S.tab==='plot') $('barSub').textContent=plotSub();
   save();
   if(!silent) toast('Участок: '+p.name.replace(/^\S+\s*/,''));
@@ -1553,6 +1614,83 @@ $('navGrid').addEventListener('click',e=>{
   const nav=b.dataset.nav||'';
   if(nav.indexOf('kind:')===0) openKind(nav.slice(5));
   else setTab(nav);
+});
+
+/* =====================================================
+   ОБЛОЖКА УЧАСТКА (п.3 ТЗ)
+   Обложка — своя фотография (data:URL в cover) или тематическая
+   иллюстрация. Ниже описание и параметры, всё правится в модалке ✏️
+   ===================================================== */
+const PC_ARTS=[['summer','☀️ Лето'],['autumn','🍂 Осень'],['green','🌿 Теплица'],['home','🏠 Дом'],['plants','🪴 Комнаты']];
+const META_LABEL={soil:'Почва',sun:'Сторона',water:'Полив',planted:'Растений'};
+const META_FIELDS=[['soil','pmSoil','суглинок'],['sun','pmSun','юг'],['water','pmWater','2 раза в нед.'],['planted','pmPlanted','48 растений']];
+function renderPlotCover(){
+  const img=$('pcImg'); if(!img) return;
+  const p=PLOTS[S.plot]; if(!p) return;
+  const cover=String(p.cover||'summer');
+  const isPhoto=cover.indexOf('data:')===0;
+  img.style.backgroundImage=isPhoto?'url('+cover+')':'';
+  if(isPhoto) img.removeAttribute('data-art');
+  else img.setAttribute('data-art',cover);
+  $('pcName').textContent=p.name;
+  const d=$('pcDesc');
+  d.textContent=p.desc||''; d.style.display=p.desc?'':'none';
+  const m=p.meta||{};
+  $('pcMeta').innerHTML='<span class="mt"><b>Площадь</b> '+p.area+'</span>'+
+    Object.keys(m).map(k=>'<span class="mt"><b>'+META_LABEL[k]+'</b> '+m[k]+'</span>').join('');
+}
+function openPlotModal(){
+  const p=PLOTS[S.plot];
+  $('pmName').value=p.name;
+  $('pmDesc').value=p.desc||'';
+  $('pmArts').innerHTML=PC_ARTS.map(a=>'<span class="ath" data-art="'+a[0]+'" role="button" tabindex="0" aria-label="'+a[1]+'"></span>').join('');
+  const cur=String(p.cover||'').indexOf('data:')===0?null:String(p.cover||'summer');
+  $('pmArts').querySelectorAll('.ath').forEach(t=>{
+    t.classList.toggle('on',t.dataset.art===cur);
+    t.addEventListener('click',()=>{
+      $('pmArts').querySelectorAll('.ath').forEach(x=>x.classList.toggle('on',x===t));
+      PLOTS[S.plot].cover=t.dataset.art;
+      renderPlotCover();
+    });
+  });
+  META_FIELDS.forEach(f=>{ const el=$(f[1]); el.value=(p.meta||{})[f[0]]||''; el.placeholder=f[2]; });
+  $('plotModal').classList.add('on');
+}
+function closePlotModal(){ $('plotModal').classList.remove('on'); }
+function savePlotModal(){
+  const p=PLOTS[S.plot];
+  p.name=$('pmName').value.trim()||p.name;
+  p.desc=$('pmDesc').value.trim();
+  const m={};
+  META_FIELDS.forEach(f=>{ const v=$(f[1]).value.trim(); if(v) m[f[0]]=v; });
+  p.meta=m;
+  $('plotSwitch').textContent=p.name+' ▾';
+  syncPlotChips(); renderPlotCover();
+  save(); closePlotModal();
+  toast('✏️ Участок обновлён');
+}
+$('pcEdit').addEventListener('click',openPlotModal);
+$('pmClose').addEventListener('click',closePlotModal);
+$('plotModal').addEventListener('click',e=>{ if(e.target===$('plotModal')) closePlotModal(); });
+$('pmSave').addEventListener('click',savePlotModal);
+/* фото: читаем в data:URL и кладём в cover — переживает перезагрузку */
+$('pmPhoto').addEventListener('click',()=>$('pmFile').click());
+$('pmFile').addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0]; if(!f) return;
+  const fr=new FileReader();
+  fr.onload=()=>{
+    PLOTS[S.plot].cover=String(fr.result);
+    $('pmArts').querySelectorAll('.ath').forEach(x=>x.classList.remove('on'));
+    renderPlotCover(); toast('📷 Обложка обновлена');
+  };
+  fr.onerror=()=>toast('⚠️ Фото не читается');
+  fr.readAsDataURL(f);
+  e.target.value='';
+});
+$('pmPhotoDel').addEventListener('click',()=>{
+  PLOTS[S.plot].cover='summer';
+  $('pmArts').querySelectorAll('.ath').forEach(x=>x.classList.toggle('on',x.dataset.art==='summer'));
+  renderPlotCover(); toast('🎨 Вернули иллюстрацию');
 });
 
 /* =====================================================
@@ -2658,6 +2796,7 @@ document.addEventListener('keydown',e=>{
   else if($('syncModal').classList.contains('on')) closeSyncModal();
   else if($('planModal').classList.contains('on')) closePlanModal();
   else if($('plantModal').classList.contains('on')) closePlantModal();
+  else if($('plotModal').classList.contains('on')) closePlotModal();
   else if($('profileModal').classList.contains('on')) closeProfile();
   else if($('obWrap')&&$('obWrap').classList.contains('on')) obClose();
 });

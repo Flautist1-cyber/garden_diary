@@ -1193,6 +1193,73 @@ t('23.8 Счётчик участков на плитке обновляется
   return $('navPlots').textContent!==was?{ok:1}:{ok:0,got:'без изменений: '+$('navPlots').textContent};
 });
 
+/* ============ 24. ОБЛОЖКА УЧАСТКА (п.3 ТЗ) ============ */
+t('24.1 На «Участке» есть обложка, описание и параметры',()=>{
+  const {d,click,$}=boot('');
+  click(d.querySelector('.tab[data-s="plot"]'));
+  const need=['pcImg','pcName','pcEdit','pcDesc','pcMeta'];
+  const miss=need.filter(i=>!$(i));
+  const ok=miss.length===0 && $('pcMeta').children.length>=2;
+  return ok?{ok:1}:{ok:0,got:'miss='+miss.join(',')+' меток='+$('pcMeta').children.length};
+});
+t('24.2 Обложка берёт данные участка',()=>{
+  const {d,click,$}=boot('');
+  click(d.querySelector('.tab[data-s="plot"]'));
+  const art=$('pcImg').getAttribute('data-art');
+  return (art==='summer' && /Липки/.test($('pcName').textContent) && $('pcDesc').textContent.length>20)
+    ?{ok:1}:{ok:0,got:'art='+art+' имя='+$('pcName').textContent};
+});
+t('24.3 Переключение участка меняет обложку',()=>{
+  const {d,click,$}=boot('');
+  click(d.querySelector('.tab[data-s="plot"]'));
+  click(d.querySelectorAll('#s-plot > .chips .chip')[1]);
+  return ($('pcImg').getAttribute('data-art')==='green' && /Теплица/.test($('pcName').textContent))
+    ?{ok:1}:{ok:0,got:'art='+$('pcImg').getAttribute('data-art')+' имя='+$('pcName').textContent};
+});
+t('24.4 ✏️ открывает редактор с текущими значениями',()=>{
+  const {d,click,$}=boot('');
+  click(d.querySelector('.tab[data-s="plot"]')); click('pcEdit');
+  const arts=$('pmArts').children.length;
+  return ($('plotModal').classList.contains('on') && /Липки/.test($('pmName').value)
+    && $('pmSoil').value==='суглинок' && arts===5)
+    ?{ok:1}:{ok:0,got:'on='+$('plotModal').classList.contains('on')+' val='+$('pmName').value+' почва='+$('pmSoil').value+' артов='+arts};
+});
+t('24.5 Сохранение пишет имя, описание и параметры',()=>{
+  const {d,click,$,w}=boot('');
+  click(d.querySelector('.tab[data-s="plot"]')); click('pcEdit');
+  $('pmName').value='🏡 Дача «Липки-2»';
+  $('pmDesc').value='Тестовое описание участка.';
+  click('pmSave');
+  return (/Липки-2/.test($('pcName').textContent) && $('plotModal').classList.contains('on')===false
+    && /Липки-2/.test(w.eval('PLOTS[S.plot].name')) && w.eval("JSON.stringify(PLOTS[S.plot].meta)").indexOf('суглинок')>=0)
+    ?{ok:1}:{ok:0,got:'имя='+$('pcName').textContent+' модалка='+$('plotModal').classList.contains('on')};
+});
+t('24.6 Выбор иллюстрации меняет обложку',()=>{
+  const {d,click,$}=boot('');
+  click(d.querySelector('.tab[data-s="plot"]')); click('pcEdit');
+  click(d.querySelector('#pmArts .ath[data-art="plants"]'));
+  click('pmSave');
+  return $('pcImg').getAttribute('data-art')==='plants'?{ok:1}:{ok:0,got:'art='+$('pcImg').getAttribute('data-art')};
+});
+t('24.7 Фото из файла становится обложкой',()=>{
+  const {d,click,$,w}=boot('');
+  click(d.querySelector('.tab[data-s="plot"]')); click('pcEdit');
+  const PXA='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==';
+  w.eval("PLOTS[S.plot].cover='"+PXA+"'");
+  w.eval('renderPlotCover()');
+  return /data:image/.test($('pcImg').style.backgroundImage)
+    ?{ok:1}:{ok:0,got:$('pcImg').style.backgroundImage.slice(0,40)};
+});
+t('24.8 Обложка скрыта в под-секции «Севооборот»',()=>{
+  const {d,click,$}=boot('');
+  click(d.querySelector('.tab[data-s="plot"]'));
+  click(d.querySelector('.seg[data-sec="rot"]'));
+  const hidden=$('pcImg').parentElement.style.display==='none';
+  click(d.querySelector('.seg[data-sec="map"]'));
+  const shown=$('pcImg').parentElement.style.display==='';
+  return (hidden&&shown)?{ok:1}:{ok:0,got:'rot-hidden='+hidden+' map-shown='+shown};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);
