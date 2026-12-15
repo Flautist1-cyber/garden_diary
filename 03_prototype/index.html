@@ -1761,7 +1761,15 @@ function vkBoot(){
   const s=document.createElement('script');
   s.src='./vk-bridge.min.js';
   s.async=true;
-  s.onerror=()=>{ const f=document.createElement('script'); f.src='https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js'; f.async=true; f.onload=vkConnect; document.head.appendChild(f); };
+  /* crossOrigin: без него любая ошибка внутри библиотеки приходит как
+     безымянный «Script error.» — детали прячет CORS */
+  s.crossOrigin='anonymous';
+  s.onerror=()=>{
+    const f=document.createElement('script');
+    f.src='https://unpkg.com/@vkontakte/vk-bridge/dist/browser.min.js';
+    f.async=true; f.crossOrigin='anonymous'; f.onload=vkConnect;
+    document.head.appendChild(f);
+  };
   s.onload=vkConnect;
   document.head.appendChild(s);
 }

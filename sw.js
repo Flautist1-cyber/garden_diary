@@ -3,7 +3,7 @@
    Навигация: network-first (свежий index.html, офлайн — кэш).
    Статика: cache-first. Офлайн-фолбэк — index.html из кэша.
    ===================================================== */
-const CACHE = 'gd-cache-v5';
+const CACHE = 'gd-cache-v6';
 const ASSETS = [
   './',
   './index.html',
@@ -13,11 +13,13 @@ const ASSETS = [
   './vk-bridge.min.js'
 ];
 
-/* установка: прекеш */
+/* установка: прекеш.
+   addAll() падает целиком, если ХОТЬ ОДИН файл отдал 404 (так вылетала
+   установка при отсутствующем vk-bridge.min.js) — берём каждый отдельно. */
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(c => c.addAll(ASSETS))
+      .then(c => Promise.all(ASSETS.map(u => c.add(u).catch(() => {}))))
       .then(() => self.skipWaiting())
   );
 });
