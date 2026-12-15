@@ -1260,6 +1260,47 @@ t('24.8 Обложка скрыта в под-секции «Севооборо�
   return (hidden&&shown)?{ok:1}:{ok:0,got:'rot-hidden='+hidden+' map-shown='+shown};
 });
 
+/* ============ 25. ЛИЧНЫЙ КАБИНЕТ (п.2 ТЗ) ============ */
+t('25.1 В профиле сетка метрик из 4 плиток',()=>{
+  const {d,$}=boot('');
+  const cells=$('pfGrid').children;
+  const empty=[].filter.call(cells,c=>!c.querySelector('b').textContent.trim()).length;
+  return (cells.length===4&&empty===0)?{ok:1}:{ok:0,got:'плиток='+cells.length+' пустых='+empty};
+});
+t('25.2 Метрики и рекорды заполнены числами',()=>{
+  const {d,$}=boot('');
+  const doneTxt=$('pfGrid').children[0].querySelector('b').textContent;
+  const rec=$('pfRec').children.length;
+  return (+doneTxt>0&&rec===4)?{ok:1}:{ok:0,got:'задач='+doneTxt+' рекордов='+rec};
+});
+t('25.3 Любимые культуры заполнены',()=>{
+  const {d,$}=boot('');
+  const n=$('pfFav').children.length;
+  return n>=2?{ok:1}:{ok:0,got:'культур='+n};
+});
+t('25.4 Подзаголовок считает участки из PLOTS',()=>{
+  const {d,$}=boot('');
+  const txt=$('profSub').textContent;
+  return /3/.test(txt)&&/участк/.test(txt)?{ok:1}:{ok:0,got:txt};
+});
+t('25.5 Приватность переключается и меняет пояснение',()=>{
+  const {d,click,$}=boot('');
+  click($('pfPrivacy').querySelector('.chip[data-pv="private"]'));
+  const a=$('pfNote').textContent.slice(0,26);
+  click($('pfPrivacy').querySelector('.chip[data-pv="friends"]'));
+  const b=$('pfNote').textContent.slice(0,26);
+  const on=$('pfPrivacy').querySelector('.chip.on').dataset.pv;
+  return (a!==b&&on==='friends')?{ok:1}:{ok:0,got:a+' | '+b+' | on='+on};
+});
+t('25.6 Новый участок сразу виден в кабинете',()=>{
+  const {d,click,$,w}=boot('');
+  click(d.querySelector('.navtile[data-nav="kind:home"]'));
+  w.renderProfile();
+  const txt=$('profSub').textContent;
+  const plots=$('pfRec').children[2].querySelector('b').textContent;
+  return (plots==='4'&&/4/.test(txt))?{ok:1}:{ok:0,got:txt+' участков='+plots};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);

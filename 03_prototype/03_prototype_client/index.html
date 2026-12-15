@@ -467,6 +467,13 @@ window.__gdErrs=[];
   .arthumbs::-webkit-scrollbar{display:none}
   .arthumbs .ath{flex:0 0 64px; height:44px; border-radius:10px; border:2px solid var(--line); cursor:pointer; background-size:cover}
   .arthumbs .ath.on{border-color:var(--green); box-shadow:0 0 0 2px rgba(44,92,43,.18)}
+  /* 👤 личный кабинет (п.2 ТЗ): метрики, рекорды, приватность */
+  .statgrid{display:grid; grid-template-columns:repeat(2,1fr); gap:8px; margin-top:10px}
+  .stat{background:#fff; border:1px solid var(--line); border-radius:12px; padding:9px 11px; display:flex; flex-direction:column}
+  .stat i{font-style:normal; font-size:14px}
+  .stat b{font-size:16px; font-weight:800; color:var(--green-d); margin-top:2px}
+  .stat span{font-size:10.5px; color:var(--ink2); margin-top:1px}
+  .stat.wide{grid-column:1/-1}
   .mrow>div{flex:1; min-width:0}
   .mchips{display:flex; gap:6px; flex-wrap:wrap; margin-top:6px}
   .mprev{display:flex; gap:7px; flex-wrap:wrap; margin-top:6px}
@@ -1070,6 +1077,18 @@ window.__gdErrs=[];
         <div class="avatar" id="profAva" style="width:46px;height:46px;font-size:17px">МС</div>
         <div class="grow"><b id="profName">Мария Садководова</b><div class="ss" id="profSub">демо-профиль · 3 участка</div></div>
       </div>
+      <!-- 👤 статистика и рекорды (п.2 ТЗ) -->
+      <div class="statgrid" id="pfGrid"></div>
+      <div class="ss" style="font-weight:800;margin-top:14px">🌿 Любимые культуры</div>
+      <div class="mchips" id="pfFav"></div>
+      <div class="ss" style="font-weight:800;margin-top:14px">🏆 Рекорды сезона</div>
+      <div class="statgrid" id="pfRec"></div>
+      <div class="ss" style="font-weight:800;margin-top:14px">🔒 Приватность</div>
+      <div class="mchips" id="pfPrivacy">
+        <span class="chip on" data-pv="friends">👥 Друзья ВК</span>
+        <span class="chip" data-pv="private">🔒 Только я</span>
+      </div>
+      <div class="note" id="pfNote" style="margin-top:8px">Профиль видят друзья ВКонтакте: имя, аватар, участки и рекорды. Записи дневника остаются при вас.</div>
       <button class="sbtn main" id="profShare" style="width:100%;margin-top:12px">📤 Поделиться приложением</button>
       <button class="sbtn" id="profFeedback" style="width:100%;margin-top:8px">💬 Обратная связь</button>
       <div class="note" id="profNote" style="margin-top:10px">В приложении ВКонтакте имя и аватар подтянутся автоматически —
@@ -2787,6 +2806,50 @@ $('entrySave').addEventListener('click',()=>{
   toast('📔 Запись добавлена в дневник');
 });
 $('jNew').addEventListener('click',()=>openEntryModal(false));
+
+/* =====================================================
+   ЛИЧНЫЙ КАБИНЕТ (п.2 ТЗ)
+   Считаем из живых данных, а не из констант: выполненные задачи,
+   записи дневника, сорта, серия ухода. Рендер — при открытии шторки
+   (MutationObserver) и один раз на загрузке.
+   ===================================================== */
+const cntOf=f=>{ try{ return f().length; }catch(e){ return 0; } };
+function favCrops(){
+  const cnt={};
+  const bump=w=>{ w=String(w||'').trim().split(/[ /(,]/)[0]; if(w.length>2) cnt[w]=(cnt[w]||0)+1; };
+  try{ VARIETIES.forEach(v=>bump(typeof v==='string'?v:(v.name||v.title))); }catch(e){}
+  try{ TASKS.forEach(t=>bump(t.title)); }catch(e){}
+  return Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,4);
+}
+const statCell=(ic,label,val)=>'<div class="stat"><i>'+ic+'</i><b>'+val+'</b><span>'+label+'</span></div>';
+function renderProfile(){
+  const g=$('pfGrid'); if(!g) return;
+  g.innerHTML=statCell('✅','выполнено задач',cntOf(()=>TASKS.filter(t=>t.done)))
+    + statCell('📔','записей в дневнике',cntOf(()=>ENTRIES))
+    + statCell('🌱','сортов в справочнике',cntOf(()=>VARIETIES))
+    + statCell('🔥','дней ухода подряд',(S.streak||0)+'');
+  const r=$('pfRec');
+  if(r) r.innerHTML=statCell('🥇','лучший месяц','июнь · 34')+statCell('🌾','собрано урожая','128 кг')
+    + statCell('📐','участков',PLOTS.length+'')+statCell('🛏','грядок в работе','5');
+  const f=$('pfFav');
+  if(f) f.innerHTML=favCrops().map(c=>'<span class="pill p-oth">'+c+'</span>').join('')||'<span class="ss">пока пусто</span>';
+  const sub=$('profSub');
+  if(sub) sub.textContent='демо-профиль · '+PLOTS.length+' '+plural(PLOTS.length,'участок','участка','участков');
+}
+/* шторка открывается классом .on — пересчитываем при каждом открытии */
+if($('profileModal')) new MutationObserver(()=>{ if($('profileModal').classList.contains('on')) renderProfile(); })
+  .observe($('profileModal'),{attributes:true,attributeFilter:['class']});
+renderProfile();
+$('pfPrivacy').addEventListener('click',e=>{
+  const c=e.target.closest('.chip'); if(!c) return;
+  $('pfPrivacy').querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===c));
+  const friends=c.dataset.pv==='friends';
+  S.privacy=c.dataset.pv; save();
+  $('pfNote').textContent=friends
+    ? 'Профиль видят друзья ВКонтакте: имя, аватар, участки и рекорды. Записи дневника остаются при вас.'
+    : 'Профиль не показывается никому, кроме вас. Ссылка на приложение работает в обоих режимах.';
+  toast(friends?'👥 Профиль открыт друзьям':'🔒 Профиль только для вас');
+});
 
 /* ---------- Escape закрывает модалки ---------- */
 document.addEventListener('keydown',e=>{
