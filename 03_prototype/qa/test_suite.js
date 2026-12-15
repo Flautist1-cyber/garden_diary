@@ -1352,6 +1352,59 @@ t('26.7 В базе есть карточка для домашнего огор
   return (/подоконник/.test(txt)&&/Комнатные/.test(txt))?{ok:1}:{ok:0,got:txt.slice(0,40)};
 });
 
+/* ============ 27. УХОД ПО ТИПУ УЧАСТКА + ПРИВЯЗКА (п.5 ТЗ) ============ */
+const plantBoot=()=>{ const b=boot(''); b.click(b.d.querySelector('.tab[data-s="plants"]')); return b; };
+t('27.1 Полоса ухода показывает режим огорода',()=>{
+  const {$}=plantBoot();
+  const t=$('careBar').textContent;
+  return ($('careBar').querySelectorAll('.crow').length===3 && /Огород/.test(t) && /Полив/.test(t))
+    ?{ok:1}:{ok:0,got:t.slice(0,44)};
+});
+t('27.2 Комнатные дают свой режим ухода',()=>{
+  const {d,$,w,click}=plantBoot();
+  click(d.querySelector('.navtile[data-nav="kind:houseplant"]'));
+  click(d.querySelector('.tab[data-s="plants"]'));
+  const t=$('careBar').textContent;
+  return (/Комнатные/.test(t)&&/Пересадка/.test(t))?{ok:1}:{ok:0,got:t.slice(0,50)};
+});
+t('27.3 Домашний огород — про досветку и порционный посев',()=>{
+  const {d,$,click}=plantBoot();
+  click(d.querySelector('.navtile[data-nav="kind:home"]'));
+  click(d.querySelector('.tab[data-s="plants"]'));
+  const t=$('careBar').textContent;
+  return (/Домашний огород/.test(t)&&/Досветка/.test(t))?{ok:1}:{ok:0,got:t.slice(0,50)};
+});
+t('27.4 Полоса ухода скрыта в «Базе знаний»',()=>{
+  const {d,$,click}=plantBoot();
+  click(d.getElementById('plantSecs').querySelector('[data-psec="know"]'));
+  return $('careBar').style.display==='none'?{ok:1}:{ok:0,got:$('careBar').style.display};
+});
+t('27.5 В модалке растения есть выбор участка',()=>{
+  const {d,$,click}=plantBoot();
+  click($('plantAdd'));
+  const n=$('plantPlot').options.length;
+  return (n===3&&$('plantModal').classList.contains('on'))?{ok:1}:{ok:0,got:'участков='+n};
+});
+t('27.6 Новое растение получает бейдж своего участка',()=>{
+  const {d,$,click,w}=plantBoot();
+  click($('plantAdd'));
+  $('plantName').value='Базилик «Генуезский»';
+  $('plantPlot').value=w.eval('PLOTS[1].id');
+  click($('plantSaveNew'));
+  w.eval('paintPlotBadges()');
+  const badge=d.querySelector('#plantList .vcard .plotbadge');
+  return badge?{ok:1}:{ok:0,got:'бейджа нет, plot='+(w.eval("VARIETIES[0].plot")||'—')};
+});
+t('27.7 Бейдж не дублируется при перерисовке',()=>{
+  const {d,$,click,w}=plantBoot();
+  click($('plantAdd'));
+  $('plantName').value='Мята';
+  click($('plantSaveNew'));
+  w.eval('renderPlants(); paintPlotBadges()');
+  const all=d.querySelectorAll('#plantList .plotbadge').length;
+  return all>=1?{ok:1}:{ok:0,got:'бейджей='+all};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);

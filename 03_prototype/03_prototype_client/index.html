@@ -492,6 +492,17 @@ window.__gdErrs=[];
   .krow i{font-style:normal; font-size:15px}
   .krow b{display:block; font-size:11px; font-weight:800; color:var(--green-d); text-transform:uppercase; letter-spacing:.4px}
   .krow span{display:block; font-size:12.5px; color:var(--ink2); line-height:1.45; margin-top:2px}
+  /* 🌿 Экран ухода по типу участка (п.5 ТЗ) */
+  .carebar{background:#fffdf8; border:1px solid var(--line); border-radius:14px; padding:11px 13px; margin-bottom:12px}
+  .carebar .ct{font-size:11px; font-weight:800; color:var(--green-d); text-transform:uppercase; letter-spacing:.5px; margin-bottom:6px}
+  .carebar .crow{display:flex; align-items:baseline; gap:9px; padding:6px 0; border-top:1px dashed var(--line); font-size:12.5px}
+  .carebar .crow:first-of-type{border-top:0}
+  .carebar .crow i{font-style:normal}
+  .carebar .crow span{color:var(--ink2); margin-left:auto; text-align:right}
+  .plotbadge{display:inline-block; margin-top:6px; font-size:11px; font-weight:700; color:var(--green-d);
+    background:#eef3e8; border-radius:8px; padding:3px 8px}
+  .mcard select{width:100%; border:1px solid var(--line); border-radius:11px; padding:9px 11px; font:inherit;
+    font-size:13.5px; margin-top:5px; background:#fff; color:var(--ink)}
   .mrow>div{flex:1; min-width:0}
   .mchips{display:flex; gap:6px; flex-wrap:wrap; margin-top:6px}
   .mprev{display:flex; gap:7px; flex-wrap:wrap; margin-top:6px}
@@ -903,6 +914,7 @@ window.__gdErrs=[];
         <button class="kseg on" data-psec="mine">🌱 Мои растения</button>
         <button class="kseg" data-psec="know">📚 База знаний</button>
       </div>
+      <div class="carebar" id="careBar"></div>
       <div class="search" id="plantSearchWrap">
         <span aria-hidden="true">🔎</span>
         <input type="search" id="plantSearch" placeholder="Сорт, культура, грядка…" aria-label="Поиск по сортам">
@@ -1086,6 +1098,8 @@ window.__gdErrs=[];
         <div><label for="plantPlace">Где</label><input type="text" id="plantPlace" placeholder="Грядка № 3"></div>
         <div><label for="plantStars">Оценка</label><input type="text" id="plantStars" placeholder="1–5" inputmode="numeric"></div>
       </div>
+      <label for="plantPlot">Участок</label>
+      <select id="plantPlot"></select>
       <label for="plantNote">Заметка</label>
       <input type="text" id="plantNote" placeholder="Что запомнилось">
       <div class="mbtns"><button class="sbtn" id="plantCancel">Отмена</button><button class="sbtn main" id="plantSaveNew">Добавить</button></div>
@@ -1559,7 +1573,7 @@ function setTab(id){
   $('barSub').textContent=TITLES[id][1];
   $('main').scrollTop=0;
   if(id==='cal') renderCal();
-  if(id==='plants') renderPlants();
+  if(id==='plants'){ renderPlants(); renderCare(); }
   if(id==='plot'){ syncPlotChips(); setSec(S.sec); $('barSub').textContent=plotSub(); }
 }
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>setTab(t.dataset.s)));
@@ -1616,6 +1630,7 @@ function applyPlot(i,silent){
   $('plotSwitch').textContent=p.name+' ▾';
   syncPlotChips();
   renderPlotCover();
+  renderCare();
   if(S.tab==='plot') $('barSub').textContent=plotSub();
   save();
   if(!silent) toast('Участок: '+p.name.replace(/^\S+\s*/,''));
@@ -2092,6 +2107,44 @@ function plantStars(n){
   return '<span class="stars">'+'★'.repeat(n)+'<span class="off">'+'★'.repeat(Math.max(0,5-n))+'</span></span>';
 }
 /* =====================================================
+   УХОД ПО ТИПУ УЧАСТКА (п.5 ТЗ)
+   Три режима: огород, домашний огород на подоконнике, комнатные.
+   Плюс привязка своих растений к конкретному участку.
+   ===================================================== */
+const CARE={
+  garden:{rows:[['💧','Полив','под корень, раз в 2–3 дня'],['🌿','Подкормка','раз в 10 дней'],['🐛','Осмотр грядок','раз в неделю']]},
+  home:{rows:[['💧','Полив','раз в 2 дня, сверху'],['☀️','Досветка','12–14 часов'],['✂️','Посев порциями','раз в 2 недели']]},
+  houseplant:{rows:[['💧','Полив','после просыха верхних 2 см'],['🌿','Подкормка','раз в 2 недели, март–сентябрь'],['🪴','Пересадка','раз в 2 года весной']]}
+};
+function renderCare(){
+  const box=$('careBar'); if(!box) return;
+  const p=PLOTS[S.plot]||PLOTS[0];
+  const c=CARE[p.type||'garden']||CARE.garden;
+  const kind=(p.type&&PLOT_KIND[p.type])?PLOT_KIND[p.type].name:'Огород';
+  box.innerHTML='<div class="ct">🌱 Уход · '+kind+' · '+esc(p.name)+'</div>'
+    +c.rows.map(r=>'<div class="crow"><i>'+r[0]+'</i><div>'+r[1]+'</div><span>'+r[2]+'</span></div>').join('');
+}
+/* список участков в модалке растения + бейдж участка на карточке */
+function fillPlotSelect(){
+  const sel=$('plantPlot'); if(!sel) return;
+  sel.innerHTML=PLOTS.map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('');
+}
+function paintPlotBadges(){
+  const list=$('plantList'); if(!list) return;
+  /* ищем сорт по имени в карточке — не зависим от порядка и фильтров */
+  list.querySelectorAll('.vcard').forEach(card=>{
+    if(card.querySelector('.plotbadge')) return;
+    const n=card.querySelector('.n'); if(!n) return;
+    const name=n.textContent.trim();
+    const v=VARIETIES.find(x=>x.name===name);
+    if(!v||!v.plot) return;
+    const p=PLOTS.find(x=>x.id===v.plot);
+    if(p) card.insertAdjacentHTML('beforeend','<span class="plotbadge">'+esc(p.name)+'</span>');
+  });
+}
+if($('plantList')) new MutationObserver(paintPlotBadges).observe($('plantList'),{childList:true});
+
+/* =====================================================
    БАЗА ЗНАНИЙ (п.6 ТЗ)
    Шесть культур с практикой: посев, уход, что после чего, болезни.
    Раскрываются по тапу, ищутся тем же полем, что и сорта.
@@ -2145,7 +2198,7 @@ function setPlantSec(sec){
   S.psec=sec;
   document.querySelectorAll('.kseg').forEach(b=>b.classList.toggle('on',b.dataset.psec===sec));
   const mine=sec==='mine';
-  ['plantSearchWrap','plantFilters','plantList','shopTitle','shopList'].forEach(id=>{
+  ['careBar','plantSearchWrap','plantFilters','plantList','shopTitle','shopList'].forEach(id=>{
     const el=$(id); if(el) el.style.display=mine?'':'none';
   });
   $('knowList').style.display=mine?'none':'';
@@ -2190,6 +2243,7 @@ $('plantSearch').addEventListener('input',e=>{ S.plantQ=e.target.value; renderPl
 $('plantSearchClear').addEventListener('click',()=>{ $('plantSearch').value=''; S.plantQ=''; renderPlants(); $('plantSearch').focus(); });
 /* добавление сорта */
 function openPlantModal(){
+  fillPlotSelect();
   $('plantName').value=''; $('plantPlace').value=''; $('plantStars').value=''; $('plantNote').value='';
   document.querySelectorAll('#plantStatus .chip').forEach((c,i)=>c.classList.toggle('on',i===0));
   $('plantModal').classList.add('on');
@@ -2213,6 +2267,7 @@ $('plantSaveNew').addEventListener('click',()=>{
     cls:(name.match(/томат|помидор/i)?'e-tom':name.match(/огур/i)?'e-cuc':name.match(/земляник|клубник/i)?'e-str':name.match(/перец/i)?'e-pep':'e-cuc'),
     status:ch.dataset.st, place:$('plantPlace').value.trim()||'—', date:'', stars:stars, starsNote:'',
     note:$('plantNote').value.trim()||'Без заметки'});
+  const nv=VARIETIES[0]; if(nv) nv.plot=$('plantPlot').value;   /* привязка к участку (п.5) */
   S.plantFilter='all'; S.plantQ=''; $('plantSearch').value='';
   renderPlants(); closePlantModal(); save();
   toast('🌱 Сорт «'+name.slice(0,28)+'» добавлен');
