@@ -185,6 +185,55 @@
   .h-stars circle:nth-child(2n){animation-delay:1.3s}
   @keyframes h-pulse{0%,100%{opacity:.32}50%{opacity:.6}}
   .h-sunglow{animation:h-pulse 5.5s ease-in-out infinite}
+  /* ---------- 🐱 пиксельный кот-домовой ---------- */
+  .h-cat{cursor:pointer}
+  .h-cat rect{shape-rendering:crispEdges}
+  .h-cat-flip{transform-box:fill-box; transform-origin:50% 100%; transition:transform .35s}
+  .h-cat-breathe{transform-box:fill-box; transform-origin:50% 100%}
+  .h-cat-pose{transition:transform .5s}
+  .h-cat-tail{transform-box:fill-box; transform-origin:100% 100%; transition:transform .5s; animation:h-cattail 3.2s ease-in-out infinite}
+  @keyframes h-cattail{0%,100%{transform:rotate(-5deg)}50%{transform:rotate(8deg)}}
+  .h-cat-body{transform-box:fill-box; transform-origin:50% 100%; transition:transform .5s}
+  .h-cat-head{transform-box:fill-box; transform-origin:0% 100%; transition:transform .4s}
+  .h-cat-leg{transform-box:fill-box; transform-origin:50% 0; transition:transform .4s}
+  .h-eye-c{opacity:0; transition:opacity .3s}
+  .h-cat-zz text{opacity:0; font-size:5px; font-weight:800; fill:#5b6b58}
+  /* ходьба: шевелятся лапы */
+  .h-cat[data-state="walk"] .h-cat-leg{animation:h-cstep .55s ease-in-out infinite}
+  .h-cat[data-state="walk"] .h-l2{animation-delay:.14s}
+  .h-cat[data-state="walk"] .h-l3{animation-delay:.28s}
+  .h-cat[data-state="walk"] .h-l4{animation-delay:.42s}
+  @keyframes h-cstep{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.2px)}}
+  /* сидит: корпус ниже, голова выше, хвост свёрнут */
+  .h-cat[data-state="sit"] .h-cat-body{transform:translateY(1.2px)}
+  .h-cat[data-state="sit"] .h-cat-leg{transform:scaleY(.5)}
+  .h-cat[data-state="sit"] .h-cat-head{transform:translateY(-1.4px)}
+  .h-cat[data-state="sit"] .h-cat-tail{animation:none; transform:rotate(-26deg)}
+  /* нюхает: тычется носом в грядку */
+  .h-cat[data-state="sniff"] .h-cat-head{animation:h-csniff 1.05s ease-in-out 3}
+  @keyframes h-csniff{0%,100%{transform:translateY(0)}45%{transform:translate(.9px,1.5px)}}
+  /* спит: прижимается, глаза-щёлочки, дыхание, zZZ */
+  .h-cat[data-state="sleep"] .h-cat-body{transform:translateY(1.7px) scaleY(.8)}
+  .h-cat[data-state="sleep"] .h-cat-leg{transform:scaleY(.3); opacity:.4}
+  .h-cat[data-state="sleep"] .h-cat-head{transform:translateY(1.5px)}
+  .h-cat[data-state="sleep"] .h-cat-tail{animation:none; transform:rotate(-8deg)}
+  .h-cat[data-state="sleep"] .h-eye-o{opacity:0}
+  .h-cat[data-state="sleep"] .h-eye-c{opacity:1}
+  .h-cat[data-state="sleep"] .h-cat-breathe{animation:h-cbreathe 3.8s ease-in-out infinite}
+  @keyframes h-cbreathe{0%,100%{transform:scaleY(1)}50%{transform:scaleY(1.055)}}
+  .h-cat[data-state="sleep"] .h-cat-zz text{animation:h-czz 2.6s ease-in-out infinite}
+  .h-cat[data-state="sleep"] .h-cat-zz text:nth-child(2){animation-delay:.85s}
+  .h-cat[data-state="sleep"] .h-cat-zz text:nth-child(3){animation-delay:1.7s}
+  @keyframes h-czz{0%{opacity:0; transform:translate(0,0)}35%{opacity:.85}100%{opacity:0; transform:translate(3px,-7px)}}
+  /* реплика кота (speech bubble) */
+  .cat-bubble{position:absolute; bottom:27%; left:8%; max-width:225px; z-index:6; pointer-events:none;
+    background:#fffdf6; border:1.5px solid #3d3226; border-radius:10px; padding:6px 10px;
+    font-size:11px; font-weight:700; line-height:1.32; color:var(--ink);
+    box-shadow:0 3px 10px rgba(30,40,25,.2); opacity:0; transform:translateY(4px);
+    transition:opacity .3s, transform .3s}
+  .cat-bubble.show{opacity:1; transform:translateY(0)}
+  .cat-bubble::after{content:''; position:absolute; bottom:-6.5px; left:22px; width:0; height:0;
+    border:6px solid transparent; border-top-color:#3d3226; border-bottom-width:0}
   /* ---------- участок ---------- */
   .plan{background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:8px; margin-bottom:12px}
   .plan svg{width:100%; display:block; border-radius:10px}
@@ -527,14 +576,47 @@
             <circle cx="98" cy="106.5" r="2.2" fill="#e0798f"/><circle cx="107" cy="106.5" r="2.2" fill="#e0798f"/><circle cx="102.5" cy="102" r="2.2" fill="#e0798f"/>
             <circle cx="98" cy="106.5" r=".9" fill="#f3d25f"/><circle cx="107" cy="106.5" r=".9" fill="#f3d25f"/><circle cx="102.5" cy="102" r=".9" fill="#f3d25f"/>
           </g>
-          <!-- кот на дорожке -->
-          <g>
-            <path class="h-tail" d="M76 118 Q86 116 83 106" stroke="#e08a2e" stroke-width="3" fill="none" stroke-linecap="round"/>
-            <path d="M66 122 Q65 108 72 108 Q79 108 78 122 Z" fill="#e08a2e"/>
-            <circle cx="72" cy="105" r="6" fill="#e08a2e"/>
-            <path d="M67.5 101 l1.4 -3.4 2.6 2 Z M76.5 101 l-1.4 -3.4 -2.6 2 Z" fill="#e08a2e"/>
-            <circle cx="70" cy="105" r=".9" fill="#5b4326"/><circle cx="74" cy="105" r=".9" fill="#5b4326"/>
-            <path d="M71.2 107.4 h1.6 M72 107.4 v1" stroke="#5b4326" stroke-width=".8" fill="none"/>
+          <!-- 🐱 пиксельный кот-домовой -->
+          <g id="pixelCat" class="h-cat" data-state="idle" transform="translate(62,109.5)">
+            <g class="h-cat-flip">
+              <g class="h-cat-breathe">
+                <g class="h-cat-pose">
+                  <path class="h-cat-tail" d="M1.5 7 Q-3 5.5 -2.5 1.5" stroke="#e08a2e" stroke-width="2" fill="none" stroke-linecap="round"/>
+                  <g class="h-cat-body">
+                    <rect x="0" y="5.5" width="14" height="5" rx="1.2" fill="#e08a2e"/>
+                    <rect x="3" y="5.6" width="1" height="2.6" fill="#c9762a" opacity=".8"/>
+                    <rect x="6" y="5.6" width="1" height="3" fill="#c9762a" opacity=".8"/>
+                    <rect x="9" y="5.6" width="1" height="2.6" fill="#c9762a" opacity=".8"/>
+                    <rect x="1.5" y="9.2" width="10" height="1.3" rx=".6" fill="#f4d9a8"/>
+                  </g>
+                  <rect class="h-cat-leg h-l1" x="1" y="10" width="1.7" height="2.5" rx=".6" fill="#e08a2e"/>
+                  <rect class="h-cat-leg h-l2" x="3.6" y="10" width="1.7" height="2.5" rx=".6" fill="#d9822b"/>
+                  <rect class="h-cat-leg h-l3" x="9.2" y="10" width="1.7" height="2.5" rx=".6" fill="#e08a2e"/>
+                  <rect class="h-cat-leg h-l4" x="11.8" y="10" width="1.7" height="2.5" rx=".6" fill="#d9822b"/>
+                  <g class="h-cat-head">
+                    <rect x="12.2" y="2.6" width="6.2" height="5.4" rx="1" fill="#e08a2e"/>
+                    <rect x="17" y="5.4" width="2" height="2.4" rx=".9" fill="#e08a2e"/>
+                    <path d="M12.9 3 l.3 -2.1 1.9 1.2 Z" fill="#e08a2e"/>
+                    <path d="M16.2 2.1 l1.9 -1.2 .3 2.1 Z" fill="#e08a2e"/>
+                    <path d="M13.2 2.5 l.15 -1 .95 .6 Z" fill="#e8a5b0"/>
+                    <path d="M16.6 2.1 l.95 -.6 .15 1 Z" fill="#e8a5b0"/>
+                    <path d="M15.3 2.6 v-1.7" stroke="#5b8c3e" stroke-width=".9" fill="none" stroke-linecap="round"/>
+                    <circle cx="14.3" cy=".6" r="1" fill="#6fa84e"/>
+                    <circle cx="16.3" cy=".4" r="1" fill="#6fa84e"/>
+                    <rect class="h-eye-o" x="14.5" y="4.3" width="1.15" height="1.5" rx=".45" fill="#4a3a22"/>
+                    <rect class="h-eye-o" x="16.75" y="4.3" width="1.15" height="1.5" rx=".45" fill="#4a3a22"/>
+                    <path class="h-eye-c" d="M14.45 5.05 h1.35 M16.7 5.05 h1.35" stroke="#4a3a22" stroke-width=".55" stroke-linecap="round" fill="none"/>
+                    <rect x="18" y="5.1" width="1" height=".8" rx=".3" fill="#d4708a"/>
+                    <path d="M18.9 5.5 h1.7 M18.9 6.1 h1.5" stroke="#8a6a3a" stroke-width=".3" opacity=".6" fill="none"/>
+                  </g>
+                </g>
+              </g>
+            </g>
+            <g class="h-cat-zz">
+              <text x="19.5" y="1">z</text>
+              <text x="21.3" y="-1.6">Z</text>
+              <text x="23.2" y="-4">z</text>
+            </g>
           </g>
           <!-- бабочка -->
           <g class="h-bfly" transform="translate(158,78)">
@@ -557,6 +639,7 @@
         </svg>
         <div class="hero-cap" id="heroCap">☀️ Лето</div>
         <div class="hero-cap chip" id="heroChip"></div>
+        <div class="cat-bubble" id="catBubble"></div>
       </div>
       <div class="plotbar">
         <div class="plotname" id="plotSwitch">🏡 Дача «Липки» ▾</div>
@@ -887,6 +970,14 @@
       <button class="sbtn" id="profFeedback" style="width:100%;margin-top:8px">💬 Обратная связь</button>
       <div class="note" id="profNote" style="margin-top:10px">В приложении ВКонтакте имя и аватар подтянутся автоматически —
       и кнопка «Поделиться» откроет окно отправки друзьям.</div>
+      <div style="margin-top:12px">
+        <div class="ss" style="font-weight:800">🐱 Кот-домовой</div>
+        <div class="mchips" id="catModeChips">
+          <span class="chip on" data-m="active">Бодрый</span>
+          <span class="chip" data-m="quiet">Тихий</span>
+          <span class="chip" data-m="sleep">Спит</span>
+        </div>
+      </div>
     </div>
   </div>
 
@@ -1620,6 +1711,12 @@ $('fbModal').addEventListener('click',e=>{ if(e.target===$('fbModal')) closeFeed
 $('fbSend').addEventListener('click',fbSend);
 $('fbCopy').addEventListener('click',fbCopy);
 $('profFeedback').addEventListener('click',()=>{ closeProfile(); openFeedback(); });
+$('catModeChips').addEventListener('click',e=>{
+  const ch=e.target.closest('.chip'); if(!ch) return;
+  [...$('catModeChips').children].forEach(c=>c.classList.toggle('on',c===ch));
+  catSetMode(ch.dataset.m);
+  toast('🐱 Кот: '+(ch.dataset.m==='active'?'бодрый — ходит и болтает':ch.dataset.m==='quiet'?'тихий — 3 реплики в день':'спит — не беспокоить'));
+});
 
 function vkApplyInsets(insets){
   if(!insets||typeof insets!=='object') return;
@@ -2810,6 +2907,165 @@ document.addEventListener('visibilitychange',()=>{ if(!document.hidden) applyHer
 window.addEventListener('focus',()=>applyHeroTime(null));
 
 /* =====================================================
+   🐱 ПИКСЕЛЬНЫЙ КОТ-ДОМОВОЙ (фазы 1–2: спрайт + речь)
+   State machine: idle → walk → sniff → sit → sleep
+   Реакции: задача/полив, серия, заморозки, сезон, тап
+   Kill-switch: профиль → «Бодрый / Тихий / Спит"
+   ===================================================== */
+const CAT={
+  x:62, dir:1, state:'idle', mode:'active',
+  lastSpeak:0, shown:[], quiet:{d:'',n:0},
+  greeted:(()=>{ try{ return localStorage.getItem('gd_catHi')==='1'; }catch(e){ return false; } })()
+};
+const CAT_BOX={minX:46,maxX:138,gy:109.5};
+const CAT_FLOW={
+  idle: {dur:[5,11],  next:['walk','walk','sit','idle']},
+  walk: {dur:[6,10],  next:['sniff','idle','sit','walk']},
+  sniff:{dur:[4,7],   next:['walk','sit','idle']},
+  sit:  {dur:[8,16],  next:['walk','idle','sleep']},
+  sleep:{dur:[14,26], next:['sit','idle']}
+};
+const CAT_LINES={
+  hello:['Мур. Это я, домовой. Тебя ждали.','П-р-р. Хорошая дорожка, а я тут живу.'],
+  done:['Мур. Засчитано.','Ладно. Я впечатлён.','Задачка. Я бы на твоём месте тоже.','Земля мокрые следы. Кто-то полил до тебя.'],
+  water:['💧 По грядкам пошёл запах воды. Молодец.','П-р-р, полила. Томаты скажут спасибо.'],
+  streak:['Серия растёт. Я немного горжусь.','Неплохо. Я бы устал, а ты нет.'],
+  week:['Целая неделя! Я бы не выдержал.','7 дней. Я записываю тебя в свои.'],
+  frost:['Нюх-нюх… ночью прижмёт. Рассаду к плетню!','⚠️ Нос знает: заморозки. Укрой рассаду!'],
+  harvest:['Урожай! Я, если что, тоже участвовал.','Помидоры, кабачки — всё понюхал.'],
+  sniff:['Ню-ню. Земля сегодня пахнет хорошо.','Хм. Пахнет кабачком.','Нюх… тут, значит, копали.'],
+  tap:['Мур? Это не лень. Это дозор.','Чего хлопот-то? Я тут работал.','П-р-р-р…','Эй. Я занят. Ну, почти.','Погладь за ухом. Серьёзно.','Я весь день на дорожке. Заслужил.'],
+  sleep:['Тш-ш-ш. Кот спит.','Это не лень — это дозор. (спит)'],
+  season_winter:['Зимой я в домике. Свет в окне — это я.','❄️ Холодно. Я согрел дорожку пузом.'],
+  season_spring:['Весна. Земля пахнет обещаниями.','🌱 Всё просыпается. И я, если честно.'],
+  season_summer:['☀️ Лето. Сезон кабачков.','Жарко. Я лежу на дорожке. Это science.'],
+  season_autumn:['Осень. Пора убирать. И кабачки.','🍂 Листья. Я их все понюхал.'],
+  cinema:['Роза… это жизнь.','Эти семечки видели смерть…','Летучие грядки!','Кабачок — лучшее после каникул…','Сила — это всё. Мяу.','Здесь был я. Мыши — тоже. Я победил.','Домовой с дорожкой не спорит.','П-р-р. Я наблюдаю. За тобой.']
+};
+function catHero(){ return $('gardenHero'); }
+function catG(){ return $('pixelCat'); }
+function catNight(){
+  const h=catHero(); if(!h) return false;
+  return h.dataset.time==='night'||h.dataset.season==='winter';
+}
+function catSet(s){
+  const g=catG(); if(!g) return;
+  CAT.state=s; g.setAttribute('data-state',s);
+  if(s==='walk') catWalk();
+}
+function catWalk(){
+  const g=catG(); if(!g) return;
+  let tx=CAT.x+(Math.random()*90-45);
+  tx=Math.max(CAT_BOX.minX,Math.min(CAT_BOX.maxX,tx));
+  if(Math.abs(tx-CAT.x)<12) tx=CAT.x+(tx>CAT.x?-30:30);
+  CAT.dir=tx>CAT.x?1:-1;
+  const flip=g.querySelector('.h-cat-flip');
+  if(flip) flip.style.transform=CAT.dir<0?'scaleX(-1)':'scaleX(1)';
+  const dur=Math.max(3,Math.min(8,Math.abs(tx-CAT.x)*0.09));
+  g.style.transition='transform '+dur+'s linear';
+  CAT.x=tx;
+  g.style.transform='translate('+CAT.x+'px,'+CAT_BOX.gy+'px)';
+}
+function catStep(){
+  clearTimeout(catStep._t);
+  if(CAT.mode==='sleep'){ catSet('sleep'); return; }
+  if(catNight()){ catSet('sleep'); catStep._t=setTimeout(catStep,(14+Math.random()*12)*1000); return; }
+  const f=CAT_FLOW[CAT.state]||CAT_FLOW.idle;
+  let next=f.next[Math.floor(Math.random()*f.next.length)];
+  if(CAT.mode==='quiet'&&next==='sniff') next='sit';
+  catSet(next);
+  if(next==='sniff'&&Math.random()<.4) catSpeak('sniff');
+  else if(Math.random()<.3) catChatter();
+  catStep._t=setTimeout(catStep,(f.dur[0]+Math.random()*(f.dur[1]-f.dur[0]))*1000);
+}
+function catChatter(){
+  if(Date.now()-CAT.lastSpeak<30000) return;
+  const h=catHero();
+  const season=h?h.dataset.season:'summer';
+  const pool=['tap','sniff','streak','season_'+season];
+  catSpeak(pool[Math.floor(Math.random()*pool.length)]);
+}
+function catSpeak(key){
+  if(CAT.mode==='sleep'&&key!=='tap') return;
+  if(key!=='tap'&&Date.now()-CAT.lastSpeak<2500) return; /* анти-дубль */
+  if(CAT.mode==='quiet'&&key!=='tap'){
+    const today=new Date().toISOString().slice(0,10);
+    if(CAT.quiet.d!==today) CAT.quiet={d:today,n:0};
+    if(CAT.quiet.n>=3) return;
+    CAT.quiet.n++;
+  }
+  let pool=(CAT_LINES[key]||CAT_LINES.hello).slice();
+  if(key!=='tap'&&key!=='hello'&&key.indexOf('season_')!==0&&Math.random()<.2) pool=CAT_LINES.cinema.slice();
+  let avail=pool.filter(l=>!CAT.shown.includes(l));
+  if(!avail.length){ CAT.shown=CAT.shown.filter(l=>!pool.includes(l)); avail=pool; }
+  const line=avail[Math.floor(Math.random()*avail.length)];
+  if(!CAT.shown.includes(line)) CAT.shown.push(line);
+  CAT.lastSpeak=Date.now();
+  const b=$('catBubble'); if(!b) return;
+  b.textContent=line;
+  b.style.left=Math.max(2,Math.min(50,(CAT.x+8)/358*100))+'%';
+  b.classList.add('show');
+  clearTimeout(catSpeak._t);
+  catSpeak._t=setTimeout(()=>b.classList.remove('show'),4500);
+}
+function catInit(){
+  const g=catG(); if(!g) return;
+  let mm=null; try{ mm=localStorage.getItem('gd_catMode'); }catch(e){}
+  if(mm==='quiet'||mm==='sleep') CAT.mode=mm;
+  const chips=$('catModeChips');
+  if(chips) [...chips.children].forEach(c=>c.classList.toggle('on',c.dataset.m===CAT.mode));
+  g.style.transform='translate('+CAT.x+'px,'+CAT_BOX.gy+'px)';
+  g.addEventListener('click',e=>{
+    e.stopPropagation();
+    clearTimeout(catStep._t);
+    CAT.state='idle'; g.setAttribute('data-state','idle');
+    catSpeak('tap');
+    catStep._t=setTimeout(catStep,6000);
+  });
+  if(CAT.mode==='sleep') catSet('sleep');
+  else if(catNight()) catSet('sleep');
+  else catSet('idle');
+  catStep._t=setTimeout(catStep,4000);
+  if(!CAT.greeted){
+    CAT.greeted=true;
+    try{ localStorage.setItem('gd_catHi','1'); }catch(e){}
+    setTimeout(()=>{ if(!catNight()&&CAT.mode!=='sleep') catSpeak('hello'); },2200);
+  }
+}
+function catWire(){
+  /* уход/задача → кот комментирует (обёртка petAddXp) */
+  const _petAddXp=petAddXp;
+  petAddXp=function(why){ _petAddXp(why); setTimeout(()=>catSpeak(why==='полив'?'water':'done'),1100); };
+  /* недельная серия → отдельная реплика */
+  let prev=S.streak;
+  const chip=$('streakChip');
+  if(chip) new MutationObserver(()=>{
+    if(S.streak>prev&&S.streak%7===0) catSpeak('week');
+    prev=S.streak;
+  }).observe(chip,{childList:true,subtree:true,characterData:true});
+  /* сезон и время суток → атрибуты героя */
+  const hero=catHero();
+  if(hero){
+    let ps=hero.dataset.season, pt=hero.dataset.time;
+    new MutationObserver(()=>{
+      if(hero.dataset.season!==ps){ ps=hero.dataset.season; catSpeak('season_'+ps); }
+      if(hero.dataset.time!==pt){ pt=hero.dataset.time; if(catNight()&&CAT.mode!=='sleep') catSet('sleep'); }
+    }).observe(hero,{attributes:true,attributeFilter:['data-season','data-time']});
+    /* заморозки: алерт на главной → кот нюхает и предупреждает */
+    const al=document.querySelector('.alert');
+    if(al&&/замороз/i.test(al.textContent)) setTimeout(()=>catSpeak('frost'),7200);
+  }
+}
+function catSetMode(m){
+  CAT.mode=m;
+  try{ localStorage.setItem('gd_catMode',m); }catch(e){}
+  clearTimeout(catStep._t);
+  if(m==='sleep'){ catSet('sleep'); return; }
+  catSet('idle');
+  catStep._t=setTimeout(catStep,3000);
+}
+
+/* =====================================================
    ПЕРВЫЙ ЗАПУСК (+ ?tab= / ?bed= для скриншотов и deep-link)
    ===================================================== */
 const restored=Store.load();
@@ -2820,6 +3076,7 @@ $('expBtn').classList.add('on'); $('impBtn').classList.add('on'); $('syncBtn').c
 /* первый запуск: онбординг (в preview не показываем — ?ob=1 принудительно) */
 const Q=new URLSearchParams(location.search);
 applyHeroTime(Q.get('time')||null); /* ?time=day|eve|night — для демо и QA */
+catInit(); catWire(); /* 🐱 кот-домовой: старт и реакции */
 if(Q.get('ob')==='1') obOpen();
 else if(!S.obSeen && !restored && location.protocol!=='file:') obOpen();
 if(Q.get('tab')&&TITLES[Q.get('tab')]) setTab(Q.get('tab'));

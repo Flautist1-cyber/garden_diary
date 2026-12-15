@@ -3,7 +3,7 @@
    Навигация: network-first (свежий index.html, офлайн — кэш).
    Статика: cache-first. Офлайн-фолбэк — index.html из кэша.
    ===================================================== */
-const CACHE = 'gd-cache-v4';
+const CACHE = 'gd-cache-v5';
 const ASSETS = [
   './',
   './index.html',

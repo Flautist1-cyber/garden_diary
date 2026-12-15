@@ -1101,6 +1101,48 @@ t('21.5 ?embed=1 разворачивает приложение на весь �
   return d.documentElement.classList.contains('embed')?{ok:1}:{ok:0,got:d.documentElement.className};
 });
 
+/* ============ 22. ПИКСЕЛЬНЫЙ КОТ-ДОМОВОЙ ============ */
+t('22.1 Кот на сцене: спрайт + bubble',()=>{
+  const {$}=boot('');
+  return ($('pixelCat')&&$('catBubble')&&$('catBubble').parentElement.id==='gardenHero')
+    ?{ok:1}:{ok:0,got:'cat='+!!$('pixelCat')+' bub='+(!!$('catBubble')&&$('catBubble').parentElement.id)};
+});
+t('22.2 Тап по коту → реплика в bubble',()=>{
+  const {click,$}=boot('');
+  click('pixelCat');
+  const b=$('catBubble');
+  return (b.classList.contains('show')&&b.textContent.length>5)
+    ?{ok:1}:{ok:0,got:b.className+' | '+b.textContent.slice(0,40)};
+});
+t('22.3 ?time=night → кот спит (глаза-щёлочки, zZZ)',()=>{
+  const {$}=boot('?time=night');
+  const g=$('pixelCat');
+  return g.getAttribute('data-state')==='sleep'?{ok:1}:{ok:0,got:g.getAttribute('data-state')};
+});
+t('22.4 Тумблер «Спит» в профиле → кот спит',()=>{
+  const {d,click,$}=boot('');
+  const ch=[...d.querySelectorAll('#catModeChips .chip')].find(c=>c.dataset.m==='sleep');
+  if(!ch) return {ok:0,got:'chips нет'};
+  click(ch);
+  return $('pixelCat').getAttribute('data-state')==='sleep'?{ok:1}:{ok:0,got:$('pixelCat').getAttribute('data-state')};
+});
+t('22.5 Режим кота сохраняется (kill-switch)',()=>{
+  return (html.includes('gd_catMode')&&html.includes('function catSetMode')&&html.includes('id="catModeChips"'))
+    ?{ok:1}:{ok:0,got:'нет в коде'};
+});
+t('22.6 Реакции заведены: уход, серия, сезон, заморозки',()=>{
+  const need=['petAddXp=function(why)',"catSpeak('week')","'season_'+ps",'замороз'];
+  const miss=need.filter(s=>!html.includes(s));
+  return miss.length===0?{ok:1}:{ok:0,got:'miss='+miss.join(', ')};
+});
+t('22.7 Реплики без дублей в сессии + кино-пародии',()=>{
+  return (html.includes('CAT.shown.includes')&&html.includes('CAT_LINES.cinema'))
+    ?{ok:1}:{ok:0,got:'нет ротации'};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);
+/* 🐱 кот-домовой крутит state-machine таймеры в jsdom-окнах — без этого
+   процесс не завершится сам (цепочка setTimeout бесконечна) */
+process.exit(FAIL>0?1:0);
