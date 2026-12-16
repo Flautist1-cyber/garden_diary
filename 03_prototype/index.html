@@ -558,8 +558,9 @@ window.__gdErrs=[];
   .laypal{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; padding:10px; border:1px dashed var(--line); border-radius:14px; background:#fbfdf8}
   .laypal .lp{border:1px solid var(--line); background:#fff; border-radius:10px; padding:6px 9px; font-size:12px; font-weight:700; color:var(--ink); cursor:pointer}
   .laypal .lp:active{background:var(--green-l, #eef6e8); border-color:var(--green-d)}
-  .laydel{margin:0 0 10px}
-  .laydel .sbtn{flex:none; width:100%; border-color:#e4b6b6; color:#a04848}
+  .laydel{display:flex; gap:8px; margin:0 0 10px}
+  .laydel .sbtn{flex:none; width:auto; border-color:#e4b6b6; color:#a04848}
+  .laydel .sbtn#layRot{border-color:#b9cfe4; color:#2e6b8f}
   .plan.edit{outline:2px dashed #b9c4b4; outline-offset:4px; border-radius:12px}
   .plan .plobj{cursor:pointer}
   .plan.edit .plobj{cursor:grab}
@@ -855,6 +856,7 @@ window.__gdErrs=[];
       <!-- ➕ шаг 3.3: палитра объектов в режиме расстановки + удаление выбранного -->
       <div class="laypal" id="layPal" style="display:none" role="group" aria-label="Добавить объект"></div>
       <div class="laydel" id="layDelRow" style="display:none">
+        <button class="sbtn" id="layRot" style="display:none">↻ Повернуть</button>
         <button class="sbtn" id="layDel">🗑 Удалить объект</button>
       </div>
       <div class="plan">
@@ -2739,9 +2741,11 @@ function laySel(id){
   const layer=$('planLayer'); if(!layer) return;
   layer.querySelectorAll('.plobj.sel').forEach(x=>x.classList.remove('sel'));
   if(id){ const g=layer.querySelector('[data-oid="'+id+'"]'); if(g) g.classList.add('sel'); }
-  /* 🗑 кнопка удаления видна только в режиме правки и при выбранном объекте */
-  const row=$('layDelRow');
+  /* 🗑+↻ видны только в режиме правки и при выбранном объекте (↻ — для не-квадратных) */
+  const row=$('layDelRow'), o=objById(id);
   if(row) row.style.display=(S.layEdit&&id)?'':'none';
+  const rb=$('layRot');
+  if(rb) rb.style.display=(o&&o.w!==o.h)?'':'none';
 }
 /* ---- шаг 3.3: добавить объект из палитры ---- */
 let layPalOpen=false;
@@ -2784,6 +2788,27 @@ function layAdd(kind){
   planSel=id;   /* laySel только рисует рамку и 🗑, но переменную выбора не ставит */
   layoutSync(id); layApply(); laySel(id); layPalClose(); save();
   toast('➕ '+k.e+' '+k.t+' добавлен\n'+fmtM(o.w)+' × '+fmtM(o.h)+' м · стрелки двигают');
+}
+/* ---- шаг 3.4: повернуть выбранный объект (rot += 90, с переносом если не влез) ---- */
+function layRotate(){
+  const o=objById(planSel); if(!o){ toast('↻ Сначала выбери объект'); return; }
+  if(o.w===o.h){ toast('↻ '+(o.name||k0(o))+': квадрат — поворот не нужен'); return; }
+  const pl=planOf(), i=pl.objs.indexOf(o);
+  const nr=((+o.rot||0)+90)%360;
+  const b=objBox(o);
+  const nbb={x:b.x+(b.w-b.h)/2, y:b.y+(b.h-b.w)/2, w:b.h, h:b.w};
+  const nx=Math.max(0,Math.min(pl.size.w-nbb.w,nbb.x)), ny=Math.max(0,Math.min(pl.size.h-nbb.h,nbb.y));
+  o.rot=nr; o.x=nx; o.y=ny;
+  const fits=planFits(pl,i,nx,ny);
+  if(!fits){
+    let found=null;
+    for(let y=0;y+nbb.h<=pl.size.h+1e-6&&!found;y+=OBJ_SNAP)
+      for(let x=0;x+nbb.w<=pl.size.w+1e-6;x+=OBJ_SNAP){ if(planFits(pl,i,x,y)){ found={x:x,y:y}; break; } }
+    if(!found){ o.rot=((+o.rot||0)-90+360)%360; o.x=b.x; o.y=b.y; layApply(); laySel(o.id); save(); toast('↩ После поворота некуда встать'); return; }
+    o.x=found.x; o.y=found.y;
+  }
+  layoutSync(o.id); layApply(); laySel(o.id); save();
+  toast('↻ Повернут: '+(o.name||k0(o))+'\n'+fmtM(o.w)+' × '+fmtM(o.h)+' м · rot='+nr+'°');
 }
 /* ---- шаг 3.3: удалить выбранный объект ---- */
 function layDelSel(){
@@ -2901,6 +2926,7 @@ $('layPal')&&$('layPal').addEventListener('click',e=>{
   layAdd(b.dataset.kind);
 });
 $('layDel').addEventListener('click',layDelSel);
+$('layRot').addEventListener('click',layRotate);
 $('layDone').addEventListener('click',()=>{
   S.layEdit=false; planSel=null; layMode();
   layoutSyncPlans();   /* все смещения → S.layout: переживут перезапуск */
@@ -2914,7 +2940,7 @@ $('layReset').addEventListener('click',()=>{
   S.layout={}; planSel=null; layPalClose(); layApply(); laySel(null); save();
   toast('↩ Схема вернулась к исходной');
 });
-window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE,objById,layoutSync,layoutSyncPlans,layoutKey,layoutPx,planSize,defPotPlan,defGardenPlan,layAdd,layDelSel,laySel,OBJ_GAP};
+window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE,objById,layoutSync,layoutSyncPlans,layoutKey,layoutPx,planSize,defPotPlan,defGardenPlan,layAdd,layDelSel,laySel,layRotate,OBJ_GAP};
 
 document.querySelectorAll('.bedcard').forEach(c=>c.addEventListener('click',()=>openSheet(c.dataset.bedkey)));
 $('shClose').addEventListener('click',closeSheet);

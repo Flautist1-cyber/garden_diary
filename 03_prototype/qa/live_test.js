@@ -102,6 +102,17 @@ await t('L10c Палитра: ➕ Объект добавляет кадрон (
   await p.click('#layDel'); await p.waitForTimeout(300);
   const del=await p.evaluate(()=>window.GDPLAN.planOf().objs.length);
   return (pal===11&&after===11&&framed&&delRow!=="none"&&del===10)?1:'палитра='+pal+' после='+after+' рамка='+framed+' delRow='+delRow+' удалился='+del;});
+await t('L10d ↻ Поворот: bed1 rot=90, габариты objBox, SVG rotate',async()=>{
+  const r=await p.evaluate(()=>{
+    const o=window.GDPLAN.objById('o-bed1');
+    o.rot=90; window.GDPLAN.layRotate(); window.GDPLAN.renderPlan();
+    const b=window.GDPLAN.objBox(o);
+    const g=document.querySelector('#planLayer [data-oid="o-bed1"]');
+    const hasRot=g&&/rotate\(90/.test(g.innerHTML);
+    return [o.rot,b.w,b.h,hasRot].join('|');
+  });
+  const [rot,w,h,hasRot]=r.split('|');
+  return (rot==='90'&&+w===2.5&&+h===6&&hasRot==='true')?1:'r='+r;});
 await t('L11 Коллизия: перенос поверх соседа → тост «нельзя»',async()=>{
   /* bed1 (2,1) тянем к центру bed2 (4,5.25): bed1 накроет bed2 → отказ */
   const res=await p.evaluate(async()=>{

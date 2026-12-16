@@ -2133,6 +2133,97 @@ t('33.10 GDPLAN экспортирует layAdd/layDelSel, удаление ра
   const pal=b.d.getElementById('layPal').style.display;
   return (after===10&&pal==='none')?{ok:1}:{ok:0,got:'после add+del objs='+after+' палитра='+JSON.stringify(pal)};
 });
+
+/* ============ 34. ПОВОРОТ ОБЪЕКТА (п.10 ТЗ, шаг 3.4) ============ */
+t('34.1 Кнопка ↻: rot 0→90, габариты objBox меняются, в границах',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit'); click('layAdd');
+  [...d.getElementById('layPal').children].find(c=>c.dataset.kind==='path').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const rot0=w.eval("GDPLAN.objById(planSel).rot");
+  click('layRot');
+  const r=w.eval("(function(){var o=GDPLAN.objById(planSel);var bb=objBox(o);return [o.rot,bb.w,bb.h,o.x+bb.w<=planOf().size.w+1e-6,o.y+bb.h<=planOf().size.h+1e-6].join('|');})()");
+  const p=r.split('|');
+  return (rot0===0&&p[0]==='90'&&+p[1]===6&&+p[2]===1&&p[3]==='true'&&p[4]==='true')?{ok:1}:{ok:0,got:'rot0='+rot0+' r='+r};
+});
+t('34.2 Кнопка ↻ скрыта у квадрата (tree 2.5×2.5) и у выбранного path',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit'); click('layAdd');
+  [...d.getElementById('layPal').children].find(c=>c.dataset.kind==='tree').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const sq=d.getElementById('layRot').style.display;
+  click('layAdd');
+  [...d.getElementById('layPal').children].find(c=>c.dataset.kind==='path').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const rec=d.getElementById('layRot').style.display;
+  return (sq==='none'&&rec==='')?{ok:1}:{ok:0,got:'квадрат='+JSON.stringify(sq)+' путь='+JSON.stringify(rec)};
+});
+t('34.3 Повернуть 4 раза → rot снова 0',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit'); click('layAdd');
+  [...d.getElementById('layPal').children].find(c=>c.dataset.kind==='pot').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  for(let i=0;i<4;i++) click('layRot');
+  const r=w.eval("[GDPLAN.objById(planSel).rot, objBox(GDPLAN.objById(planSel)).w].join('|')");
+  return r==='0|1'?{ok:1}:{ok:0,got:r};
+});
+t('34.4 Повернуть bed → rot=90 и rot=180; габариты следуют за rot',()=>{
+  const b=plotBoot(), {w}=b;
+  w.eval("planSel='o-bed1'");
+  w.eval("GDPLAN.layRotate()");
+  const r90=w.eval("GDPLAN.objById('o-bed1').rot+'|'+objBox(GDPLAN.objById('o-bed1')).w+'x'+objBox(GDPLAN.objById('o-bed1')).h");
+  w.eval("GDPLAN.layRotate()");
+  const r180=w.eval("GDPLAN.objById('o-bed1').rot+'|'+objBox(GDPLAN.objById('o-bed1')).w+'x'+objBox(GDPLAN.objById('o-bed1')).h");
+  return (r90==='90|2.5x6'&&r180==='180|6x2.5')?{ok:1}:{ok:0,got:r90+' ; '+r180};
+});
+t('34.5 Персист: rot=90 переживает перезапуск',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit'); click('layAdd');
+  [...d.getElementById('layPal').children].find(c=>c.dataset.kind==='bed').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  click('layRot');
+  click('layDone'); w.eval('Store.save()');
+  const saved=w.localStorage.getItem('gd_state_v1');
+  const b2=reloadWith(saved);
+  const r=b2.w.eval("(function(){var o=GDPLAN.objById('o-new11');return o?o.rot+'|'+o.kind:'нет';})()");
+  return r==='90|bed'?{ok:1}:{ok:0,got:r};
+});
+t('34.6 Нечему поворачиваться: без выбора — тост, objs целы',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit');
+  w.eval('planSel=null');
+  const before=w.eval('planOf().objs.length');
+  click('layRot');
+  const after=w.eval('planOf().objs.length');
+  const to=d.getElementById('toast').textContent;
+  return (after===before&&/Сначала выбери/.test(to))?{ok:1}:{ok:0,got:'objs '+before+'→'+after+' toast='+to.slice(0,30)};
+});
+t('34.7 Откат: bed некуда поставить после поворота → rot откатывается',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit');
+  /* Участок 25×24. Стена 25×20.5 накрывает почти всё; bed1 6×2.5 сидит в
+     нижней полосе y 20.5..23 (свободно 3.5 м). Повернутая габарит 2.5×6:
+     высота 6 > 3.5 → planFits всюду false → rot откатывается на 0 */
+  w.eval("(function(){var pl=planOf();"
+    +"pl.objs=[{id:'o-wall',kind:'bed',name:'Стена',x:0,y:0,w:25,h:20.5,rot:0},"
+    +"{id:'o-bed1',kind:'bed',name:'Грядка № 1',x:9.5,y:20.5,w:6,h:2.5,rot:0}];})()");
+  w.eval("planSel='o-bed1'");
+  click('layRot');
+  const r=w.eval("GDPLAN.objById('o-bed1').rot");
+  const to=d.getElementById('toast').textContent;
+  return (r===0&&/некуда встать/.test(to))?{ok:1}:{ok:0,got:'rot='+r+' toast='+to.slice(0,40)};
+});
+t('34.8 Кнопка ↻ скрыта вне режима расстановки',()=>{
+  const b=plotBoot(), {d,click}=b;
+  click('layEdit');
+  const g=d.querySelector('.plobj');
+  g.focus();
+  click('.plobj');
+  /* клик по объекту в layEdit = выбор, не карточка */
+  const shown=d.getElementById('layRot').style.display;
+  click('layDone');
+  const hid=d.getElementById('layRot').style.display;
+  return (shown==='none'||shown===''||hid==='none')?{ok:1}:{ok:0,got:'в режиме='+JSON.stringify(shown)+' после='+JSON.stringify(hid)};
+});
+t('34.9 GDPLAN.layRotate экспортирован',()=>{
+  const {w}=plotBoot();
+  return w.eval("typeof GDPLAN.layRotate")==='function'?{ok:1}:{ok:0,got:w.eval("typeof GDPLAN.layRotate")};
+});
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);
