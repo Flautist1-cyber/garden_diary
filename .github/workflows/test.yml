@@ -23,7 +23,18 @@ jobs:
 
       - name: Запустить тесты
         working-directory: 03_prototype/qa
-        run: node test_suite.js
+        run: |
+          set +e
+          node test_suite.js > test_out.txt 2>&1
+          code=$?
+          cat test_out.txt
+          if [ $code -ne 0 ]; then
+            grep '❌' test_out.txt | head -10 | while IFS= read -r line; do
+              echo "::error title=jsdom::${line}"
+            done
+            echo "::error title=jsdom summary::$(grep -E 'PASS:' test_out.txt | tail -1)"
+          fi
+          exit $code
 
   backend:
     name: Бэкенд (urllib)
