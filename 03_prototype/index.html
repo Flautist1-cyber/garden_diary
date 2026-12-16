@@ -565,6 +565,20 @@ window.__gdErrs=[];
   .laysize{display:flex; align-items:center; gap:6px; margin:0 0 10px; padding:8px 10px; border:1px dashed var(--line); border-radius:14px; background:#fbfdf8}
   .laysize .lsz{font-size:12px; font-weight:700; color:var(--ink); margin-right:auto; white-space:nowrap}
   .laysize .sbtn{flex:none; width:auto; padding:6px 10px; font-size:12px}
+  /* 📏 шаг 3.6: переключатель единиц м/ft/sm и список объектов */
+  .unitrow{display:inline-flex; gap:4px; padding:3px; background:#fff; border:1px solid var(--line); border-radius:11px}
+  .unitrow button{border:0; background:none; border-radius:8px; padding:5px 11px; font-size:11.5px; font-weight:800; color:var(--ink2); cursor:pointer; font-family:inherit}
+  .unitrow button.on{background:var(--green-l,#eef6e8); color:var(--green-d)}
+  .objlist .olrow{display:flex; align-items:center; gap:9px; padding:8px 0; border-top:1px solid var(--line)}
+  .objlist .olrow:first-child{border-top:0}
+  .objlist .ole{font-size:19px; flex:none}
+  .objlist .oln{flex:1; min-width:0}
+  .objlist .oln b{display:block; font-size:12.5px; color:var(--ink)}
+  .objlist .oln i{display:block; font-style:normal; font-size:11px; color:var(--ink2)}
+  .objlist .ols{font-size:11.5px; font-weight:800; color:var(--green-d); white-space:nowrap}
+  .objlist .obtn{border:1px solid var(--line); background:#fff; border-radius:9px; padding:5px 9px; font-size:12.5px; cursor:pointer; font-family:inherit}
+  .objlist .obtn.del{border-color:#e4b6b6; color:#a04848}
+  .objlist .olhint{font-size:11.5px; color:var(--ink2); padding-top:8px; border-top:1px solid var(--line); line-height:1.45}
   .plan.edit{outline:2px dashed #b9c4b4; outline-offset:4px; border-radius:12px}
   .plan .plobj{cursor:pointer}
   .plan.edit .plobj{cursor:grab}
@@ -845,6 +859,7 @@ window.__gdErrs=[];
       <div class="metarow" id="pcMeta"></div>
       <div class="segs">
         <button class="seg on" data-sec="map">🗺️ Участок</button>
+        <button class="seg" data-sec="list">📋 Список</button>
         <button class="seg" data-sec="rot">🔄 Севооборот</button>
       </div>
       <div class="chips">
@@ -855,6 +870,12 @@ window.__gdErrs=[];
         <button class="sbtn" id="layAdd" style="display:none">➕ Объект</button>
         <button class="sbtn" id="layReset" style="display:none">↩ Сбросить</button>
         <button class="sbtn main" id="layDone" style="display:none">✓ Готово</button>
+      </div>
+      <!-- 📏 шаг 3.6: единицы измерения — видны на карте и в списке -->
+      <div class="unitrow" id="unitRow" role="group" aria-label="Единицы измерения">
+        <button data-unit="m" class="on" aria-label="Метры">м</button>
+        <button data-unit="ft" aria-label="Футы">ft</button>
+        <button data-unit="sm" aria-label="Сантиметры">см</button>
       </div>
       <div class="layhint" id="layHint" style="display:none">Тяни объекты пальцем или мышью. Клавиатура: Tab до объекта, стрелки — сдвиг на 1 м, с Shift — на 0,25 м.</div>
       <!-- ➕ шаг 3.3: палитра объектов в режиме расстановки + удаление выбранного -->
@@ -901,6 +922,10 @@ window.__gdErrs=[];
       <div style="text-align:center;font-size:12px;color:var(--ink2);padding:4px">Тапни грядку на схеме — откроется карточка</div>
 
       <!-- под-секция «Севооборот» (внутри вкладки «Участок») -->
+      <!-- 📋 шаг 3.6: под-секция «Список» — все объекты участка карточками -->
+      <div id="listBox" style="display:none">
+        <div class="card objlist" id="objList"></div>
+      </div>
       <div id="rotBox" style="display:none">
         <div class="warn" id="rotWarn"></div>
         <div class="chips" id="rotChips"></div>
@@ -1032,6 +1057,8 @@ window.__gdErrs=[];
       <input type="file" id="pmFile" accept="image/*" hidden>
       <label>Параметры</label>
       <div class="mrow" style="margin-top:5px"><input id="pmSoil" type="text" maxlength="18"><input id="pmSun" type="text" maxlength="18"></div>
+      <label>Форма участка (м)</label>
+      <div class="mrow" style="margin-top:5px"><input id="pmSizeW" type="number" min="1" max="200" step="0.5" placeholder="ширина, м"><input id="pmSizeH" type="number" min="1" max="200" step="0.5" placeholder="длина, м"></div>
       <div class="mrow" style="margin-top:8px"><input id="pmWater" type="text" maxlength="18"><input id="pmPlanted" type="text" maxlength="18"></div>
       <div class="mrow" style="margin-top:12px"><button class="sbtn main" id="pmSave">Сохранить</button></div>
     </div>
@@ -1399,7 +1426,7 @@ const CONSENT_KEY='gd_consent_v1', CONSENT_V=1;
 const S={ tab:'home', plot:0, filter:'all', jMonth:'all', calMonth:5, calYear:2026, calSel:{m:5,y:2026,day:13}, rotSel:'2', shKey:null, sec:'map', streak:6, frozen:false, pet:{xp:64,stage:3}, obSeen:false,
   consent:false, consentAt:null,
   plantQ:'', plantFilter:'all', plan2027:{}, editId:null,
-  region:'mid', layout:{}, layEdit:false, plans:{} };
+  region:'mid', layout:{}, layEdit:false, plans:{}, units:'m' };
 
 /* =====================================================
    РЕГИОНАЛЬНЫЙ КАЛЕНДАРЬ РАБОТ
@@ -1564,9 +1591,11 @@ $('installBtn').addEventListener('click',()=>{
 /* экспорт */
 $('expBtn').addEventListener('click',()=>{
   const payload={ app:'dnevnik-saovoda', schema:2, version:1, exported:new Date().toISOString(),
-    plots:PLOTS.map(p=>p.name), tasks:TASKS.map(t=>({id:t.id,title:t.title,sub:t.sub,done:t.done,where:t.where,place:t.place,day:t.day,month:t.month,year:t.year,status:t.status})),
+    plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden',desc:p.desc||'',cover:p.cover||'',size:p.size||null})),
+    plans:S.plans,
+    tasks:TASKS.map(t=>({id:t.id,title:t.title,sub:t.sub,done:t.done,where:t.where,place:t.place,day:t.day,month:t.month,year:t.year,status:t.status})),
     entries:ENTRIES, plants:VARIETIES, plan:S.plan2027, beds:BED_DATA, rotation:ROT, journal:ENTRIES.length, streak:S.streak, frozen:S.frozen,
-    s:{plot:S.plot,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout},
+    s:{plot:S.plot,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout,units:S.units},
     pet:{stage:PET.stages[PET.stage()].name, need:PET.stages[PET.stage()].need} };
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob); const a=document.createElement('a');
@@ -1648,12 +1677,14 @@ const TITLES={
 function setSec(sec){
   S.sec=sec;
   document.querySelectorAll('.seg').forEach(b=>b.classList.toggle('on', b.dataset.sec===sec));
-  document.querySelectorAll('#s-plot > .chips, #s-plot > .plan, #s-plot > .planstats, #s-plot > .bedcard, #s-plot > .laybar, #s-plot > .layhint, #s-plot > .plotcover, #s-plot > .plotdesc, #s-plot > .metarow, #s-plot > div[style]').forEach(el=>{
+  document.querySelectorAll('#s-plot > .chips, #s-plot > .plan, #s-plot > .planstats, #s-plot > .bedcard, #s-plot > .laybar, #s-plot > .layhint, #s-plot > .unitrow, #s-plot > .plotcover, #s-plot > .plotdesc, #s-plot > .metarow, #s-plot > div[style]').forEach(el=>{
     el.style.display = (sec==='map')?'':'none';
   });
-  const rotBox=$('rotBox');
+  const rotBox=$('rotBox'), listBox=$('listBox');
   if(rotBox) rotBox.style.display = (sec==='rot')?'':'none';
+  if(listBox) listBox.style.display = (sec==='list')?'':'none';
   if(sec==='rot'){ $('barTitle').textContent='Севооборот'; $('barSub').textContent='история грядок по годам'; renderRot(); }
+  else if(sec==='list'){ $('barTitle').textContent='Список объектов'; $('barSub').textContent=plotSub(); renderPlotCover(); renderList(); }
   else { $('barTitle').textContent='Мой участок'; $('barSub').textContent=plotSub(); renderPlotCover(); layApply(); }
   if(sec!=='map'&&S.layEdit){ S.layEdit=false; save(); }
   layMode();
@@ -1708,6 +1739,34 @@ document.querySelectorAll('.qbtn').forEach(b=>b.addEventListener('click',()=>{
 }));
 /* переключение участка (шапка главной ↔ чипы на «Участке») */
 function plotSub(){ const p=PLOTS[S.plot]; return p.area; }
+/* 📐 шаг 3.6: текст площади для шапки — берём size из плана если есть */
+function plotArea(){
+  const p=PLOTS[S.plot]; if(!p) return '';
+  if(p.size&&p.size.w&&p.size.h){
+    const m2=p.size.w*p.size.h;
+    if(m2>=10000) return (Math.round(m2/100)/100).toString().replace('.',',')+' га';
+    if(m2>=100) return (Math.round(m2/100*10)/10).toString().replace('.',',')+' сот.';
+    return Math.round(m2)+' м²';
+  }
+  return p.area||'';
+}
+function renderUnits(){
+  const row=$('unitRow'); if(!row) return;
+  row.querySelectorAll('button').forEach(b=>b.classList.toggle('on',b.dataset.unit===S.units));
+}
+/* ---- шаг 3.6: переключатель единиц. Хранилище и вычисления остаются в
+   МЕТРАХ — меняются только подписи. setUnits переключает S.units,
+   перерисовывает план/список и сохраняет; неизвестное значение → 'm' */
+function setUnits(u){
+  const v=u==='ft'||u==='sm'?u:'m';
+  if(S.units===v){ renderUnits(); return; }
+  S.units=v; renderUnits();
+  if(S.sec==='map'){ layApply(); renderPlanStats(); }
+  else if(S.sec==='list') renderList();
+  save();
+  toast('📏 Единицы: '+(v==='m'?'метры':v==='ft'?'футы':v==='sm'?'сантиметры':v)
+    +(v==='m'?'':v==='ft'?' (ft)':v==='sm'?' (см)':'')+'\nхранение и вычисления — в метрах');
+}
 function syncPlotChips(){
   const box=document.querySelector('#s-plot > .chips');
   /* участков могло добавиться (домашний огород, комнатные) — чипы рисуем из PLOTS */
@@ -1788,7 +1847,7 @@ function renderPlotCover(){
   const d=$('pcDesc');
   d.textContent=p.desc||''; d.style.display=p.desc?'':'none';
   const m=p.meta||{};
-  $('pcMeta').innerHTML='<span class="mt"><b>Площадь</b> '+p.area+'</span>'+
+  $('pcMeta').innerHTML='<span class="mt"><b>Площадь</b> '+plotArea()+'</span>'+   /* п.14: size из плана → area */   /* п.14: форма в метрах + в единицах S.units */
     Object.keys(m).map(k=>'<span class="mt"><b>'+META_LABEL[k]+'</b> '+m[k]+'</span>').join('');
 }
 function openPlotModal(){
@@ -1806,6 +1865,9 @@ function openPlotModal(){
     });
   });
   META_FIELDS.forEach(f=>{ const el=$(f[1]); el.value=(p.meta||{})[f[0]]||''; el.placeholder=f[2]; });
+  /* 📐 шаг 3.6: форма участка — текущие размеры плана в метрах */
+  const pl=planOf();
+  $('pmSizeW').value=pl.size.w; $('pmSizeH').value=pl.size.h;
   $('plotModal').classList.add('on');
 }
 function closePlotModal(){ $('plotModal').classList.remove('on'); }
@@ -1816,10 +1878,31 @@ function savePlotModal(){
   const m={};
   META_FIELDS.forEach(f=>{ const v=$(f[1]).value.trim(); if(v) m[f[0]]=v; });
   p.meta=m;
+  /* 📐 шаг 3.6: размер участка (метры). Пустые поля → без изменений.
+     Валидация: числа 1..200, шаг 0.5; объекты не трогаем — если новый
+     размер меньше, проверяем что все объекты помещаются (planFits) */
+  const sw=parseFloat($('pmSizeW').value), sh=parseFloat($('pmSizeH').value);
+  let sized=false, sizeErr=false, overflow=[];
+  if(isFinite(sw)&&isFinite(sh)&&(sw>=1&&sh>=1)){
+    const pl=planOf();
+    const nw=Math.min(200,Math.round(sw*2)/2), nh=Math.min(200,Math.round(sh*2)/2);
+    /* проверка: все объекты влезают в новый размер */
+    overflow=pl.objs.filter(o=>{ const b=objBox(o); return b.x+b.w>nw+0.01||b.y+b.h>nh+0.01; });
+    if(!overflow.length){
+      pl.size={w:nw, h:nh};
+      p.size={w:nw, h:nh};   /* дублируем в PLOTS для экспорта/бэкапа */
+      if(S.sec==='map'){ layApply(); renderPlanStats(); }
+      sized=true;
+    } else sizeErr=true;
+  }
   $('plotSwitch').textContent=p.name+' ▾';
   syncPlotChips(); renderPlotCover();
-  save(); closePlotModal();
-  toast('✏️ Участок обновлён');
+  save();
+  if(sized) closePlotModal();   /* успех → закрыли */
+  const pl2=planOf();
+  if(sized) toast('✏️ Участок обновлён\n'+fmtUSize(pl2.size.w,pl2.size.h));
+  else if(sizeErr) toast('📐 Размер участка\nНе помещаются объекты:\n'+overflow.slice(0,3).map(o=>o.name||k0(o)).join(', ')+(overflow.length>3?' +'+(overflow.length-3):''));
+  else toast('✏️ Участок обновлён');
 }
 $('pcEdit').addEventListener('click',openPlotModal);
 $('pmClose').addEventListener('click',closePlotModal);
@@ -2675,6 +2758,19 @@ function fmtM(v){
   return (r%1===0?String(r):String(r).replace('.',','));
 }
 function fmt2(v){ return fmtM(v); }
+/* ---- шаг 3.6: единицы измерения ----
+   хранение и вычисления остаются в МЕТРАХ; меняются только вывод fmtU()
+   и подписи. ft = 3.28084 (1 м), sm = ×100. Формат: целое — без дробной
+   части, дробное — до 1 знака через запятую (ft) или целые см (sm) */
+function unitOf(){ return S.units==='ft'?'ft':S.units==='sm'?'sm':'m'; }
+function fmtU(v){
+  const u=unitOf();
+  if(u==='ft'){ const r=Math.round(v*3.28084*10)/10; return (r%1===0?String(r):String(r).replace('.',','))+' ft'; }
+  if(u==='sm'){ return Math.round(v*100)+' см'; }
+  return fmtM(v)+' м';
+}
+function fmtU2(v){ const u=unitOf(); return u==='sm'?Math.round(v*100)+' см²':fmt2(v)+' м²'; }
+function fmtUSize(w,h){ return fmtU(w)+' × '+fmtU(h); }   /* пара «6 м × 2,5 м» */
 /* одна запись плана → <g class="plobj"> с фигурой и подписями */
 function objSvg(pl,o){
   const k=OBJ_KINDS[o.kind]||OBJ_KINDS.bed;
@@ -2683,7 +2779,7 @@ function objSvg(pl,o){
   const body=(k.shape==='oval')
     ? '<ellipse class="body" cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" rx="'+(W/2).toFixed(1)+'" ry="'+(H/2).toFixed(1)+'" fill="'+k.fill+'" stroke="'+k.stroke+'" stroke-width="1.6"/>'
     : '<rect class="body" x="'+X.toFixed(1)+'" y="'+Y.toFixed(1)+'" width="'+W.toFixed(1)+'" height="'+H.toFixed(1)+'" rx="'+Math.min(9,W/4,H/4).toFixed(1)+'" fill="'+k.fill+'" stroke="'+k.stroke+'" stroke-width="1.6"/>';
-  const sizeTxt=fmtM(o.w)+' × '+fmtM(o.h)+' м';
+  const sizeTxt=fmtUSize(o.w,o.h);
   const narrow=(W<26&&H>40);          /* дорожка: подпись вдоль оси */
   const small=Math.min(W,H)<40;
   let txt='';
@@ -2743,9 +2839,9 @@ function renderPlanStats(){
   const free=Math.max(0,tot-used);
   const sotka=Math.round(tot/100*10)/10;
   box.innerHTML=[
-    '<span class="ps">📐 '+fmtM(pl.size.w)+' × '+fmtM(pl.size.h)+' м · '+fmtM(sotka)+' сот.</span>',
-    '<span class="ps">🟩 занято <b>'+fmt2(used)+' м²</b></span>',
-    '<span class="ps">⬜ свободно <b>'+fmt2(free)+' м²</b></span>',
+    '<span class="ps">📐 '+fmtUSize(pl.size.w,pl.size.h)+' · '+fmtM(sotka)+' сот.</span>',
+    '<span class="ps">🟩 занято <b>'+fmtU2(used)+'</b></span>',
+    '<span class="ps">⬜ свободно <b>'+fmtU2(free)+'</b></span>',
     '<span class="ps">🥕 грядок: '+nb+' · объектов: '+pl.objs.length+'</span>'
   ].join('');
 }
@@ -2760,7 +2856,7 @@ function laySel(id){
   if(rb) rb.style.display=(o&&o.w!==o.h)?'':'none';
   const sz=$('laySizeRow'), st=$('laySizeTxt');
   if(sz) sz.style.display=(S.layEdit&&o)?'':'none';
-  if(st&&o) st.textContent=fmtM(o.w)+' × '+fmtM(o.h)+' м';
+  if(st&&o) st.textContent=fmtUSize(o.w,o.h);
 }
 /* ---- шаг 3.5: размер выбранного объекта (±0.5 м, планFits, откат) ---- */
 function layResize(dim,delta){
@@ -2783,9 +2879,9 @@ function layResize(dim,delta){
       for(let x=0;x+nw<=pl.size.w+1e-6;x+=OBJ_SNAP){ if(planFits(pl,i,x,y)){ found={x:x,y:y}; break; } }
     if(found){ o.x=found.x; o.y=found.y; fits=true; }
   }
-  if(!fits){ o.w=was.w; o.h=was.h; o.x=was.x; o.y=was.y; layApply(); laySel(o.id); toast('↩ Не хватает места для '+fmtM(nw)+' × '+fmtM(nh)+' м'); return; }
+  if(!fits){ o.w=was.w; o.h=was.h; o.x=was.x; o.y=was.y; layApply(); laySel(o.id); toast('↩ Не хватает места для '+fmtUSize(nw,nh)); return; }
   layoutSync(o.id); layApply(); laySel(o.id); save();
-  toast('📐 '+(o.name||k0(o))+': '+fmtM(o.w)+' × '+fmtM(o.h)+' м');
+  toast('📐 '+(o.name||k0(o))+': '+fmtUSize(o.w,o.h));
 }
 /* ---- шаг 3.3: добавить объект из палитры ---- */
 let layPalOpen=false;
@@ -2827,7 +2923,7 @@ function layAdd(kind){
   o.x=placed.x; o.y=placed.y;
   planSel=id;   /* laySel только рисует рамку и 🗑, но переменную выбора не ставит */
   layoutSync(id); layApply(); laySel(id); layPalClose(); save();
-  toast('➕ '+k.e+' '+k.t+' добавлен\n'+fmtM(o.w)+' × '+fmtM(o.h)+' м · стрелки двигают');
+  toast('➕ '+k.e+' '+k.t+' добавлен\n'+fmtUSize(o.w,o.h)+' · стрелки двигают');
 }
 /* ---- шаг 3.4: повернуть выбранный объект (rot += 90, с переносом если не влез) ---- */
 function layRotate(){
@@ -2848,8 +2944,58 @@ function layRotate(){
     o.x=found.x; o.y=found.y;
   }
   layoutSync(o.id); layApply(); laySel(o.id); save();
-  toast('↻ Повернут: '+(o.name||k0(o))+'\n'+fmtM(o.w)+' × '+fmtM(o.h)+' м · rot='+nr+'°');
+  toast('↻ Повернут: '+(o.name||k0(o))+'\n'+fmtUSize(o.w,o.h)+' · rot='+nr+'°');
 }
+/* ---- шаг 3.6: под-секция «Список объектов» ----
+   Все объекты текущего участка карточками: иконка, имя+тип, размер,
+   кнопка «🗺» (перейти на карту и выбрать) и «🗑» (удалить). */
+function renderList(){
+  const box=$('objList'); if(!box) return;
+  const pl=planOf();
+  if(!pl.objs.length){
+    box.innerHTML='<div class="olrow"><div class="oln"><b>Пока пусто</b>'
+      +'<i>Добавь объекты в режиме «✥ Расставить»</i></div></div>';
+    return;
+  }
+  box.innerHTML=pl.objs.map(o=>{
+    const k=OBJ_KINDS[o.kind]||OBJ_KINDS.bed;
+    const sub=(o.name||k.t)+' · '+(o.crop||k.t)+' · '+fmtUSize(o.w,o.h);
+    return '<div class="olrow" data-oid="'+pEsc(o.id)+'">'
+      +'<span class="ole">'+k.e+'</span>'
+      +'<div class="oln"><b>'+pEsc(o.name||k.t)+'</b><i>'+(o.crop?'🌱 '+pEsc(o.crop)+' · ':'')+fmtUSize(o.w,o.h)+'</i></div>'
+      +'<span class="ols">'+fmtU2(o.w*o.h)+'</span>'
+      +'<button class="obtn" data-act="map" data-oid="'+pEsc(o.id)+'" aria-label="На карте">🗺</button>'
+      +'<button class="obtn del" data-act="del" data-oid="'+pEsc(o.id)+'" aria-label="Удалить">🗑</button>'
+      +'</div>';
+  }).join('')
+    +'<div class="olhint">🗺 — выбрать на карте · 🗑 — удалить объект · всего объектов: '+pl.objs.length+'</div>';
+}
+/* делегирование кликов по списку */
+(function(){
+  const box=$('objList'); if(!box) return;
+  box.addEventListener('click',e=>{
+    const btn=e.target&&e.target.closest?e.target.closest('.obtn'):null;
+    if(!btn) return;
+    const oid=btn.dataset.oid;
+    if(btn.dataset.act==='map'){
+      setSec('map'); planSel=oid; laySel(oid);
+      const g=$('planLayer').querySelector('[data-oid="'+oid+'"]');
+      if(g) g.scrollIntoView({block:'nearest'});
+      toast('🗺 Выбран на карте: '+(objById(oid)?(objById(oid).name||k0(objById(oid))):oid));
+    }else if(btn.dataset.act==='del'){
+      planSel=oid; layDelSel();
+      if(S.sec==='list') renderList();
+    }
+  });
+})();
+/* переключатель единиц */
+(function(){
+  const row=$('unitRow'); if(!row) return;
+  row.addEventListener('click',e=>{
+    const b=e.target&&e.target.closest?e.target.closest('button[data-unit]'):null;
+    if(b) setUnits(b.dataset.unit);
+  });
+})();
 /* ---- шаг 3.3: удалить выбранный объект ---- */
 function layDelSel(){
   const o=objById(planSel); if(!o) return;
@@ -2930,7 +3076,7 @@ if(planSvg()){
     const o=objById(g.dataset.oid); if(!o) return;
     const k=OBJ_KINDS[o.kind]||OBJ_KINDS.bed;
     if(o.bkey) openSheet(o.bkey);
-    else toast(k.e+' '+(o.name||k.t)+'\n'+fmtM(o.w)+' × '+fmtM(o.h)+' м · '+fmt2(o.w*o.h)+' м²');
+    else toast(k.e+' '+(o.name||k.t)+'\n'+fmtUSize(o.w,o.h)+' · '+fmtU2(o.w*o.h));
   });
   planSvg().addEventListener('keydown',e=>{
     if(e.key!=='Enter'&&e.key!==' ') return;
@@ -2977,7 +3123,7 @@ $('layDone').addEventListener('click',()=>{
   layoutSyncPlans();   /* все смещения → S.layout: переживут перезапуск */
   save();
   const pl=planOf();
-  toast('✓ План участка сохранён\n'+fmtM(pl.size.w)+' × '+fmtM(pl.size.h)+' м · объектов: '+pl.objs.length);
+  toast('✓ План участка сохранён\n'+fmtUSize(pl.size.w,pl.size.h)+' · объектов: '+pl.objs.length);
 });
 $('layReset').addEventListener('click',()=>{
   const p=PLOTS[S.plot];
@@ -2985,7 +3131,8 @@ $('layReset').addEventListener('click',()=>{
   S.layout={}; planSel=null; layPalClose(); layApply(); laySel(null); save();
   toast('↩ Схема вернулась к исходной');
 });
-window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE,objById,layoutSync,layoutSyncPlans,layoutKey,layoutPx,planSize,defPotPlan,defGardenPlan,layAdd,layDelSel,laySel,layRotate,layResize,OBJ_GAP};
+window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE,objById,layoutSync,layoutSyncPlans,layoutKey,layoutPx,planSize,defPotPlan,defGardenPlan,layAdd,layDelSel,laySel,layRotate,layResize,OBJ_GAP,fmtU,fmtUSize,unitOf,setUnits,renderList};
+window.GDUNITS={setUnits,renderUnits,renderList,fmtU,fmtU2,fmtUSize,unitOf,S};
 
 document.querySelectorAll('.bedcard').forEach(c=>c.addEventListener('click',()=>openSheet(c.dataset.bedkey)));
 $('shClose').addEventListener('click',closeSheet);
@@ -3002,7 +3149,7 @@ $('shPlan').addEventListener('click',()=>{
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     if(document.getElementById('sheet').classList.contains('on')) closeSheet();
-    else if(S.tab==='plot'&&S.sec==='rot') setSec('map');
+    else if(S.tab==='plot'&&S.sec!=='map') setSec('map');
   }
 });
 
@@ -3239,10 +3386,10 @@ const Store={
       entries:ENTRIES,
       plants:VARIETIES,
       plan:S.plan2027,   /* севооборот по грядкам; план участка живёт в S.plans */
-      plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden'})),
+      plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden',desc:p.desc||'',cover:p.cover||'',size:p.size||null})),
       plans:S.plans,
       s:{plot:S.plot,filter:S.filter,jMonth:S.jMonth,calMonth:S.calMonth,calYear:S.calYear,calSel:S.calSel,
-         rotSel:S.rotSel,sec:S.sec,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,
+         rotSel:S.rotSel,sec:S.sec,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,units:S.units,
          plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout}};
   },
   save(){
@@ -3289,7 +3436,7 @@ const Store={
     /* участки, включая созданные плитками «Домашний огород» и «Комнатные» */
     if(Array.isArray(d.plots)&&d.plots.length){
       PLOTS.length=0;
-      d.plots.forEach(p=>PLOTS.push({id:p.id||'p'+PLOTS.length, name:p.name||'Участок', area:p.area||'', type:p.type||'garden'}));
+      d.plots.forEach(p=>PLOTS.push({id:p.id||'p'+PLOTS.length, name:p.name||'Участок', area:p.area||'', type:p.type||'garden', desc:p.desc||'', cover:p.cover||'', size:p.size||null}));
       if(!(S.plot>=0&&S.plot<PLOTS.length)) S.plot=0;
     }
     if(d.s) Object.keys(d.s).forEach(k=>{ if(d.s[k]!==undefined) S[k]=d.s[k]; });
@@ -3575,6 +3722,14 @@ function applyBackup(d){
   if(s.region!==undefined&&REGIONS.some(r=>r.key===s.region))S.region=s.region;
   if(s.layout!==undefined)S.layout=sanitizeLayout(s.layout);
   if(s.obSeen!==undefined)S.obSeen=s.obSeen;
+  if(s.units!==undefined)S.units=s.units==='ft'||s.units==='sm'?s.units:'m';
+  /* 📐 шаг 3.6: план и участки из бэкапа */
+  if(d.plans&&typeof d.plans==='object') S.plans=sanitizePlans(d.plans);
+  if(Array.isArray(d.plots)&&d.plots.length){
+    PLOTS.length=0;
+    d.plots.forEach(p=>PLOTS.push({id:p.id||'p'+PLOTS.length, name:p.name||'Участок', area:p.area||'', type:p.type||'garden', desc:p.desc||'', cover:p.cover||'', size:p.size||null}));
+    if(!(S.plot>=0&&S.plot<PLOTS.length)) S.plot=0;
+  }
   if(Array.isArray(d.plants)&&d.plants.length){ VARIETIES.length=0; d.plants.forEach(v=>VARIETIES.push(v)); }
   if(d.plan&&typeof d.plan==='object') S.plan2027=d.plan;
   else if(d.rotation&&typeof d.rotation==='object') S.plan2027=d.rotation;   /* сторы после переименования */
@@ -4066,6 +4221,7 @@ window.GDCAT={CAT,CAT_BOX,CAT_FLOW,CAT_LINES,catSpeak,catSet,catInit,catStep,cat
    ПЕРВЫЙ ЗАПУСК (+ ?tab= / ?bed= для скриншотов и deep-link)
    ===================================================== */
 const restored=Store.load();
+if(S.units) renderUnits();   /* 📏 шаг 3.6: после load() — подсветить сохранённые единицы */
 const consentOk=consentLoad();
 parseEntryMonths();
 renderHome(); renderJournal(); renderCal(); renderRot(); renderPet(); renderJMonths(); renderHero(); renderHeroCap(); syncHeroPet(); renderPlants();

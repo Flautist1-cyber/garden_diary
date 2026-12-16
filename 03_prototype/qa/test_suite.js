@@ -781,7 +781,7 @@ t('12.9 Статика: reduced-motion + SW-регистрация + sw.js на 
   const sw=fs.existsSync(path.join(__dirname,'..','sw.js'));
   const rm=html.includes('prefers-reduced-motion');
   const reg=html.includes("navigator.serviceWorker.register('./sw.js')");
-  const ids=[...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1]).filter(x=>!x.includes('$'));
+  const ids=[...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1]).filter(x=>!x.includes('$')&&!x.includes("'"));
   const dup=ids.filter((x,i)=>ids.indexOf(x)!==i);
   return (sw&&rm&&reg&&dup.length===0)?{ok:1}:{ok:0,got:[sw,rm,reg,'dup:'+dup.join('/')]};
 });
@@ -1133,7 +1133,8 @@ t('18.7 Все $("id") из скрипта существуют в размет�
   return missing.length===0?{ok:1}:{ok:0,got:missing};
 });
 t('18.8 Каждый id в разметке уникален',()=>{
-  const ids=[...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1]);
+  /* id с ' и $ — часть JS-шаблонов (data-oid="'+pEsc(o.id)+'"), не атрибуты разметки */
+  const ids=[...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1]).filter(x=>!x.includes("$")&&!x.includes("'"));
   const dup=[...new Set(ids.filter((x,i)=>ids.indexOf(x)!==i))];
   return dup.length===0?{ok:1}:{ok:0,got:dup};
 });
@@ -1659,7 +1660,7 @@ t('29.2 viewBox = размер участка в метрах × PSCALE',()=>{
 t('29.3 Полоса метрик: 25 × 24 м, 6 соток, занято и свободно',()=>{
   const {d}=plotBoot();
   const txt=d.getElementById('planStats').textContent;
-  const ok=/25 × 24 м/.test(txt)&&/6 сот/.test(txt)&&/108,5/.test(txt)&&/491,5/.test(txt)&&/объектов: 10/.test(txt);
+  const ok=/25 м × 24 м/.test(txt)&&/6 сот/.test(txt)&&/108,5/.test(txt)&&/491,5/.test(txt)&&/объектов: 10/.test(txt);
   return ok?{ok:1}:{ok:0,got:txt.slice(0,130)};
 });
 t('29.4 План переживает перезагрузку (gd_state_v1.plans)',()=>{
@@ -1678,14 +1679,14 @@ t('29.5 У участка свои метры: Теплица 6 × 3 м',()=>{
   w.eval('applyPlot(1)');
   const txt=d.getElementById('planStats').textContent;
   const out=w.eval("planOf().objs.filter(o=>o.x+o.w>planOf().size.w+0.01||o.y+o.h>planOf().size.h+0.01).length");
-  return (/6 × 3 м/.test(txt)&&out===0)?{ok:1}:{ok:0,got:txt.slice(0,80)+' вне границ='+out};
+  return (/6 м × 3 м/.test(txt)&&out===0)?{ok:1}:{ok:0,got:txt.slice(0,80)+' вне границ='+out};
 });
 t('29.6 Домашний огород получает ящики, комнатные — каддоны',()=>{
   const {d,click}=plotBoot();
   click(d.querySelector('.navtile[data-nav="kind:home"]'));
   const home=d.getElementById('planStats').textContent;
   const kindsHome=[...d.querySelectorAll('#planLayer text')].map(x=>x.textContent).join(',');
-  return (/3 × 4 м/.test(home)&&/Ящик/.test(kindsHome))?{ok:1}
+  return (/3 м × 4 м/.test(home)&&/Ящик/.test(kindsHome))?{ok:1}
     :{ok:0,got:home.slice(0,60)+' ids='+kindsHome};
 });
 t('29.7 Комнатные: 2,5 × 3 м и каддоны',()=>{
@@ -1693,7 +1694,7 @@ t('29.7 Комнатные: 2,5 × 3 м и каддоны',()=>{
   click(d.querySelector('.navtile[data-nav="kind:houseplant"]'));
   const txt=d.getElementById('planStats').textContent;
   const names=[...d.querySelectorAll('#planLayer text')].map(t=>t.textContent).join(',');
-  return (/2,5 × 3 м/.test(txt)&&/Монстера/.test(names))?{ok:1}:{ok:0,got:txt.slice(0,60)+' '+names.slice(0,60)};
+  return (/2,5 м × 3 м/.test(txt)&&/Монстера/.test(names))?{ok:1}:{ok:0,got:txt.slice(0,60)+' '+names.slice(0,60)};
 });
 t('29.8 sanitizePlans выбрасывает мусор и правит rot/границы',()=>{
   const {w}=plotBoot();
@@ -1714,7 +1715,7 @@ t('29.10 Тап по объекту без карточки → тост с пл
   tree.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
   const t=d.getElementById('toast').textContent;
   const sheet=d.getElementById('sheet').classList.contains('on');
-  return (/2,5 × 2,5 м/.test(t)&&/6,3 м²/.test(t)&&!sheet)?{ok:1}:{ok:0,got:'sheet='+sheet+' toast='+t.slice(0,60)};
+  return (/2,5 м × 2,5 м/.test(t)&&/6,3 м²/.test(t)&&!sheet)?{ok:1}:{ok:0,got:'sheet='+sheet+' toast='+t.slice(0,60)};
 });
 t('29.11 Дорожка и цветник не считаются коллизией',()=>{
   const {w}=plotBoot();
@@ -2246,7 +2247,7 @@ t('35.2 layResize h −0.5: высота уменьшается, цифра в l
   click('layHminus');
   const r=w.eval("GDPLAN.objById(planSel).h");
   const txt=d.getElementById('laySizeTxt').textContent;
-  return (r===2&&txt==='6 × 2 м')?{ok:1}:{ok:0,got:'h='+r+' txt='+JSON.stringify(txt)};
+  return (r===2&&txt==='6 м × 2 м')?{ok:1}:{ok:0,got:'h='+r+' txt='+JSON.stringify(txt)};
 });
 t('35.3 laySizeRow виден при выбранном и скрыт без выбора',()=>{
   const b=plotBoot(), {d,w,click}=b;
@@ -2304,6 +2305,179 @@ t('35.7 layResize без выбора — no-op',()=>{
 t('35.8 GDPLAN.layResize экспортирован',()=>{
   const {w}=plotBoot();
   return w.eval("typeof GDPLAN.layResize")==='function'?{ok:1}:{ok:0,got:w.eval("typeof GDPLAN.layResize")};
+});
+
+/* ============ 36. ЕДИНИЦЫ ИЗМЕРЕНИЯ + СПИСОК ОБЪЕКТОВ (п.10 ТЗ, шаг 3.6) ============ */
+t('36.1 Сегмент «Список» существует и переключает под-секции',()=>{
+  const b=plotBoot(), {d,w,sec}=b;
+  const seg=d.querySelector('.seg[data-sec="list"]');
+  const mapBox=d.querySelector('#s-plot > .plan'), listB=d.getElementById('listBox');
+  sec('list');
+  const inList=w.eval("S.sec")==='list'&&listB.style.display===''&&mapBox.style.display==='none';
+  sec('map');
+  const backMap=w.eval("S.sec")==='map'&&mapBox.style.display===''&&listB.style.display==='none';
+  return (seg&&inList&&backMap)?{ok:1}:{ok:0,got:'seg='+!!seg+' в list='+inList+' обратно='+backMap};
+});
+t('36.2 renderList рисует строку на объект (иконка, имя, размер)',()=>{
+  const b=plotBoot(), {d,w}=b;
+  b.sec('list');
+  const rows=d.querySelectorAll('#objList .olrow');
+  const first=rows[0]?rows[0].textContent:'';
+  return (rows.length===10&&/Грядка/.test(first)&&/м/.test(first))?{ok:1}:{ok:0,got:'строк='+rows.length+' first='+first.slice(0,40)};
+});
+t('36.3 fmtU: метры → ft → sm корректно пересчитываются',()=>{
+  const {w}=plotBoot();
+  const m=w.eval("GDPLAN.fmtU(6)"), ft=w.eval("(function(){S.units='ft';return GDPLAN.fmtU(6);})()"),
+        sm=w.eval("(function(){S.units='sm';return GDPLAN.fmtU(6);})()"), back=w.eval("(function(){S.units='m';return GDPLAN.fmtU(6);})()");
+  return (m==='6 м'&&/19,7 ft/.test(ft)&&sm==='600 см'&&back==='6 м')?{ok:1}:{ok:0,got:[m,ft,sm,back].join(' / ')};
+});
+t('36.4 setUnits переключает S.units и перерисовывает подписи плана',()=>{
+  const b=plotBoot(), {d,w}=b;
+  b.sec('map');
+  const before=d.getElementById('planStats').textContent;
+  w.eval("GDUNITS.setUnits('ft')");
+  const u=w.eval("S.units"), after=d.getElementById('planStats').textContent;
+  w.eval("GDUNITS.setUnits('m')");
+  const back=d.getElementById('planStats').textContent;
+  return (u==='ft'&&/ft/.test(after)&&/ м ·/.test(before)&&/ м²|м ·/.test(back))?{ok:1}:{ok:0,got:'units='+u+' до='+before.slice(0,40)+' после='+after.slice(0,40)+' back='+back.slice(0,40)};
+});
+t('36.5 Переключатель единиц в laybar: клик по ft подсвечивает кнопку',()=>{
+  const b=plotBoot(), {d,w}=b;
+  const btn=[...d.querySelectorAll('#unitRow button')].find(x=>x.dataset.unit==='ft');
+  btn.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const on=btn.classList.contains('on'), u=w.eval("S.units");
+  return (on&&u==='ft')?{ok:1}:{ok:0,got:'on='+on+' units='+u};
+});
+t('36.6 Персист единиц: ft переживает перезапуск',()=>{
+  const b=plotBoot(), {w,click}=b;
+  w.eval("GDUNITS.setUnits('ft')"); click('layDone'); w.eval('Store.save()');
+  const saved=w.localStorage.getItem('gd_state_v1');
+  /* reboot2 возвращает голый JSDOM; оборачиваем в boot-API, как в 35.6 */
+  const dom2=reboot2(saved);
+  const w2=dom2.window, d2=w2.document;
+  const u=w2.eval("S.units");
+  const on=[...d2.querySelectorAll('#unitRow button')].some(x=>x.dataset.unit==='ft'&&x.classList.contains('on'));
+  return (u==='ft'&&on)?{ok:1}:{ok:0,got:'units='+u+' on='+on};
+});
+t('36.7 Размер участка в модалке: pmSizeW/H сохраняются в план',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('pcEdit');
+  d.getElementById('pmSizeW').value='30'; d.getElementById('pmSizeH').value='20';
+  click('pmSave');
+  const r=w.eval("[planOf().size.w,planOf().size.h].join('|')");
+  return r==='30|20'?{ok:1}:{ok:0,got:r};
+});
+t('36.8 Пустые поля размера → план не меняется',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  const before=w.eval("planOf().size.w+'|'+planOf().size.h");
+  click('pcEdit');
+  d.getElementById('pmSizeW').value=''; d.getElementById('pmSizeH').value='';
+  click('pmSave');
+  const after=w.eval("planOf().size.w+'|'+planOf().size.h");
+  return after===before?{ok:1}:{ok:0,got:before+' → '+after};
+});
+t('36.9 Кнопка 🗑 в списке удаляет объект (layDelSel)',()=>{
+  const b=plotBoot(), {d,w}=b;
+  b.sec('list');
+  const n0=w.eval("planOf().objs.length");
+  const btn=d.querySelector('#objList .obtn.del');
+  btn.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const n1=w.eval("planOf().objs.length");
+  return (n0===10&&n1===9)?{ok:1}:{ok:0,got:n0+'→'+n1};
+});
+t('36.10 Кнопка 🗺 в списке переключает на карту и выбирает объект',()=>{
+  const b=plotBoot(), {d,w}=b;
+  b.sec('list');
+  const btn=d.querySelector('#objList .obtn:not(.del)');
+  btn.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const sec=w.eval("S.sec"), sel=w.eval("planSel"), selCls=d.querySelector('.plobj.sel')!==null;
+  return (sec==='map'&&sel&&selCls)?{ok:1}:{ok:0,got:'sec='+sec+' sel='+sel+' cls='+selCls};
+});
+t('36.11 fmtUSize собирает «6 м × 2,5 м» в единицах S.units',()=>{
+  const {w}=plotBoot();
+  w.eval("S.units='ft'");
+  const r=w.eval("GDPLAN.fmtUSize(6,2.5)");
+  w.eval("S.units='m'");
+  const m=w.eval("GDPLAN.fmtUSize(6,2.5)");
+  return (m==='6 м × 2,5 м'&&/19,7 ft × 8,2 ft/.test(r))?{ok:1}:{ok:0,got:'m='+m+' ft='+r};
+});
+t('36.12 renderList пустой план → «Пока пусто»',()=>{
+  const b=plotBoot(), {d,w}=b;
+  w.eval("planOf().objs=[]"); b.sec('list');
+  const txt=d.getElementById('objList').textContent;
+  return /Пока пусто/.test(txt)?{ok:1}:{ok:0,got:txt.slice(0,50)};
+});
+t('36.13 GDUNITS/GDPLAN экспортируют setUnits и renderList',()=>{
+  const {w}=plotBoot();
+  const a=w.eval("typeof GDPLAN.setUnits"), c=w.eval("typeof GDUNITS.renderList");
+  return (a==='function'&&c==='function')?{ok:1}:{ok:0,got:a+'/'+c};
+});
+t('36.14 Переключатель единиц виден в «Списке» и на карте, скрыт в севообороте',()=>{
+  const b=plotBoot(), {d}=b;
+  b.sec('list'); const inList=d.getElementById('unitRow').style.display!=='none';
+  b.sec('map');  const inMap=d.getElementById('unitRow').style.display!=='none';
+  b.sec('rot');  const inRot=d.getElementById('unitRow').style.display==='none';
+  return (inList&&inMap&&inRot)?{ok:1}:{ok:0,got:'list='+inList+' map='+inMap+' rot='+inRot};
+});
+t('36.15 Размер участка: мусор в поле → отказ, модалка открыта',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('pcEdit');
+  d.getElementById('pmSizeW').value='0'; d.getElementById('pmSizeH').value='20';
+  click('pmSave');
+  const open=d.getElementById('plotModal').classList.contains('on');
+  const size=w.eval("planOf().size.w+'|'+planOf().size.h");
+  const txt=d.getElementById('toast').textContent;
+  return (open&&size==='25|24'&&/Размер участка/.test(txt))?{ok:1}
+    :{ok:0,got:'open='+open+' size='+size+' toast='+txt.slice(0,40)};
+});
+t('36.16 Уменьшение участка поверх объектов → отказ и подсказка',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('pcEdit');
+  d.getElementById('pmSizeW').value='5'; d.getElementById('pmSizeH').value='5';
+  click('pmSave');
+  const open=d.getElementById('plotModal').classList.contains('on');
+  const size=w.eval("planOf().size.w+'|'+planOf().size.h");
+  const txt=d.getElementById('toast').textContent;
+  return (open&&size==='25|24'&&/Не помещаются/.test(txt))?{ok:1}
+    :{ok:0,got:'open='+open+' size='+size+' toast='+txt.slice(0,50)};
+});
+t('36.17 Рост участка: площадь в шапке пересчитывается (18 м² → 32 м²)',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  w.eval('applyPlot(1)');
+  click('pcEdit');
+  d.getElementById('pmSizeW').value='8'; d.getElementById('pmSizeH').value='4';
+  click('pmSave');
+  const area=w.eval("PLOTS[1].area"), size=w.eval("PLOTS[1].size.w+'|'+PLOTS[1].size.h");
+  const meta=d.getElementById('pcMeta').textContent;
+  return (area==='32 м²'&&size==='8|4'&&/Размер/.test(meta))?{ok:1}
+    :{ok:0,got:'area='+area+' size='+size+' meta='+meta.slice(0,60)};
+});
+t('36.18 Имя, описание, обложка и размер участка переживают перезапуск',()=>{
+  const {w}=plotBoot();
+  w.eval("PLOTS[S.plot].desc='Тест после перезагрузки'; PLOTS[S.plot].cover='plants'; PLOTS[S.plot].size={w:30,h:20}; Store.save()");
+  const saved=w.localStorage.getItem('gd_state_v1');
+  const dom2=reboot2(saved), w2=dom2.window;
+  const desc=w2.eval("PLOTS[0].desc"), cover=w2.eval("PLOTS[0].cover"), size=w2.eval("PLOTS[0].size.w+'|'+PLOTS[0].size.h");
+  return (desc==='Тест после перезагрузки'&&cover==='plants'&&size==='30|20')?{ok:1}
+    :{ok:0,got:'desc='+desc+' cover='+cover+' size='+size};
+});
+t('36.19 applyBackup возвращает план, единицы и параметры участка',()=>{
+  const {w}=boot('');
+  w.eval("applyBackup({s:{units:'ft'},plans:{lipki:{size:{w:10,h:8},objs:[]}},plots:[{id:'lipki',area:'1 сотка',desc:'из бэкапа',size:{w:10,h:8}}]})");
+  const u=w.eval('S.units'), size=w.eval("planOf().size.w+'|'+planOf().size.h");
+  const desc=w.eval('PLOTS[0].desc'), area=w.eval('PLOTS[0].area');
+  const on=w.eval("document.querySelector('#unitRow button[data-unit=\"ft\"]').classList.contains('on')");
+  return (u==='ft'&&on&&size==='10|8'&&desc==='из бэкапа'&&area==='1 сотка')?{ok:1}
+    :{ok:0,got:'units='+u+' on='+on+' size='+size+' desc='+desc+' area='+area};
+});
+t('36.20 Экспорт содержит plans, units и параметры участка',()=>{
+  const {w}=boot('');
+  let text=null;
+  w.Blob=function(parts){ text=String((parts&&parts[0])||''); };
+  w.eval("document.getElementById('expBtn').dispatchEvent(new Event('click'))");
+  let d=null; try{ d=JSON.parse(text); }catch(e){}
+  const ok=d&&d.plans&&d.s&&d.s.units&&Array.isArray(d.plots)&&d.plots[0]&&d.plots[0].size;
+  return ok?{ok:1}:{ok:0,got:d?'нет полей':'payload не собран'};
 });
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
