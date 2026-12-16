@@ -1,10 +1,11 @@
 {
   "name": "qa",
   "version": "1.0.0",
-  "description": "QA-сбйт дневника садовода: 83 jsdom-теста",
+  "description": "QA-сбйт дневника садовода: 246 jsdom + live (headless Chrome)",
   "main": "test_suite.js",
   "scripts": {
-    "test": "node test_suite.js"
+    "test": "node test_suite.js",
+    "live": "node live_test.js"
   },
   "keywords": [],
   "type": "commonjs",

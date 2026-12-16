@@ -2529,7 +2529,8 @@ function defPlan(p){
 }
 /* старые пиксельные смещения S.layout → метры в новых координатах (однократно) */
 /* legacy: смещения из старых бэкапов.BED_ELS больше нет, поэтому
-   проверяем только тип и разумный предел — переносит migrateLayout() */
+   проверяем только тип и разумный предел — переносит migrateLayout().
+   Ключ bkey: '1'..'5' — грядки Липок; 'green' — теплица; 'compost' — компостер */
 function sanitizeLayout(src){
   const out={};
   if(!src||typeof src!=='object') return out;
@@ -2548,9 +2549,32 @@ function migrateLayout(pl){
     const dx=(+off.dx||0)/PSCALE, dy=(+off.dy||0)/PSCALE;
     if(!dx&&!dy) return;
     pl.objs.forEach(o=>{
-      if(o.bkey!==k) return;
+      if(layoutKey(o)!==k) return;
       o.x=Math.max(0,o.x+dx); o.y=Math.max(0,o.y+dy);
     });
+  });
+}
+/* ключ смещения объекта: bkey у грядок/теплицы/компоста, id у остальных */
+function layoutKey(o){ return o.bkey||o.id; }
+/* метры ↔ пиксели: S.layout хранит смещения в пикселях, migrateLayout — в метрах */
+function layoutPx(o){
+  const d0=defPlan(PLOTS[S.plot]||PLOTS[0]).objs.find(x=>x.id===o.id);
+  return d0?{dx:(o.x-d0.x)*PSCALE, dy:(o.y-d0.y)*PSCALE}:{dx:0, dy:0};
+}
+/* абсолютная позиция → смещение от дефолта в S.layout (вызывается после каждого
+   изменения координат: drag, стрелки, отмена) */
+function layoutSync(oid){
+  const pl=planOf(), o=objById(oid); if(!o) return;
+  const px=layoutPx(o), key=layoutKey(o);
+  if(Math.abs(px.dx)<0.5&&Math.abs(px.dy)<0.5){ delete S.layout[key]; return; }
+  S.layout[key]={dx:Math.round(px.dx), dy:Math.round(px.dy)};
+}
+/* план существует → фиксируем смещения (drag/стрелки/отмена)
+   план первый раз → дефолт уже совпадает с позицией, синхрон не нужен */
+function layoutSyncPlans(){
+  planOf();
+  Object.keys(S.plans||{}).forEach(pid=>{
+    (S.plans[pid].objs||[]).forEach(o=>layoutSync(o.id));
   });
 }
 let planSel=null;
@@ -2757,7 +2781,7 @@ if(planSvg()){
     if(g) g.classList.remove('dragging','bad');
     if(!o) return;
     if(d.moved){
-      if(d.ok){ o.x=d.x0m+d.dx; o.y=d.y0m+d.dy; save(); }
+      if(d.ok){ o.x=d.x0m+d.dx; o.y=d.y0m+d.dy; layoutSync(d.oid); save(); }
       else toast('↩ Сюда нельзя: мешает другой объект');
     }
     layPreview(d.oid,0,0); layApply();
@@ -2794,14 +2818,16 @@ document.addEventListener('keydown',e=>{
   const step=(e.shiftKey?OBJ_GAP:1), idx=pl.objs.indexOf(o);
   const nx=o.x+mv[0]*step, ny=o.y+mv[1]*step;
   if(!planFits(pl,idx,nx,ny)){ toast('↩ Мешает другой объект'); return; }
-  o.x=nx; o.y=ny; layApply(); save();
+  o.x=nx; o.y=ny; layoutSync(g.dataset.oid); layApply(); save();
 });
 $('layEdit').addEventListener('click',()=>{
   S.layEdit=true; layMode();
   toast('✥ Режим расстановки\nтяни объекты или двигай стрелками');
 });
 $('layDone').addEventListener('click',()=>{
-  S.layEdit=false; planSel=null; layMode(); save();
+  S.layEdit=false; planSel=null; layMode();
+  layoutSyncPlans();   /* все смещения → S.layout: переживут перезапуск */
+  save();
   const pl=planOf();
   toast('✓ План участка сохранён\n'+fmtM(pl.size.w)+' × '+fmtM(pl.size.h)+' м · объектов: '+pl.objs.length);
 });
@@ -2811,7 +2837,7 @@ $('layReset').addEventListener('click',()=>{
   S.layout={}; planSel=null; layApply(); save();
   toast('↩ Схема вернулась к исходной');
 });
-window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE};
+window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE,objById,layoutSync,layoutSyncPlans,layoutKey,layoutPx,planSize,defPotPlan,defGardenPlan};
 
 document.querySelectorAll('.bedcard').forEach(c=>c.addEventListener('click',()=>openSheet(c.dataset.bedkey)));
 $('shClose').addEventListener('click',closeSheet);
@@ -3884,6 +3910,9 @@ function catSetMode(m){
   catSet('idle');
   catStep._t=setTimeout(catStep,3000);
 }
+/* 🐱 наружу: живой тест и диагностика дергают кота из консоли
+   (GDCAT.catSetMode('sleep'), GDCAT.CAT.mode, GDCAT.catSpeak('week')) */
+window.GDCAT={CAT,CAT_BOX,CAT_FLOW,CAT_LINES,catSpeak,catSet,catInit,catStep,catNight,catSetMode,catWire,catHero};
 
 /* =====================================================
    ПЕРВЫЙ ЗАПУСК (+ ?tab= / ?bed= для скриншотов и deep-link)

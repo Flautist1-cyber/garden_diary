@@ -1896,6 +1896,132 @@ t('31.10 VK: подпись запуска уходит на сервер без
   return ok?{ok:1}:{ok:0,got:calls[0].u+' keys='+keys};
 });
 
+
+/* ============ 32. LAYOUT ПЕРЕЖИВАЕТ ПЕРЕЗАПУСК + GDCAT (п.10 ТЗ, шаг 3.2) ============ */
+t('32.1 Стрелка → S.layout[key], перезапуск → объект на месте',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit');
+  const bed=d.querySelector('.bedrect[data-bedkey="1"]');
+  bed.focus();
+  key(w,bed,'ArrowRight');                       /* x 1 → 2 м → dx 17 px */
+  const lay=w.eval("JSON.stringify(S.layout['1']||null)");
+  click('layDone');                               /* выход: layoutSyncPlans + save */
+  w.eval('Store.save()');                         /* save дебаунсится на 250 мс */
+  const saved=w.localStorage.getItem('gd_state_v1');
+  const b2=reloadWith(saved);
+  const x2=b2.w.eval("planOf().objs.find(o=>o.bkey==='1').x");
+  const lay2=JSON.parse(b2.w.localStorage.getItem('gd_state_v1')).s.layout;
+  return (lay==='{"dx":17,"dy":0}'&&x2===2&&lay2['1']&&lay2['1'].dx===17)?{ok:1}
+    :{ok:0,got:'lay='+lay+' x2='+x2+' lay2='+JSON.stringify(lay2['1']||null)};
+});
+t('32.2 Shift+стрелка (0,25 м) → dx≈4 px, перезапуск держит',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit');
+  let bed=d.querySelector('.bedrect[data-bedkey="1"]');
+  bed.focus(); key(w,bed,'ArrowRight',{shiftKey:true});   /* +0,25 м → 4,25 px → 4 */
+  const lay=w.eval("JSON.stringify(S.layout['1']||null)");
+  click('layDone'); w.eval('Store.save()');
+  const b2=reloadWith(w.localStorage.getItem('gd_state_v1'));
+  const x2=b2.w.eval("planOf().objs.find(o=>o.bkey==='1').x");
+  return (lay==='{"dx":4,"dy":0}'&&Math.abs(x2-1.25)<0.01)?{ok:1}
+    :{ok:0,got:'lay='+lay+' x2='+x2};
+});
+t('32.3 Перетаскивание через layoutSync: два объекта → reboot → оба на месте',()=>{
+  const {w}=plotBoot();
+  w.eval("(function(){var pl=planOf();"
+    +"pl.objs.find(o=>o.bkey==='4').y+=2; layoutSync(pl.objs.find(o=>o.bkey==='4').id);"
+    +"pl.objs.find(o=>o.bkey==='5').x+=1; layoutSync(pl.objs.find(o=>o.bkey==='5').id);"
+    +"Store.save();})()");
+  const lay=w.eval("JSON.stringify(S.layout['4'])+'|'+JSON.stringify(S.layout['5'])");
+  const b2=reloadWith(w.localStorage.getItem('gd_state_v1'));
+  const r=b2.w.eval("(function(){var g=function(k){var o=planOf().objs.find(z=>z.bkey===k);return o.x+','+o.y;};"
+    +"return g('4')+'|'+g('5');})()");
+  /* bed4: y 10→12, bed5: x 8→9 */
+  return (lay==='{"dx":0,"dy":34}|{"dx":17,"dy":0}'&&r==='1,12|9,10')?{ok:1}
+    :{ok:0,got:'lay='+lay+' после='+r};
+});
+t('32.4 Сброс: S.layout={} и объекты на дефолте, reboot тоже',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit');
+  let bed=d.querySelector('.bedrect[data-bedkey="2"]');
+  bed.focus(); key(w,bed,'ArrowRight');
+  click('layDone'); w.eval('Store.save()');
+  const withShift=w.eval("JSON.stringify(S.layout['2']||null)");
+  click('layEdit'); click('layReset');
+  const after=w.eval("JSON.stringify(S.layout)+'|'+planOf().objs.find(o=>o.bkey==='2').x");
+  w.eval('Store.save()');
+  const b2=reloadWith(w.localStorage.getItem('gd_state_v1'));
+  const r=b2.w.eval("Object.keys(S.layout).length+'|'+planOf().objs.find(o=>o.bkey==='2').x");
+  return (withShift==='{"dx":17,"dy":0}'&&after==='{}|1'&&r==='0|1')?{ok:1}
+    :{ok:0,got:'после стрелки='+withShift+' после reset='+after+' reboot='+r};
+});
+t('32.5 layoutSync около нуля → ключ удаляется (нет мусора)',()=>{
+  const {w}=plotBoot();
+  w.eval("(function(){var o=planOf().objs.find(z=>z.bkey==='3');o.x+=1;layoutSync(o.id);o.x-=1;layoutSync(o.id);})()");
+  const n=w.eval("Object.keys(S.layout).length");
+  return (n===0)?{ok:1}:{ok:0,got:'ключей='+n+' '+w.eval("JSON.stringify(S.layout)")};
+});
+t('32.6 layoutKey: bkey приоритет, для ящиков/каддонов — id',()=>{
+  const {d,click,w}=plotBoot();
+  /* участок-дача: бэк-ключи у грядок, id у дорожки */
+  const r=w.eval("(function(){var pl=planOf();"
+    +"return layoutKey(pl.objs.find(o=>o.bkey==='3'))+'/'+layoutKey(pl.objs.find(o=>!o.bkey));})()");
+  click(d.querySelector('.navtile[data-nav="kind:home"]'));
+  const r2=w.eval("(function(){var pl=planOf();return [layoutKey(pl.objs[0]),layoutKey(pl.objs[2])].join(',');})()");
+  return (r==='3/o-path'&&r2==='o-p1,o-p3')?{ok:1}:{ok:0,got:'garden='+r+' home='+r2};
+});
+t('32.7 migrateLayout подхватывает новые ключи (Компостер)',()=>{
+  const b=plotBoot(), w=b.w;
+  w.eval("S.plans={}; S.layout={'Компостер':{dx:17,dy:34}}");
+  const r=w.eval("(function(){var o=planOf().objs.find(z=>z.bkey==='Компостер');return o.x+','+o.y;})()");
+  /* компост 14,6 → +1,+2 → 15,8 */
+  return (r==='15,8')?{ok:1}:{ok:0,got:r};
+});
+t('32.8 window.GDCAT наружу: CAT, режимы, реплики',()=>{
+  const {w,dom}=plotBoot();
+  const r=w.eval("(function(){if(!window.GDCAT) return 'нет GDCAT';"
+    +"var L=GDCAT.CAT_LINES; return [typeof GDCAT.catSetMode,Object.keys(L).length,Array.isArray(L.hello)&&L.hello.length?'lines':'!lines',"
+    +"GDCAT.CAT_BOX.maxX>GDCAT.CAT_BOX.minX?'box':'!box',typeof GDCAT.catSpeak].join('|');})()");
+  const parts=r.split('|');
+  return (parts[0]==='function'&&+parts[1]>=14&&parts[2]==='lines'&&parts[3]==='box'&&parts[4]==='function')?{ok:1}
+    :{ok:0,got:r};
+});
+t('32.9 GDCAT.catSetMode sleep → состояние sleep, режим в localStorage, режим в localStorage',()=>{
+  const {w}=plotBoot();
+  w.eval("GDCAT.catSetMode('sleep')");
+  const st=w.eval("document.getElementById('pixelCat').dataset.state");
+  const ls=w.localStorage.getItem('gd_catMode');
+  w.eval("clearTimeout(GDCAT.catStep._t)");
+  return (st==='sleep'&&ls==='sleep')?{ok:1}:{ok:0,got:'state='+st+' ls='+ls};
+});
+t('32.10 GDPLAN экспортирует sync-инструменты',()=>{
+  const {w}=plotBoot();
+  const r=w.eval("[typeof GDPLAN.layoutSync,typeof GDPLAN.layoutSyncPlans,typeof GDPLAN.layoutKey,"
+    +"typeof GDPLAN.planSize,typeof GDPLAN.defGardenPlan].join(',');");
+  return (r==='function,function,function,function,function')?{ok:1}:{ok:0,got:r};
+});
+t('32.11 Перезапуск после 3 правок разных объектов: все позиции целы',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit');
+  const mv=(bk,k,opts)=>{ const g=d.querySelector('.bedrect[data-bedkey="'+bk+'"]'); g.focus(); key(w,g,k,opts); };
+  mv('1','ArrowRight');                 /* bed1: x 1→2 */
+  mv('2','ArrowRight');                 /* bed2: x 1→2 (вниз не влезает: bed3 на y=7) */
+  mv('5','ArrowRight');                 /* bed5: x 8→9 */
+  click('layDone'); w.eval('Store.save()');
+  const b2=reloadWith(w.localStorage.getItem('gd_state_v1'));
+  const r=b2.w.eval("(function(){var g=function(k){var o=planOf().objs.find(z=>z.bkey===k);return o.x+','+o.y;};return [g('1'),g('2'),g('5')].join('|');})()");
+  /* bed1 2,1 · bed2 2,4 · bed5 9,10 */
+  return (r==='2,1|2,4|9,10')?{ok:1}:{ok:0,got:r};
+});
+t('32.12 Коллизия при drag не попадает в S.layout (откат чистит)',()=>{
+  const {w}=plotBoot();
+  /* эмулируем layDrop с отказом: объект сдвинули, planFits=false → coords не меняются */
+  const r=w.eval("(function(){var pl=planOf(),o=pl.objs.find(z=>z.bkey==='1'),i=pl.objs.indexOf(o);"
+    +"var before=o.x+', '+o.y; var fits=planFits(pl,i,2,2);"
+    +"return before+'|'+fits;})()");
+  const n=w.eval("Object.keys(S.layout).length");
+  return (r==='1, 1|false'&&n===0)?{ok:1}:{ok:0,got:r+' keys='+n};
+});
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);

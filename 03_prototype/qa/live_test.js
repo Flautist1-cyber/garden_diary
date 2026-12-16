@@ -63,22 +63,36 @@ await t('L9 «✥ Расставить»: полоса видна, 10 объек
 await shot('03_plot_edit');
 
 /* ---- 4. drag: объект двигается, при наложении — тост коллизии ---- */
+/* bed1 (1,1) → вправо на ~1 м: x 1→2, в пустоту (tree на 9, bed2 ниже по y).
+   Ключ s.layout — bkey объекта ('1'), а не oid ('o-bed1'). */
 const moved=await p.evaluate(async()=>{
   const g=document.querySelector('#planLayer .plobj'); const oid=g.dataset.oid;
-  const before=JSON.parse(localStorage.getItem('gd_state_v1')).s.layout[oid]||null;
-  const r=g.getBoundingClientRect(); const svg=document.getElementById('planSvg');
+  const gd=window.GDPLAN;
+  const ob=gd.planOf().objs.find(x=>x.id===oid); const lkey=ob.bkey||ob.id;
+  const before=JSON.parse(localStorage.getItem('gd_state_v1')).s.layout[lkey]||null;
+  const r=g.getBoundingClientRect();
   const ev=(t,x,y,tgt)=>tgt.dispatchEvent(new PointerEvent(t,{bubbles:true,pointerId:1,clientX:x,clientY:y,isPrimary:true}));
   ev('pointerdown',r.x+r.width/2,r.y+r.height/2,g);
-  ev('pointermove',r.x+r.width/2+60,r.y+r.height/2+10,document);
-  ev('pointerup',r.x+r.width/2+60,r.y+r.height/2+10,document);
-  return {oid,before,after:JSON.parse(localStorage.getItem('gd_state_v1')).s.layout[oid]||null};
+  ev('pointermove',r.x+r.width/2+20,r.y+r.height/2,document);   /* ~1 м вправо */
+  ev('pointerup',r.x+r.width/2+20,r.y+r.height/2,document);
+  await new Promise(r=>setTimeout(r,350));                        /* save дебаунс 250 мс */
+  return {oid,lkey,before,after:JSON.parse(localStorage.getItem('gd_state_v1')).s.layout[lkey]||null};
 });
-await t('L10 Drag двигает объект и пишет смещение в layout',async()=>{
-  await p.waitForTimeout(400);
-  const st=await p.evaluate(o=>JSON.parse(localStorage.getItem('gd_state_v1')).s.layout[o]||null,moved.oid);
-  return (JSON.stringify(st)!==JSON.stringify(moved.before))?1:'было '+JSON.stringify(moved.before)+' стало '+JSON.stringify(st);});
+await t('L10 Drag двигает объект и пишет смещение в layout (ключ=bkey)',async()=>{
+  const st=moved.after;
+  const x=await p.evaluate(o=>window.GDPLAN.planOf().objs.find(z=>z.id===o).x,moved.oid);
+  /* 20 px экрана ≈ 1,5 м при scale<1: ждём сдвиг ≥1 м (dx≥17) и x∈{2, 2.5} */
+  return (st&&st.dx>=17&&x>=2&&x<=2.5)?1:'было '+JSON.stringify(moved.before)+' стало '+JSON.stringify(st)+' x='+x;});
+/* 🔥 клиентский сценарий: потянул → перезашёл → объект там же */
+await p.reload({waitUntil:'load'}); await p.waitForTimeout(600);
+await t('L10b Reload: объект остался на месте (S.layout пережил перезапуск)',async()=>{
+  const x=await p.evaluate(()=>window.GDPLAN.planOf().objs.find(z=>z.bkey==='1').x);
+  const lay=await p.evaluate(()=>{try{return JSON.parse(localStorage.getItem('gd_state_v1')).s.layout['1']||null;}catch(e){return null;}});
+  return (x>=2&&x<=2.5&&lay&&lay.dx>=17)?1:'x='+x+' layout='+JSON.stringify(lay);});
+await p.click('.tab[data-s="plot"]'); await p.waitForTimeout(400);
+await p.click('#layEdit'); await p.waitForTimeout(400);
 await t('L11 Коллизия: перенос поверх соседа → тост «нельзя»',async()=>{
-  /* тянем первый объект в центр второго */
+  /* bed1 (2,1) тянем к центру bed2 (4,5.25): bed1 накроет bed2 → отказ */
   const res=await p.evaluate(async()=>{
     const gs=[...document.querySelectorAll('#planLayer .plobj')];
     const a=gs[0], b=gs[1]; const ra=a.getBoundingClientRect(), rb=b.getBoundingClientRect();
@@ -86,7 +100,7 @@ await t('L11 Коллизия: перенос поверх соседа → то
     ev('pointerdown',ra.x+ra.width/2,ra.y+ra.height/2,a);
     for(let i=1;i<=6;i++) ev('pointermove',ra.x+ra.width/2+(rb.x+rb.width/2-ra.x-ra.width/2)*i/6, ra.y+ra.height/2+(rb.y+rb.height/2-ra.y-ra.height/2)*i/6, document);
     ev('pointerup',rb.x+rb.width/2,rb.y+rb.height/2,document);
-    await new Promise(r=>setTimeout(r,300));
+    await new Promise(r=>setTimeout(r,350));
     return document.getElementById('toast').textContent.trim();});
   return /нельзя|мешает|Сюда/i.test(res)?1:'toast='+res;});
 await shot('04_plot_after_drag');
