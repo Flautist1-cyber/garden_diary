@@ -535,10 +535,19 @@ window.__gdErrs=[];
   .laybar{display:flex; gap:8px; margin:2px 0 10px}
   .laybar .sbtn{flex:1; padding:8px 10px; font-size:12px}
   .plan.edit{outline:2px dashed #b9c4b4; outline-offset:4px; border-radius:12px}
-  .plan.edit .bedrect{cursor:grab}
-  .plan .bedrect.dragging{cursor:grabbing}
-  .plan .bedrect.sel .body{stroke:#22301f; stroke-width:3; stroke-dasharray:7 4}
-  .plan .bedrect.bad .body{stroke:#b3541e; stroke-width:3}
+  .plan .plobj{cursor:pointer}
+  .plan.edit .plobj{cursor:grab}
+  .plan .plobj.dragging{cursor:grabbing}
+  .plan .plobj:focus{outline:none}
+  .plan .plobj:focus-visible .body{stroke:#22301f; stroke-width:3; stroke-dasharray:7 4}
+  .plan .plobj.sel .body{stroke:#22301f; stroke-width:3; stroke-dasharray:7 4}
+  .plan .plobj.bad .body{stroke:#b3541e; stroke-width:3}
+  .plan .plobj:hover .body{stroke:#2c5c2b; stroke-width:2.4}
+  /* 📐 полоса метрик под планом */
+  .planstats{display:flex; flex-wrap:wrap; gap:6px; margin:-4px 0 12px}
+  .planstats .ps{font-size:11.5px; font-weight:700; color:var(--ink2); background:#fff;
+    border:1px solid var(--line); border-radius:999px; padding:5px 10px; white-space:nowrap}
+  .planstats .ps b{color:var(--ink)}
   .layhint{font-size:11.5px; color:var(--ink2); margin:-2px 2px 9px; line-height:1.45}
 
   /* ---------- работы месяца (региональный календарь) ---------- */
@@ -815,63 +824,22 @@ window.__gdErrs=[];
         <button class="sbtn" id="layReset" style="display:none">↩ Сбросить</button>
         <button class="sbtn main" id="layDone" style="display:none">✓ Готово</button>
       </div>
-      <div class="layhint" id="layHint" style="display:none">Тяни объекты мышью или пальцем. На клавиатуре: Tab до объекта, стрелки — сдвиг на 4, Shift — на 1.</div>
+      <div class="layhint" id="layHint" style="display:none">Тяни объекты пальцем или мышью. Клавиатура: Tab до объекта, стрелки — сдвиг на 1 м, с Shift — на 0,25 м.</div>
       <div class="plan">
-        <svg viewBox="0 0 340 250">
-          <defs>
-            <pattern id="grid" width="17" height="17" patternUnits="userSpaceOnUse">
-              <path d="M17 0H0V17" fill="none" stroke="#e7eadf" stroke-width="1"/>
-            </pattern>
-          </defs>
-          <rect x="0" y="0" width="340" height="250" rx="10" fill="#f2f4ea"/>
-          <rect x="0" y="0" width="340" height="250" rx="10" fill="url(#grid)"/>
-          <!-- деревья -->
-          <circle cx="150" cy="42" r="17" fill="#7fb069" stroke="#4c7a3d" stroke-width="1.6"/>
-          <text x="150" y="46" font-size="9" text-anchor="middle" fill="#22301f" font-weight="700">Яблоня</text>
-          <circle cx="196" cy="42" r="14" fill="#a3c46c" stroke="#4c7a3d" stroke-width="1.6"/>
-          <text x="196" y="46" font-size="9" text-anchor="middle" fill="#22301f" font-weight="700">Смородина</text>
-          <!-- теплица -->
-          <g class="bedrect" data-bed="Теплица · 3 × 6 м" data-bedkey="Теплица">
-            <rect class="body" x="238" y="18" width="88" height="66" rx="9" fill="#dcecd4" stroke="#8fb083" stroke-width="1.6"/>
-            <text x="282" y="48" font-size="10" text-anchor="middle" fill="#2c5c2b" font-weight="700">Теплица</text>
-            <text x="282" y="61" font-size="8.5" text-anchor="middle" fill="#5c7355">огурцы, перцы</text>
-          </g>
-          <!-- компост -->
-          <g class="bedrect" data-bed="Компостер · 1 × 1 м" data-bedkey="Компостер">
-            <rect class="body" x="238" y="100" width="44" height="44" rx="8" fill="#e8ddc9" stroke="#bda87f" stroke-width="1.6"/>
-            <text x="260" y="126" font-size="8.5" text-anchor="middle" fill="#6d5a37" font-weight="700">Компост</text>
-          </g>
-          <!-- грядки -->
-          <g class="bedrect" data-bed="1" data-bedkey="1">
-            <rect class="body" x="16" y="18" width="100" height="42" rx="8" fill="#cfe3bd" stroke="#7fa06f" stroke-width="1.6"/>
-            <text x="24" y="36" font-size="9.5" font-weight="700" fill="#22301f">Грядка № 1</text>
-            <text x="24" y="49" font-size="8.5" fill="#4c7a3d">🥒 огурцы</text>
-          </g>
-          <g class="bedrect" data-bed="2" data-bedkey="2">
-            <rect class="body" x="16" y="70" width="100" height="42" rx="8" fill="#f3e2c4" stroke="#c9a35a" stroke-width="1.6"/>
-            <text x="24" y="88" font-size="9.5" font-weight="700" fill="#22301f">Грядка № 2</text>
-            <text x="24" y="101" font-size="8.5" fill="#96591a">🎃 кабачки</text>
-          </g>
-          <g class="bedrect" data-bed="3" data-bedkey="3">
-            <rect class="body" x="16" y="122" width="100" height="42" rx="8" fill="#f0d4d2" stroke="#c9736e" stroke-width="2.2"/>
-            <text x="24" y="140" font-size="9.5" font-weight="700" fill="#22301f">Грядка № 3</text>
-            <text x="24" y="153" font-size="8.5" fill="#8f332e">🍅 томаты</text>
-          </g>
-          <g class="bedrect" data-bed="4" data-bedkey="4">
-            <rect class="body" x="16" y="174" width="100" height="42" rx="8" fill="#d7ebe4" stroke="#7fae9d" stroke-width="1.6"/>
-            <text x="24" y="192" font-size="9.5" font-weight="700" fill="#22301f">Грядка № 4</text>
-            <text x="24" y="205" font-size="8.5" fill="#2e6b5b">🥬 зелень</text>
-          </g>
-          <g class="bedrect" data-bed="5" data-bedkey="5">
-            <rect class="body" x="132" y="174" width="100" height="42" rx="8" fill="#eef0e9" stroke="#b9c4b4" stroke-width="1.6" stroke-dasharray="5 4"/>
-            <text x="140" y="192" font-size="9.5" font-weight="700" fill="#6b7a68">Грядка № 5</text>
-            <text x="140" y="205" font-size="8.5" fill="#8a9484">план: фасоль</text>
-          </g>
-          <!-- дорожка -->
-          <rect x="126" y="18" width="10" height="234" rx="5" fill="#e4e0d2"/>
-        </svg>
-      </div>
-      <div class="card bedcard" style="cursor:pointer" data-bedkey="3">
+<svg id="planSvg" viewBox="0 0 425 408" role="group" aria-label="План участка">
+<defs>
+<pattern id="grid" width="17" height="17" patternUnits="userSpaceOnUse">
+<path d="M17 0H0V17" fill="none" stroke="#e7eadf" stroke-width="1"/>
+</pattern>
+</defs>
+<rect id="planBg" x="0" y="0" width="425" height="408" rx="10" fill="#f2f4ea"/>
+<rect id="planGrid" x="0" y="0" width="425" height="408" rx="10" fill="url(#grid)"/>
+<!-- объекты плана рисуются из S.plans[plotId].objs -->
+<g id="planLayer"></g>
+</svg>
+</div>
+<div class="planstats" id="planStats"></div>
+<div class="card bedcard" style="cursor:pointer" data-bedkey="3">
         <div class="row" style="justify-content:space-between"><span class="t">Грядка № 3 · 1 × 4 м</span><span class="badge b-planted">томаты</span></div>
         <div class="d">Полное солнце · суглинок · 2026: 🍅 томаты «Чёрный принц»</div>
         <span class="pill p-sol">🍅 томаты</span><span class="pill p-ama" style="opacity:.55">2023: томаты</span><span class="pill p-fab" style="opacity:.55">2024: фасоль</span>
@@ -1234,13 +1202,13 @@ window.__gdErrs=[];
 const PLOTS=[
   {id:'lipki', name:'🏡 Дача «Липки»', area:'6 соток', cover:'summer',
    desc:'Южный склон, суглинок. Забор от соседей, плетень у грядки № 2 — оттуда и тянет холодом.',
-   meta:{soil:'суглинок', sun:'юг', water:'2 раза в нед.', planted:'48 растений'}},
+   meta:{soil:'суглинок', sun:'юг', water:'2 раза в нед.', planted:'48 растений'}, size:{w:25,h:24}},
   {id:'teplitsa', name:'🌿 Теплица', area:'18 м²', cover:'green',
    desc:'Плёночная, отапливается в мае. Огурцы и томаты на шпалере.',
-   meta:{soil:'торф', sun:'юго-восток', water:'через день', planted:'22 куста'}},
+   meta:{soil:'торф', sun:'юго-восток', water:'через день', planted:'22 куста'}, size:{w:6,h:3}},
   {id:'roditeli', name:'👵 Огород родителей', area:'8 соток', cover:'autumn',
    desc:'Классика: картофель, морковь, свёкла. Рядом яблони и смородина.',
-   meta:{soil:'чернозём', sun:'юг', water:'дождь', planted:'0,3 га'}}
+   meta:{soil:'чернозём', sun:'юг', water:'дождь', planted:'0,3 га'}, size:{w:32,h:25}}
 ];
 
 /* задачи: сток задач. done — состояние. sync: true → дублируется в календаре */
@@ -1362,7 +1330,7 @@ function rotRecommend(key){
 const TODAY={m:5,y:2026,day:13}; /* единая точка 'сегодня' */
 const S={ tab:'home', plot:0, filter:'all', jMonth:'all', calMonth:5, calYear:2026, calSel:{m:5,y:2026,day:13}, rotSel:'2', shKey:null, sec:'map', streak:6, frozen:false, pet:{xp:64,stage:3}, obSeen:false,
   plantQ:'', plantFilter:'all', plan2027:{}, editId:null,
-  region:'mid', layout:{}, layEdit:false };
+  region:'mid', layout:{}, layEdit:false, plans:{} };
 
 /* =====================================================
    РЕГИОНАЛЬНЫЙ КАЛЕНДАРЬ РАБОТ
@@ -1572,7 +1540,7 @@ const TITLES={
 function setSec(sec){
   S.sec=sec;
   document.querySelectorAll('.seg').forEach(b=>b.classList.toggle('on', b.dataset.sec===sec));
-  document.querySelectorAll('#s-plot > .chips, #s-plot > .plan, #s-plot > .bedcard, #s-plot > .laybar, #s-plot > .layhint, #s-plot > .plotcover, #s-plot > .plotdesc, #s-plot > .metarow, #s-plot > div[style]').forEach(el=>{
+  document.querySelectorAll('#s-plot > .chips, #s-plot > .plan, #s-plot > .planstats, #s-plot > .bedcard, #s-plot > .laybar, #s-plot > .layhint, #s-plot > .plotcover, #s-plot > .plotdesc, #s-plot > .metarow, #s-plot > div[style]').forEach(el=>{
     el.style.display = (sec==='map')?'':'none';
   });
   const rotBox=$('rotBox');
@@ -1649,7 +1617,7 @@ function applyPlot(i,silent){
   syncPlotChips();
   renderPlotCover();
   renderCare();
-  if(S.tab==='plot') $('barSub').textContent=plotSub();
+  if(S.tab==='plot'){ $('barSub').textContent=plotSub(); planSel=null; renderPlan(); }
   save();
   if(!silent) toast('Участок: '+p.name.replace(/^\S+\s*/,''));
 }
@@ -2363,64 +2331,270 @@ function closeSheet(){ $('sheet').classList.remove('on'); $('backdrop').classLis
    Смещения живут в S.layout, проверяются на границы и наложения,
    сохраняются в localStorage и попадают в экспорт.
    ===================================================== */
-const PLOT_W=340, PLOT_H=250, PLOT_GAP=4;
-const BED_ELS={};
-document.querySelectorAll('.bedrect').forEach(g=>{ BED_ELS[g.dataset.bedkey]=g; });
-function bedRectOf(el){
-  const r=el.querySelector('.body');
-  return r?{x:+r.getAttribute('x')||0,y:+r.getAttribute('y')||0,w:+r.getAttribute('width')||0,h:+r.getAttribute('height')||0}:null;
+/* =====================================================
+   ПЛАНИРОВЩИК УЧАСТКА (п.10 ТЗ клиентки)
+
+   Схема больше не хардкод. Каждый объект — запись в
+   S.plans[plotId].objs, координаты в МЕТРАХ, SVG рисуется
+   из них. 1 метр = PSCALE px = одна клетка сетки, поэтому
+   viewBox = size(PSCALE) и участок масштабируется честно.
+
+   Объект: {id, kind, name, x, y, w, h, rot, crop, fam, bkey}
+     kind — тип из OBJ_KINDS: грядка, теплица, дерево, дорожка…
+     rot  — поворот 0/90/180/270 (габариты у 90/270 меняются)
+     bkey — ключ карточки в BED_DATA, если объект = грядка
+     solid=0 у дорожки и цветника: поверх них можно ходить
+
+   Drag тот же pointerdown/move/up, но пишет координаты прямо
+   в данные; границы и наложения проверяет planFits().
+   ===================================================== */
+const PSCALE=17;        /* px на метр */
+const OBJ_GAP=0.25;     /* минимальный зазор между объектами, м */
+const OBJ_SNAP=0.5;     /* шаг перетаскивания, м */
+const OBJ_KINDS={
+  bed:    {t:'Грядка',    e:'🥕', w:6,   h:2.5, fill:'#cfe3bd', stroke:'#7fa06f', tc:'#22301f', solid:1, shape:'rect'},
+  green:  {t:'Теплица',   e:'🏡', w:5,   h:4,   fill:'#dcecd4', stroke:'#8fb083', tc:'#2c5c2b', solid:1, shape:'rect'},
+  house:  {t:'Постройка', e:'🏠', w:4,   h:3.5, fill:'#e6ded0', stroke:'#b6a68b', tc:'#5b4d34', solid:1, shape:'rect'},
+  shed:   {t:'Сарай',     e:'🛖', w:3,   h:2.5, fill:'#e6ded0', stroke:'#b6a68b', tc:'#5b4d34', solid:1, shape:'rect'},
+  compost:{t:'Компост',   e:'📦', w:2.5, h:2.5, fill:'#e8ddc9', stroke:'#bda87f', tc:'#6d5a37', solid:1, shape:'rect'},
+  pond:   {t:'Водоём',    e:'💧', w:2.5, h:2,   fill:'#d7ebe4', stroke:'#7fae9d', tc:'#2e6b5b', solid:1, shape:'oval'},
+  tree:   {t:'Дерево',    e:'🌳', w:2.5, h:2.5, fill:'#7fb069', stroke:'#4c7a3d', tc:'#22301f', solid:1, shape:'oval'},
+  shrub:  {t:'Куст',      e:'🫐', w:1.5, h:1.5, fill:'#a3c46c', stroke:'#4c7a3d', tc:'#22301f', solid:1, shape:'oval'},
+  pot:    {t:'Кадрон',    e:'🪴', w:1,   h:1,   fill:'#e2cdb4', stroke:'#b9926a', tc:'#6d4f31', solid:1, shape:'oval'},
+  flower: {t:'Цветник',   e:'🌸', w:2.5, h:2,   fill:'#f3dde6', stroke:'#c98da6', tc:'#7d3b56', solid:0, shape:'rect'},
+  path:   {t:'Дорожка',   e:'🛤️', w:1,   h:6,   fill:'#e4e0d2', stroke:'#d3cdba', tc:'#8a8571', solid:0, shape:'rect'}
+};
+/* дефолтный набор дачи: ровно то, что раньше нарисовано в SVG руками */
+const DEFAULT_OBJS=[
+  {id:'o-bed1',kind:'bed',name:'Грядка № 1',x:1,y:1,w:6,h:2.5,crop:'🥒 огурцы',fam:'cuc',bkey:'1'},
+  {id:'o-bed2',kind:'bed',name:'Грядка № 2',x:1,y:4,w:6,h:2.5,crop:'🎃 кабачки',fam:'cuc',bkey:'2'},
+  {id:'o-bed3',kind:'bed',name:'Грядка № 3',x:1,y:7,w:6,h:2.5,crop:'🍅 томаты',fam:'sol',bkey:'3'},
+  {id:'o-bed4',kind:'bed',name:'Грядка № 4',x:1,y:10,w:6,h:2.5,crop:'🥬 зелень',fam:'oth',bkey:'4'},
+  {id:'o-bed5',kind:'bed',name:'Грядка № 5',x:8,y:10,w:5.5,h:2.5,crop:'',fam:'fab',bkey:'5'},
+  {id:'o-path',kind:'path',name:'Дорожка',x:7.2,y:1,w:0.6,h:13},
+  {id:'o-tree1',kind:'tree',name:'Яблоня',x:9,y:1.5,w:2.5,h:2.5},
+  {id:'o-shrub1',kind:'shrub',name:'Смородина',x:12,y:2,w:1.5,h:1.5},
+  {id:'o-green',kind:'green',name:'Теплица',x:14,y:1,w:5,h:4,crop:'🥒🌶️',fam:'cuc',bkey:'Теплица'},
+  {id:'o-compost',kind:'compost',name:'Компост',x:14,y:6,w:2.5,h:2.5,bkey:'Компостер'}
+];
+/* домашний огород и комнатные — свои наборы, чтобы пустого листа не было */
+function defPotPlan(t){
+  return t==='home'?[
+    {id:'o-p1',kind:'bed',name:'Ящик № 1',x:0.25,y:0.25,w:2.5,h:1.25,crop:'🌿 базилик'},
+    {id:'o-p2',kind:'bed',name:'Ящик № 2',x:0.25,y:1.75,w:2.5,h:1.25,crop:'🍓 клубника'},
+    {id:'o-p3',kind:'pot',name:'Мята',x:0.25,y:3.25,w:1,h:1}
+  ]:[
+    {id:'o-h1',kind:'pot',name:'Монстера',x:0.25,y:0.25,w:1.25,h:1.25},
+    {id:'o-h2',kind:'pot',name:'Фикус',x:1.75,y:0.25,w:1,h:1},
+    {id:'o-h3',kind:'flower',name:'Орхидея',x:0.25,y:1.75,w:1.5,h:1.5}
+  ];
 }
-function layOff(key){ return S.layout[key]||{dx:0,dy:0}; }
-/* смещения из localStorage/бэкапа: только числа, только в границах и без наложений */
+function planSize(p){
+  if(p&&p.size&&+p.size.w>0&&+p.size.h>0) return {w:+p.size.w,h:+p.size.h};
+  const t=(p&&p.type)||'garden';
+  return t==='home'?{w:3,h:4}:t==='houseplant'?{w:2.5,h:3}:{w:25,h:24};
+}
+/* сетка грядок под произвольный размер: для участков, где нет рисованного плана */
+function defGardenPlan(s){
+  const objs=[], bh=2.5, step=3.5, gap=0.5;
+  const bw=Math.max(1.5,Math.min(6,+(s.w*0.4).toFixed(2)));
+  const cols=Math.max(1,Math.floor(s.w/(bw+gap)));
+  const rows=Math.max(1,Math.floor(s.h/step));
+  let n=0;
+  for(let c=0;c<cols&&n<12;c++) for(let r=0;r<rows&&n<12;r++){
+    const x=+(gap+c*(bw+gap)).toFixed(2), y=+(0.25+r*step).toFixed(2);
+    if(x+bw>s.w||y+bh>s.h) continue;
+    n++; objs.push({id:'o-bed'+n,kind:'bed',name:'Грядка № '+n,x:x,y:y,w:bw,h:bh});
+  }
+  if(!n) objs.push({id:'o-bed1',kind:'bed',name:'Грядка № 1',x:0.25,y:0.25,w:Math.min(bw,s.w-0.5),h:Math.min(bh,s.h-0.5)});
+  return objs;
+}
+function defPlan(p){
+  const t=(p&&p.type)||'garden', s=planSize(p);
+  /* дача «Липки» — рисованный набор с культурами, остальные сады — сетка */
+  const objs=(t==='garden')
+    ? ((p&&p.id==='lipki')?DEFAULT_OBJS.map(o=>({...o})):defGardenPlan(s))
+    : defPotPlan(t);
+  return {size:{w:s.w,h:s.h}, objs:objs};
+}
+/* старые пиксельные смещения S.layout → метры в новых координатах (однократно) */
+/* legacy: смещения из старых бэкапов.BED_ELS больше нет, поэтому
+   проверяем только тип и разумный предел — переносит migrateLayout() */
 function sanitizeLayout(src){
   const out={};
   if(!src||typeof src!=='object') return out;
   Object.keys(src).forEach(k=>{
-    const el=BED_ELS[k]; if(!el) return;
-    const b=bedRectOf(el); if(!b) return;
-    const o=src[k];
-    if(!o||typeof o!=='object') return;
-    let dx=Math.round(+o.dx||0), dy=Math.round(+o.dy||0);
-    dx=Math.max(2-b.x,Math.min(PLOT_W-2-b.w-b.x,dx));
-    dy=Math.max(2-b.y,Math.min(PLOT_H-2-b.h-b.y,dy));
+    const o=src[k]; if(!o||typeof o!=='object') return;
+    const dx=Math.round(+o.dx||0), dy=Math.round(+o.dy||0);
     if(!dx&&!dy) return;
-    const x=b.x+dx, y=b.y+dy;
-    for(const k2 in BED_ELS){
-      if(k2===k) continue;
-      const o2=bedRectOf(BED_ELS[k2]); if(!o2) continue;
-      const off=out[k2]||{dx:0,dy:0};
-      const ox=o2.x+off.dx, oy=o2.y+off.dy;
-      const apart=(x>=ox+o2.w+PLOT_GAP)||(ox>=x+b.w+PLOT_GAP)||(y>=oy+o2.h+PLOT_GAP)||(oy>=y+b.h+PLOT_GAP);
-      if(!apart) return;
-    }
+    if(Math.abs(dx)>4000||Math.abs(dy)>4000) return;
     out[k]={dx:dx,dy:dy};
   });
   return out;
 }
-function layFits(key,dx,dy){
-  const el=BED_ELS[key]; if(!el) return false;
-  const b=bedRectOf(el); if(!b) return false;
-  const x=b.x+dx, y=b.y+dy;
-  if(x<2||y<2||x+b.w>PLOT_W-2||y+b.h>PLOT_H-2) return false;
-  for(const k in BED_ELS){
-    if(k===key) continue;
-    const o=bedRectOf(BED_ELS[k]); if(!o) continue;
-    const off=layOff(k), ox=o.x+off.dx, oy=o.y+off.dy;
-    const apart=(x>=ox+o.w+PLOT_GAP)||(ox>=x+b.w+PLOT_GAP)||(y>=oy+o.h+PLOT_GAP)||(oy>=y+b.h+PLOT_GAP);
+function migrateLayout(pl){
+  Object.keys(S.layout||{}).forEach(k=>{
+    const off=S.layout[k]; if(!off) return;
+    const dx=(+off.dx||0)/PSCALE, dy=(+off.dy||0)/PSCALE;
+    if(!dx&&!dy) return;
+    pl.objs.forEach(o=>{
+      if(o.bkey!==k) return;
+      o.x=Math.max(0,o.x+dx); o.y=Math.max(0,o.y+dy);
+    });
+  });
+}
+let planSel=null;
+function planOf(pi){
+  const p=PLOTS[(pi===undefined?S.plot:pi)]||PLOTS[0];
+  let pl=S.plans[p.id];
+  if(!pl||!pl.size||!Array.isArray(pl.objs)){
+    pl=defPlan(p);
+    if(S.layout&&Object.keys(S.layout).length) migrateLayout(pl);
+    S.plans[p.id]=pl;
+  }
+  return pl;
+}
+function objById(id){
+  const pl=planOf();
+  for(let i=0;i<pl.objs.length;i++) if(pl.objs[i].id===id) return pl.objs[i];
+  return null;
+}
+/* габаритный прямоугольник с учётом поворота: у 90/270 стороны меняются */
+function objBox(o){
+  const rot=([90,270].indexOf(+o.rot||0)>-1);
+  return {x:o.x,y:o.y,w:rot?o.h:o.w,h:rot?o.w:o.h};
+}
+/* влезает ли объект: границы участка + наложения (проходимые не считаем) */
+function planFits(pl,idx,x,y){
+  const o=pl.objs[idx]; if(!o) return false;
+  const b0=objBox(o), b={x:x,y:y,w:b0.w,h:b0.h};
+  if(b.x<-1e-6||b.y<-1e-6) return false;
+  if(b.x+b.w>pl.size.w+1e-6||b.y+b.h>pl.size.h+1e-6) return false;
+  if(!(OBJ_KINDS[o.kind]||{}).solid) return true;
+  for(let i=0;i<pl.objs.length;i++){
+    if(i===idx) continue;
+    const o2=pl.objs[i]; if(!(OBJ_KINDS[o2.kind]||{}).solid) continue;
+    const b2=objBox(o2);
+    const apart=(b.x>=b2.x+b2.w+OBJ_GAP)||(b2.x>=b.x+b.w+OBJ_GAP)||
+                (b.y>=b2.y+b2.h+OBJ_GAP)||(b2.y>=b.y+b.h+OBJ_GAP);
     if(!apart) return false;
   }
   return true;
 }
-function layApply(){
-  Object.keys(BED_ELS).forEach(k=>{
-    const off=layOff(k);
-    BED_ELS[k].setAttribute('transform',(off.dx||off.dy)?'translate('+off.dx+' '+off.dy+')':'');
+/* из бэкапа/localStorage: только известные типы, числа и границы участка */
+function ncl(v,mn,mx){ return Math.max(mn,Math.min(mx,v)); }
+function sanitizePlans(src){
+  const out={};
+  if(!src||typeof src!=='object') return out;
+  Object.keys(src).forEach(pid=>{
+    const pl=src[pid]; if(!pl||typeof pl!=='object') return;
+    if(!(pl.size&&+pl.size.w>0&&+pl.size.h>0)||!Array.isArray(pl.objs)) return;
+    const size={w:ncl(+pl.size.w,1,200), h:ncl(+pl.size.h,1,200)}, objs=[], seen={};
+    pl.objs.forEach(o=>{
+      if(!o||typeof o!=='object') return;
+      let id=String(o.id||('o'+Math.random().toString(36).slice(2,8)));
+      if(seen[id]) return; seen[id]=1;
+      const kind=OBJ_KINDS[o.kind]?o.kind:'bed';
+      const rot=[0,90,180,270].indexOf(+o.rot||0)>-1?(+o.rot||0):0;
+      const w=ncl(+o.w||1,0.25,120), h=ncl(+o.h||1,0.25,120);
+      objs.push({id:id, kind:kind, name:String(o.name==null?'':o.name).slice(0,40),
+        x:ncl(+o.x||0,0,Math.max(0,size.w-w)), y:ncl(+o.y||0,0,Math.max(0,size.h-h)),
+        w:w, h:h, rot:rot, crop:String(o.crop||'').slice(0,24),
+        fam:String(o.fam||''), bkey:String(o.bkey||'')});
+    });
+    out[pid]={size:size, objs:objs};
   });
+  return out;
 }
-function laySel(key){
-  document.querySelectorAll('.bedrect.sel').forEach(x=>x.classList.remove('sel'));
-  if(key&&BED_ELS[key]) BED_ELS[key].classList.add('sel');
+function k0(o){ const k=OBJ_KINDS[o.kind]||OBJ_KINDS.bed; return k.t; }
+function pEsc(s){
+  return String(s==null?'':s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
 }
+function fmtM(v){
+  const r=Math.round((+v||0)*10)/10;
+  return (r%1===0?String(r):String(r).replace('.',','));
+}
+function fmt2(v){ return fmtM(v); }
+/* одна запись плана → <g class="plobj"> с фигурой и подписями */
+function objSvg(pl,o){
+  const k=OBJ_KINDS[o.kind]||OBJ_KINDS.bed;
+  const X=o.x*PSCALE, Y=o.y*PSCALE, W=o.w*PSCALE, H=o.h*PSCALE;
+  const cx=X+W/2, cy=Y+H/2, rot=+o.rot||0;
+  const body=(k.shape==='oval')
+    ? '<ellipse class="body" cx="'+cx.toFixed(1)+'" cy="'+cy.toFixed(1)+'" rx="'+(W/2).toFixed(1)+'" ry="'+(H/2).toFixed(1)+'" fill="'+k.fill+'" stroke="'+k.stroke+'" stroke-width="1.6"/>'
+    : '<rect class="body" x="'+X.toFixed(1)+'" y="'+Y.toFixed(1)+'" width="'+W.toFixed(1)+'" height="'+H.toFixed(1)+'" rx="'+Math.min(9,W/4,H/4).toFixed(1)+'" fill="'+k.fill+'" stroke="'+k.stroke+'" stroke-width="1.6"/>';
+  const sizeTxt=fmtM(o.w)+' × '+fmtM(o.h)+' м';
+  const narrow=(W<26&&H>40);          /* дорожка: подпись вдоль оси */
+  const small=Math.min(W,H)<40;
+  let txt='';
+  if(narrow&&o.name){
+    txt='<text x="'+cx.toFixed(1)+'" y="'+cy.toFixed(1)+'" font-size="8.5" text-anchor="middle" fill="'+k.tc+'" transform="rotate(-90 '+cx.toFixed(1)+' '+cy.toFixed(1)+')">'+pEsc(o.name)+'</text>';
+  } else if(k.shape==='oval'){
+    txt='<text x="'+cx.toFixed(1)+'" y="'+(cy+(o.crop?-1:3)).toFixed(1)+'" font-size="'+(small?8:9)+'" text-anchor="middle" font-weight="700" fill="'+k.tc+'">'+pEsc(o.name||k.t)+'</text>';
+    if(o.crop) txt+='<text x="'+cx.toFixed(1)+'" y="'+(cy+9).toFixed(1)+'" font-size="8" text-anchor="middle" fill="#5c7355">'+pEsc(o.crop)+'</text>';
+  } else if(small){
+    txt='<text x="'+cx.toFixed(1)+'" y="'+(cy+3).toFixed(1)+'" font-size="8" text-anchor="middle" fill="'+k.tc+'">'+pEsc(o.name||k.e)+'</text>';
+  } else {
+    txt='<text x="'+(X+7).toFixed(1)+'" y="'+(Y+17).toFixed(1)+'" font-size="9.5" font-weight="700" fill="'+k.tc+'">'+pEsc(o.name||k.t)+'</text>';
+    if(o.crop) txt+='<text x="'+(X+7).toFixed(1)+'" y="'+(Y+29).toFixed(1)+'" font-size="8.5" fill="#4c7a3d">'+pEsc(o.crop)+'</text>';
+    else if(!k.solid) txt+='<text x="'+(X+7).toFixed(1)+'" y="'+(Y+29).toFixed(1)+'" font-size="8.5" fill="#8a8571">'+sizeTxt+'</text>';
+    else txt+='<text x="'+(X+7).toFixed(1)+'" y="'+(Y+H-6).toFixed(1)+'" font-size="8" fill="#8a9484">'+sizeTxt+'</text>';
+  }
+  const inner=(rot?'<g transform="rotate('+rot+' '+cx.toFixed(1)+' '+cy.toFixed(1)+')">':'')+body+txt+(rot?'</g>':'');
+  const label=(o.name||k.t)+' · '+sizeTxt+(o.bkey?' · открыть карточку':'');
+  return '<g class="plobj'+(o.bkey?' bedrect':'')+'" data-oid="'+pEsc(o.id)+'"'
+    +(o.bkey?' data-bedkey="'+pEsc(o.bkey)+'" data-bed="'+pEsc(o.name||k.t)+'"':'')
+    +' tabindex="0" role="button" aria-label="'+pEsc(label)+'">'+inner+'</g>';
+}
+function planSvgScale(){
+  const svg=$('planSvg'); if(!svg||!svg.getBoundingClientRect) return 1;
+  const r=svg.getBoundingClientRect(); if(!r.width) return 1;
+  const vb=String(svg.getAttribute('viewBox')||'0 0 340 250').split(/[\s,]+/);
+  return (+vb[2]||340)/r.width;   /* svg-единиц на экран-пиксель */
+}
+function renderPlan(){
+  const svg=$('planSvg'), layer=$('planLayer'); if(!svg||!layer) return;
+  const pl=planOf();
+  const W=+(pl.size.w*PSCALE).toFixed(1), H=+(pl.size.h*PSCALE).toFixed(1);
+  svg.setAttribute('viewBox','0 0 '+W+' '+H);
+  ['planBg','planGrid'].forEach(id=>{ const r=$(id); if(r){ r.setAttribute('width',W); r.setAttribute('height',H); } });
+  /* перерисовка меняет DOM целиком: если фокус был на объекте —
+     возвращаем его, иначе стрелки «залипают» после первого нажатия */
+  const ae=document.activeElement;
+  const focused=ae&&ae.closest&&ae.classList&&ae.classList.contains('plobj')?ae.getAttribute('data-oid'):null;
+  layer.innerHTML=pl.objs.map(o=>objSvg(pl,o)).join('');
+  if(focused){
+    const g=layer.querySelector('[data-oid="'+focused+'"]');
+    if(g&&typeof g.focus==='function'){ try{ g.focus(); }catch(_){} }
+  }
+  laySel(planSel);
+  renderPlanStats();
+}
+/* 📐 полоса под планом: размеры, сотки, занятая и свободная площадь */
+function renderPlanStats(){
+  const box=$('planStats'); if(!box) return;
+  const pl=planOf(), tot=pl.size.w*pl.size.h;
+  let used=0, beds=0, nb=0;
+  pl.objs.forEach(o=>{
+    const k=OBJ_KINDS[o.kind]||{}, b=objBox(o), a=b.w*b.h;
+    if(k.solid) used+=a;
+    if(o.kind==='bed'){ beds+=a; nb++; }
+  });
+  const free=Math.max(0,tot-used);
+  const sotka=Math.round(tot/100*10)/10;
+  box.innerHTML=[
+    '<span class="ps">📐 '+fmtM(pl.size.w)+' × '+fmtM(pl.size.h)+' м · '+fmtM(sotka)+' сот.</span>',
+    '<span class="ps">🟩 занято <b>'+fmt2(used)+' м²</b></span>',
+    '<span class="ps">⬜ свободно <b>'+fmt2(free)+' м²</b></span>',
+    '<span class="ps">🥕 грядок: '+nb+' · объектов: '+pl.objs.length+'</span>'
+  ].join('');
+}
+function laySel(id){
+  const layer=$('planLayer'); if(!layer) return;
+  layer.querySelectorAll('.plobj.sel').forEach(x=>x.classList.remove('sel'));
+  if(id){ const g=layer.querySelector('[data-oid="'+id+'"]'); if(g) g.classList.add('sel'); }
+}
+function layApply(){ renderPlan(); }
 function layMode(){
   const on=!!S.layEdit;
   const plan=document.querySelector('#s-plot .plan');
@@ -2429,86 +2603,106 @@ function layMode(){
   $('layReset').style.display=on?'':'none';
   $('layDone').style.display=on?'':'none';
   $('layHint').style.display=on?'':'none';
-  if(!on) laySel(null);
+  if(!on){ planSel=null; laySel(null); }
 }
-function layPreview(key,dx,dy){
-  const el=BED_ELS[key]; if(!el) return;
-  const ok=layFits(key,dx,dy);
-  el.setAttribute('transform','translate('+dx+' '+dy+')');
-  el.classList.toggle('bad',!ok);
+function layPreview(oid,dx,dy){
+  const layer=$('planLayer'); if(!layer) return;
+  const g=layer.querySelector('[data-oid="'+oid+'"]'); if(!g) return;
+  const pl=planOf(), idx=pl.objs.findIndex(o=>o.id===oid);
+  const o=pl.objs[idx]; if(!o) return;
+  const ok=planFits(pl,idx,o.x+dx,o.y+dy);
+  g.setAttribute('transform','translate('+(dx*PSCALE).toFixed(1)+' '+(dy*PSCALE).toFixed(1)+')');
+  g.classList.toggle('bad',!ok);
   if(layDrag){ layDrag.dx=dx; layDrag.dy=dy; layDrag.ok=ok; }
 }
+/* ---- перетаскивание: делегируем на svg, пишем координаты в данные ---- */
 let layDrag=null;
-Object.keys(BED_ELS).forEach(key=>{
-  const el=BED_ELS[key];
-  el.addEventListener('pointerdown',e=>{
+function planSvg(){ return $('planSvg'); }
+if(planSvg()){
+  planSvg().addEventListener('pointerdown',e=>{
     if(!S.layEdit) return;
+    const g=e.target&&e.target.closest?e.target.closest('.plobj'):null; if(!g) return;
     e.preventDefault();
-    const off=layOff(key);
-    layDrag={key,x0:e.clientX,y0:e.clientY,dx0:off.dx,dy0:off.dy,dx:off.dx,dy:off.dy,ok:true,moved:false};
-    laySel(key);
-    el.classList.add('dragging');
-    try{ el.setPointerCapture(e.pointerId); }catch(_){}
+    const oid=g.dataset.oid, pl=planOf(), o=objById(oid); if(!o) return;
+    const idx=pl.objs.indexOf(o);
+    layDrag={oid:oid, idx:idx, x0:e.clientX, y0:e.clientY, x0m:o.x, y0m:o.y, dx:0, dy:0, ok:true, moved:false};
+    planSel=oid; laySel(oid);
+    g.classList.add('dragging');
+    try{ g.setPointerCapture(e.pointerId); }catch(_){}
   });
-});
-document.addEventListener('pointermove',e=>{
-  if(!layDrag) return;
-  let k=1;
-  const svg=document.querySelector('#s-plot .plan svg');
-  if(svg&&svg.getBoundingClientRect){
-    const r=svg.getBoundingClientRect();
-    if(r.width) k=PLOT_W/r.width;
+  document.addEventListener('pointermove',e=>{
+    if(!layDrag) return;
+    const k=planSvgScale(), snap=OBJ_SNAP, pl=planOf();
+    const nx=Math.round(((layDrag.x0m+(e.clientX-layDrag.x0)*k/PSCALE)/snap))*snap;
+    const ny=Math.round(((layDrag.y0m+(e.clientY-layDrag.y0)*k/PSCALE)/snap))*snap;
+    const cx=ncl(nx,0,pl.size.w), cy=ncl(ny,0,pl.size.h);
+    layPreview(layDrag.oid,cx-layDrag.x0m,cy-layDrag.y0m);
+    if(Math.abs(cx-layDrag.x0m)>1e-6||Math.abs(cy-layDrag.y0m)>1e-6) layDrag.moved=true;
+  });
+  function layDrop(){
+    if(!layDrag) return;
+    const d=layDrag; layDrag=null;
+    const pl=planOf(), o=pl.objs[d.idx], layer=$('planLayer');
+    const g=layer?layer.querySelector('[data-oid="'+d.oid+'"]'):null;
+    if(g) g.classList.remove('dragging','bad');
+    if(!o) return;
+    if(d.moved){
+      if(d.ok){ o.x=d.x0m+d.dx; o.y=d.y0m+d.dy; save(); }
+      else toast('↩ Сюда нельзя: мешает другой объект');
+    }
+    layPreview(d.oid,0,0); layApply();
   }
-  const nx=Math.round((layDrag.dx0+(e.clientX-layDrag.x0)*k)/2)*2;
-  const ny=Math.round((layDrag.dy0+(e.clientY-layDrag.y0)*k)/2)*2;
-  layPreview(layDrag.key,nx,ny);
-  if(Math.abs(nx-layDrag.dx0)>1||Math.abs(ny-layDrag.dy0)>1) layDrag.moved=true;
-});
-document.addEventListener('pointerup',()=>{
-  if(!layDrag) return;
-  const d=layDrag; layDrag=null;
-  const el=BED_ELS[d.key];
-  el.classList.remove('dragging','bad');
-  if(d.moved&&d.ok){ S.layout[d.key]={dx:d.dx,dy:d.dy}; save(); }
-  else if(d.moved&&!d.ok){ toast('↩ Сюда нельзя: мешает другой объект'); }
-  layApply();
-});
-document.addEventListener('pointercancel',()=>{
-  if(!layDrag) return;
-  const d=layDrag; layDrag=null;
-  const el=BED_ELS[d.key];
-  el.classList.remove('dragging','bad');
-  layApply();
-});
-/* стрелки двигают выбранный объект, пока включён режим расстановки */
+  document.addEventListener('pointerup',layDrop);
+  document.addEventListener('pointercancel',layDrop);
+  /* тап вне режима расстановки = карточка объекта */
+  planSvg().addEventListener('click',e=>{
+    if(S.layEdit) return;
+    const g=e.target&&e.target.closest?e.target.closest('.plobj'):null; if(!g) return;
+    const o=objById(g.dataset.oid); if(!o) return;
+    const k=OBJ_KINDS[o.kind]||OBJ_KINDS.bed;
+    if(o.bkey) openSheet(o.bkey);
+    else toast(k.e+' '+(o.name||k.t)+'\n'+fmtM(o.w)+' × '+fmtM(o.h)+' м · '+fmt2(o.w*o.h)+' м²');
+  });
+  planSvg().addEventListener('keydown',e=>{
+    if(e.key!=='Enter'&&e.key!==' ') return;
+    const g=e.target&&e.target.closest?e.target.closest('.plobj'):null; if(!g) return;
+    e.preventDefault();
+    const o=objById(g.dataset.oid); if(!o) return;
+    /* в режиме расстановки Enter выбирает объект, а не открывает карточку */
+    if(S.layEdit){ planSel=o.id; laySel(o.id); toast('Выбран: '+(o.name||k0(o))+'\nстрелки двигают, Esc — выход'); return; }
+    if(o.bkey) openSheet(o.bkey); else renderPlanStats();
+  });
+}
+/* стрелки двигают выбранный объект: 1 м, с Shift — 0,25 м */
 document.addEventListener('keydown',e=>{
   if(!S.layEdit) return;
-  const el=(e.target&&e.target.closest&&e.target.closest('.bedrect'))||document.activeElement;
-  if(!el||!el.classList||!el.classList.contains('bedrect')) return;
-  const step=e.shiftKey?1:4;
-  const mv={ArrowLeft:[-step,0],ArrowRight:[step,0],ArrowUp:[0,-step],ArrowDown:[0,step]}[e.key];
+  const g=e.target&&e.target.closest?e.target.closest('.plobj'):null; if(!g) return;
+  const mv={ArrowLeft:[-1,0],ArrowRight:[1,0],ArrowUp:[0,-1],ArrowDown:[0,1]}[e.key];
   if(!mv) return;
   e.preventDefault();
-  const key=el.dataset.bedkey, off=layOff(key);
-  const dx=off.dx+mv[0], dy=off.dy+mv[1];
-  if(!layFits(key,dx,dy)){ toast('↩ Мешает другой объект'); return; }
-  S.layout[key]={dx,dy};
-  layApply(); save();
+  const pl=planOf(), o=objById(g.dataset.oid); if(!o) return;
+  const step=(e.shiftKey?OBJ_GAP:1), idx=pl.objs.indexOf(o);
+  const nx=o.x+mv[0]*step, ny=o.y+mv[1]*step;
+  if(!planFits(pl,idx,nx,ny)){ toast('↩ Мешает другой объект'); return; }
+  o.x=nx; o.y=ny; layApply(); save();
 });
 $('layEdit').addEventListener('click',()=>{
   S.layEdit=true; layMode();
   toast('✥ Режим расстановки\nтяни объекты или двигай стрелками');
 });
 $('layDone').addEventListener('click',()=>{
-  S.layEdit=false; layMode(); save();
-  toast('✓ Схема участка сохранена');
+  S.layEdit=false; planSel=null; layMode(); save();
+  const pl=planOf();
+  toast('✓ План участка сохранён\n'+fmtM(pl.size.w)+' × '+fmtM(pl.size.h)+' м · объектов: '+pl.objs.length);
 });
 $('layReset').addEventListener('click',()=>{
-  S.layout={}; layApply(); save();
+  const p=PLOTS[S.plot];
+  S.plans[p.id]=defPlan(p);
+  S.layout={}; planSel=null; layApply(); save();
   toast('↩ Схема вернулась к исходной');
 });
+window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE};
 
-document.querySelectorAll('.bedrect').forEach(g=>g.addEventListener('click',()=>{ if(!S.layEdit) openSheet(g.dataset.bedkey); }));
 document.querySelectorAll('.bedcard').forEach(c=>c.addEventListener('click',()=>openSheet(c.dataset.bedkey)));
 $('shClose').addEventListener('click',closeSheet);
 $('backdrop').addEventListener('click',closeSheet);
@@ -2762,6 +2956,7 @@ const Store={
       plants:VARIETIES,
       plan:S.plan2027,
       plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden'})),
+      plans:S.plans,
       s:{plot:S.plot,filter:S.filter,jMonth:S.jMonth,calMonth:S.calMonth,calYear:S.calYear,calSel:S.calSel,
          rotSel:S.rotSel,sec:S.sec,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,
          plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout}};
@@ -2815,6 +3010,7 @@ const Store={
     if(d.s) Object.keys(d.s).forEach(k=>{ if(d.s[k]!==undefined) S[k]=d.s[k]; });
     /* распознаём только известные регионы и безопасные смещения */
     if(!REGIONS.some(r=>r.key===S.region)) S.region='mid';
+    S.plans=sanitizePlans(d.plans||{});
     S.layout=sanitizeLayout(S.layout);
     S.layEdit=false;
     return true;
@@ -3073,14 +3269,6 @@ document.addEventListener('keydown',e=>{
   if(e.key!=='Enter'&&e.key!==' ') return;
   const el=e.target;
   if(el&&el.classList&&el.classList.contains('cb')){ e.preventDefault(); el.click(); }
-});
-document.querySelectorAll('.bedrect').forEach(g=>{
-  g.setAttribute('tabindex','0');
-  g.setAttribute('role','button');
-  g.setAttribute('aria-label','Открыть карточку: '+(g.dataset.bed||'объект'));
-  g.addEventListener('keydown',e=>{
-    if(e.key==='Enter'||e.key===' '){ e.preventDefault(); if(!S.layEdit) openSheet(g.dataset.bedkey); }
-  });
 });
 
 /* ---------- импорт бэкапа ---------- */

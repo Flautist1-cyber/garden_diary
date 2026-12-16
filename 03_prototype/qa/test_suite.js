@@ -986,29 +986,33 @@ t('19.1 Режим расстановки: 7 объектов и кнопки н
     &&d.getElementById('layDone').style.display===''&&d.getElementById('layHint').style.display==='')?{ok:1}
     :{ok:0,got:'bedrect='+d.querySelectorAll('.bedrect').length+' edit='+plan.className};
 });
-t('19.2 Стрелка двигает выбранную грядку и сохраняет смещение',()=>{
+t('19.2 Стрелка двигает объект на 1 м и пишет в S.plans',()=>{
   const {d,w,click}=boot('');
   click('layEdit');
   const bed=d.querySelector('.bedrect[data-bedkey="1"]');
   bed.focus();
-  key(w,bed,'ArrowRight');
-  const tr=bed.getAttribute('transform');
+  key(w,bed,'ArrowRight');            /* шаг 1 м: x 1 → 2 */
+  const x=w.eval("planOf().objs.find(o=>o.bkey==='1').x");
   w.eval('Store.save()');
   const saved=JSON.parse(w.localStorage.getItem('gd_state_v1'));
-  return (tr==='translate(4 0)'&&saved.s.layout['1']&&saved.s.layout['1'].dx===4)?{ok:1}
-    :{ok:0,got:'transform='+tr+' layout='+JSON.stringify(saved.s.layout)};
+  const sx=saved.plans.lipki.objs.find(o=>o.bkey==='1').x;
+  return (x===2&&sx===2)?{ok:1}:{ok:0,got:'x='+x+' saved='+sx};
 });
-t('19.3 Столкновение: грядка не встаёт на соседнюю + тост',()=>{
+t('19.3 Столкновение: грядка не накрывает соседнюю + тост',()=>{
   const {d,w,click}=boot('');
   click('layEdit');
-  const bed=d.querySelector('.bedrect[data-bedkey="3"]');
-  bed.focus();
-  key(w,bed,'ArrowDown'); /* 122 → 126: можно */
-  key(w,bed,'ArrowDown'); /* 130: накрыла бы грядку 4 — отказ */
-  const tr=bed.getAttribute('transform');
-  return (tr==='translate(0 4)'&&d.getElementById('toast').textContent.includes('Мешает'))?{ok:1}
-    :{ok:0,got:'transform='+tr+' toast='+d.getElementById('toast').textContent.slice(0,60)};
+  const pick=()=>d.querySelector('.bedrect[data-bedkey="3"]');   /* после каждой перерисовки DOM новый */
+  const y=()=>w.eval("planOf().objs.find(o=>o.bkey==='3').y");
+  let bed=pick(); bed.focus();
+  key(w,bed,'ArrowDown',{shiftKey:true});          /* 7 → 7.25: влезает (зазор 0,25) */
+  const y1=y();
+  bed=pick(); bed.focus();
+  key(w,bed,'ArrowDown',{shiftKey:true});          /* 7.25 → 7.5: накрыла бы грядку 4 */
+  const y2=y(), tr=d.getElementById('toast').textContent;
+  return (y1===7.25&&y2===7.25&&tr.includes('Мешает'))?{ok:1}
+    :{ok:0,got:'y1='+y1+' y2='+y2+' toast='+tr.slice(0,50)};
 });
+
 t('19.4 Сброс возвращает исходную схему',()=>{
   const {d,w,click}=boot('');
   click('layEdit');
@@ -1016,16 +1020,19 @@ t('19.4 Сброс возвращает исходную схему',()=>{
   bed.focus(); key(w,bed,'ArrowRight');
   click('layReset');
   w.eval('Store.save()');
-  const saved=JSON.parse(w.localStorage.getItem('gd_state_v1'));
-  return (!bed.getAttribute('transform')&&Object.keys(saved.s.layout).length===0)?{ok:1}
-    :{ok:0,got:'transform='+bed.getAttribute('transform')+' layout='+JSON.stringify(saved.s.layout)};
+  const x=w.eval("planOf().objs.find(o=>o.bkey==='2').x");
+  const svg=d.querySelector('.bedrect[data-bedkey="2"]');
+  return (x===1&&!svg.getAttribute('transform')&&Object.keys(JSON.parse(w.localStorage.getItem('gd_state_v1')).s.layout||{}).length===0)?{ok:1}
+    :{ok:0,got:'x='+x+' transform='+svg.getAttribute('transform')};
 });
-t('19.5 Enter в режиме расстановки не открывает карточку',()=>{
+t('19.5 Enter в режиме расстановки выбирает, а не открывает карточку',()=>{
   const {d,w,click}=boot('');
   click('layEdit');
   const bed=d.querySelector('.bedrect[data-bedkey="1"]');
   bed.focus(); key(w,bed,'Enter');
-  return d.getElementById('sheet').classList.contains('on')?{ok:0,got:'sheet открылся'} : {ok:1};
+  const sel=d.querySelectorAll('.plobj.sel').length;
+  return (d.getElementById('sheet').classList.contains('on'))?{ok:0,got:'sheet открылся'}
+    :(sel===1&&w.eval('planSel')==='o-bed1')?{ok:1}:{ok:0,got:'sel='+sel};
 });
 
 /* ============ 20. РЕГИОНАЛЬНЫЙ КАЛЕНДАРЬ РАБОТ ============ */
@@ -1458,6 +1465,122 @@ t('28.7 Возврат в «Календарь» возвращает сетку
   d.getElementById('calSecs').querySelector('[data-csec="cal"]').click();
   const shown=$('seasonBox').style.display==='none' && $('calDays').style.display==='';
   return shown?{ok:1}:{ok:0,got:'box='+$('seasonBox').style.display+' days='+$('calDays').style.display};
+});
+
+
+/* ============ 29. ПЛАНИРОВЩИК УЧАСТКА (п.10 ТЗ) ============ */
+const plotBoot=()=>{ const b=boot(''); b.click(b.d.querySelector('.tab[data-s="plot"]')); return b; };
+function reboot2(saved){
+  return new JSDOM(html,{url:'https://app.local/index.html',runScripts:'dangerously',pretendToBeVisual:true,
+    beforeParse(w2){ w2.matchMedia=w2.matchMedia||(()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}}));
+      w2.URL.createObjectURL=()=>'blob:x'; w2.URL.revokeObjectURL=()=>{};
+      w2.Element.prototype.scrollIntoView=function(){};
+      w2.localStorage.setItem('gd_state_v1',saved); }});
+}
+t('29.1 План рисуется из данных: 10 объектов, 7 с карточкой',()=>{
+  const {d}=plotBoot();
+  const all=d.querySelectorAll('#planLayer .plobj').length;
+  const cards=d.querySelectorAll('#planLayer .bedrect').length;
+  const oids=[...d.querySelectorAll('#planLayer .plobj')].map(g=>g.dataset.oid).join(',');
+  return (all===10&&cards===7&&oids.indexOf('o-bed1')===0)?{ok:1}
+    :{ok:0,got:'all='+all+' cards='+cards+' oids='+oids.slice(0,60)};
+});
+t('29.2 viewBox = размер участка в метрах × PSCALE',()=>{
+  const {d,w}=plotBoot();
+  const need='0 0 '+(w.eval('planOf().size.w*PSCALE'))+' '+(w.eval('planOf().size.h*PSCALE'));
+  const vb=d.getElementById('planSvg').getAttribute('viewBox');
+  const bg=d.getElementById('planBg').getAttribute('width');
+  return (vb===need&&bg==='425')?{ok:1}:{ok:0,got:'vb='+vb+' фон='+bg+' ждали '+need};
+});
+t('29.3 Полоса метрик: 25 × 24 м, 6 соток, занято и свободно',()=>{
+  const {d}=plotBoot();
+  const txt=d.getElementById('planStats').textContent;
+  const ok=/25 × 24 м/.test(txt)&&/6 сот/.test(txt)&&/108,5/.test(txt)&&/491,5/.test(txt)&&/объектов: 10/.test(txt);
+  return ok?{ok:1}:{ok:0,got:txt.slice(0,130)};
+});
+t('29.4 План переживает перезагрузку (gd_state_v1.plans)',()=>{
+  const {w}=plotBoot();
+  w.eval("planOf().objs.find(o=>o.bkey==='1').x=3.5");
+  w.eval('Store.save()');
+  const saved=w.localStorage.getItem('gd_state_v1');
+  const d2=reboot2(saved).window.document;
+  const x2=[...d2.querySelectorAll('#planLayer .plobj')].length;
+  const dom=reboot2(saved);
+  const back=dom.window.eval("planOf().objs.find(o=>o.bkey==='1').x");
+  return (x2===10&&back===3.5)?{ok:1}:{ok:0,got:'объектов='+x2+' x='+back};
+});
+t('29.5 У участка свои метры: Теплица 6 × 3 м',()=>{
+  const {d,w}=plotBoot();
+  w.eval('applyPlot(1)');
+  const txt=d.getElementById('planStats').textContent;
+  const out=w.eval("planOf().objs.filter(o=>o.x+o.w>planOf().size.w+0.01||o.y+o.h>planOf().size.h+0.01).length");
+  return (/6 × 3 м/.test(txt)&&out===0)?{ok:1}:{ok:0,got:txt.slice(0,80)+' вне границ='+out};
+});
+t('29.6 Домашний огород получает ящики, комнатные — каддоны',()=>{
+  const {d,click}=plotBoot();
+  click(d.querySelector('.navtile[data-nav="kind:home"]'));
+  const home=d.getElementById('planStats').textContent;
+  const kindsHome=[...d.querySelectorAll('#planLayer text')].map(x=>x.textContent).join(',');
+  return (/3 × 4 м/.test(home)&&/Ящик/.test(kindsHome))?{ok:1}
+    :{ok:0,got:home.slice(0,60)+' ids='+kindsHome};
+});
+t('29.7 Комнатные: 2,5 × 3 м и каддоны',()=>{
+  const {d,click}=plotBoot();
+  click(d.querySelector('.navtile[data-nav="kind:houseplant"]'));
+  const txt=d.getElementById('planStats').textContent;
+  const names=[...d.querySelectorAll('#planLayer text')].map(t=>t.textContent).join(',');
+  return (/2,5 × 3 м/.test(txt)&&/Монстера/.test(names))?{ok:1}:{ok:0,got:txt.slice(0,60)+' '+names.slice(0,60)};
+});
+t('29.8 sanitizePlans выбрасывает мусор и правит rot/границы',()=>{
+  const {w}=plotBoot();
+  const r=w.eval("(function(){var o=sanitizePlans({x:{size:{w:20,h:10},objs:[{id:'a',kind:'zzz',x:'3',y:99,w:'4',h:2,rot:45,crop:'x'},{id:'a',kind:'bed',x:0,y:0,w:1,h:1},{kind:'path',x:1,y:1,w:1,h:4,rot:null}]}}).x.objs;return o.length+'|'+o.map(function(z){return z.kind+z.rot+z.y+z.w;}).join(',');})()");
+  return (r==='2|bed084,path011')?{ok:1}:{ok:0,got:r};
+});
+
+t('29.9 Старый S.layout мигрирует в метры',()=>{
+  const b=boot(''); const w=b.w;
+  w.eval("S.plans={}; S.layout={'3':{dx:34,dy:17}}");
+  const y=w.eval("planOf().objs.find(o=>o.bkey==='3').y");   /* 7 + 17/17 = 8 */
+  const x=w.eval("planOf().objs.find(o=>o.bkey==='3').x");
+  return (y===8&&x===3)?{ok:1}:{ok:0,got:'x='+x+' y='+y};
+});
+t('29.10 Тап по объекту без карточки → тост с площадью',()=>{
+  const {d,w}=plotBoot();
+  const tree=d.querySelector('#planLayer [data-oid="o-tree1"]');
+  tree.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const t=d.getElementById('toast').textContent;
+  const sheet=d.getElementById('sheet').classList.contains('on');
+  return (/2,5 × 2,5 м/.test(t)&&/6,3 м²/.test(t)&&!sheet)?{ok:1}:{ok:0,got:'sheet='+sheet+' toast='+t.slice(0,60)};
+});
+t('29.11 Дорожка и цветник не считаются коллизией',()=>{
+  const {w}=plotBoot();
+  const r=w.eval("(function(){const pl=planOf();const i=pl.objs.length;pl.objs.push({id:'t',kind:'path',name:'тест',x:1.2,y:1.2,w:1,h:2});return planFits(pl,i,1.2,1.2);})()");
+  const r2=w.eval("(function(){const pl=planOf();const i=pl.objs.length;pl.objs.push({id:'t2',kind:'bed',name:'тест',x:1.2,y:1.2,w:1,h:2});return planFits(pl,i,1.2,1.2);})()");
+  return (r===true&&r2===false)?{ok:1}:{ok:0,got:'path='+r+' bed='+r2};
+});
+t('29.12 objBox при повороте 90 меняет габариты местами',()=>{
+  const {w}=plotBoot();
+  const r=w.eval("[0,90,180].map(function(rot){var b=objBox({x:1,y:1,w:6,h:2.5,rot:rot});return b.x+','+b.y+','+b.w+','+b.h;}).join(' / ')");
+  return (r==='1,1,6,2.5 / 1,1,2.5,6 / 1,1,6,2.5')?{ok:1}:{ok:0,got:r};
+});
+t('29.13 Под-секция «Севооборот» прячет план и метрики',()=>{
+  const {d,click,sec}=plotBoot();
+  sec('rot');
+  const hidden=d.querySelector('#s-plot .plan').style.display==='none'&&d.getElementById('planStats').style.display==='none';
+  sec('map');
+  const back=d.querySelector('#s-plot .plan').style.display===''&&d.getElementById('planStats').style.display===''&&d.getElementById('planLayer').children.length===10;
+  return (hidden&&back)?{ok:1}:{ok:0,got:'rot: '+hidden+' map: '+back};
+});
+t('29.14 Фокус остаётся на объекте после перерисовки',()=>{
+  const {d,w,click}=plotBoot();
+  click('layEdit');
+  const pick=()=>d.querySelector('[data-oid="o-bed4"]');
+  const bed=pick(); bed.focus();
+  key(w,bed,'ArrowDown');                    /* вниз: 10 → 11 м, всё свободно */
+  const ae=d.activeElement;
+  const ok=ae&&ae.dataset&&ae.dataset.oid==='o-bed4';
+  const y=w.eval("planOf().objs.find(o=>o.bkey==='4').y");
+  return (ok&&y===11)?{ok:1}:{ok:0,got:'activeElement='+(ae?ae.tagName+'/'+(ae.dataset&&ae.dataset.oid):'null')+' y='+y};
 });
 
 console.log('\n================ ИТОГ ================');
