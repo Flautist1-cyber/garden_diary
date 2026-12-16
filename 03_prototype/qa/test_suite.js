@@ -2482,6 +2482,81 @@ t('36.20 Экспорт содержит plans, units и параметры уч
   const ok=d&&d.plans&&d.s&&d.s.units&&Array.isArray(d.plots)&&d.plots[0]&&d.plots[0].size;
   return ok?{ok:1}:{ok:0,got:d?'нет полей':'payload не собран'};
 });
+
+/* ============ 37. ЗУМ ПЛАНА (шаг 3.7) ============ */
+t('37.1 Полоса зума: 100%, «−» заблокирована, «＋» активна',()=>{
+  const {d,w}=plotBoot();
+  const lbl=d.getElementById('zoomLbl').textContent.trim();
+  const zo=d.getElementById('zoomOut').disabled, zi=d.getElementById('zoomIn').disabled;
+  const z=w.eval('GDPLAN.planZoom()');
+  return (lbl==='100%'&&zo===true&&zi===false&&z===1)?{ok:1}
+    :{ok:0,got:'lbl='+lbl+' out.disabled='+zo+' in.disabled='+zi+' zoom='+z};
+});
+t('37.2 «＋» увеличивает план до 150% и сужает viewBox',()=>{
+  const {d,w,click}=plotBoot();
+  click('zoomIn');
+  const z=w.eval('GDPLAN.planZoom()'), W=w.eval('GDPLAN.planBase().W');
+  const vb=d.getElementById('planSvg').getAttribute('viewBox').split(' ');
+  const lbl=d.getElementById('zoomLbl').textContent.trim();
+  const wVb=parseFloat(vb[2]);
+  return (z===1.5&&lbl==='150%'&&Math.abs(wVb-W/1.5)<0.1)?{ok:1}
+    :{ok:0,got:'zoom='+z+' lbl='+lbl+' vbW='+wVb+' ждали '+(W/1.5)};
+});
+t('37.3 Зум ограничен 100–400%',()=>{
+  const {w,click}=plotBoot();
+  for(let i=0;i<12;i++) click('zoomIn');
+  const hi=w.eval('GDPLAN.planZoom()');
+  const inOff=w.eval("document.getElementById('zoomIn').disabled");
+  for(let i=0;i<12;i++) click('zoomOut');
+  const lo=w.eval('GDPLAN.planZoom()');
+  const outOff=w.eval("document.getElementById('zoomOut').disabled");
+  return (hi===4&&lo===1&&inOff===true&&outOff===true)?{ok:1}
+    :{ok:0,got:'max='+hi+' min='+lo+' inOff='+inOff+' outOff='+outOff};
+});
+t('37.4 «100%» сбрасывает зум и панораму',()=>{
+  const {d,w,click}=plotBoot();
+  click('zoomIn'); click('zoomIn');
+  click('zoomLbl');
+  const z=w.eval('GDPLAN.planZoom()'), pan=w.eval('GDPLAN.planPan()');
+  const vb=d.getElementById('planSvg').getAttribute('viewBox');
+  const lbl=d.getElementById('zoomLbl').textContent.trim();
+  return (z===1&&pan.x===0&&pan.y===0&&vb==='0 0 425 408'&&lbl==='100%')?{ok:1}
+    :{ok:0,got:'zoom='+z+' pan='+pan.x+','+pan.y+' vb='+vb+' lbl='+lbl};
+});
+t('37.5 Перерисовка плана не сбрасывает зум',()=>{
+  const {d,w,click}=plotBoot();
+  click('zoomIn');
+  const vb0=d.getElementById('planSvg').getAttribute('viewBox');
+  w.eval('renderPlan();renderPlan()');
+  const vb1=d.getElementById('planSvg').getAttribute('viewBox');
+  const z=w.eval('GDPLAN.planZoom()');
+  return (z===1.5&&vb0===vb1)?{ok:1}:{ok:0,got:'zoom='+z+' vb='+vb0+' → '+vb1};
+});
+t('37.6 Панорама не выходит за границы участка',()=>{
+  const {d,w}=plotBoot();
+  const svg=d.getElementById('planSvg');
+  svg.getBoundingClientRect=()=>({left:0,top:0,width:300,height:300,right:300,bottom:300});
+  w.eval('GDPLAN.planZoomAt(2)');
+  const W=w.eval('GDPLAN.planBase().W'), H=w.eval('GDPLAN.planBase().H');
+  const ev=(type,x,y)=>{const e=new w.MouseEvent(type,{bubbles:true,clientX:x,clientY:y});
+    e.pointerId=1; svg.dispatchEvent(e);};
+  ev('pointerdown',100,100); ev('pointermove',2000,2000); ev('pointerup',2000,2000);
+  const p1=w.eval('GDPLAN.planPan()');
+  ev('pointerdown',100,100); ev('pointermove',-2000,-2000); ev('pointerup',-2000,-2000);
+  const p2=w.eval('GDPLAN.planPan()');
+  const maxX=W-W/2, maxY=H-H/2;
+  return (p1.x===0&&p1.y===0&&Math.abs(p2.x-maxX)<1e-6&&Math.abs(p2.y-maxY)<1e-6)?{ok:1}
+    :{ok:0,got:'прижали='+p1.x+','+p1.y+' предел='+p2.x+','+p2.y+' ждали 0,0 и '+maxX+','+maxY};
+});
+t('37.7 planSvgScale учитывает зум (drag остаётся в метрах)',()=>{
+  const {d,w}=plotBoot();
+  const svg=d.getElementById('planSvg');
+  svg.getBoundingClientRect=()=>({left:0,top:0,width:300,height:300,right:300,bottom:300});
+  w.eval('GDPLAN.planZoomAt(2)');
+  const k=w.eval('planSvgScale()'), W=w.eval('GDPLAN.planBase().W');
+  const need=(W/2)/300;
+  return (Math.abs(k-need)<1e-6)?{ok:1}:{ok:0,got:'k='+k+' ждали '+need};
+});
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);

@@ -554,6 +554,14 @@ window.__gdErrs=[];
   /* ---------- расстановка объектов участка (drag&drop) ---------- */
   .laybar{display:flex; gap:8px; margin:2px 0 10px}
   .laybar .sbtn{flex:1; padding:8px 10px; font-size:12px}
+  /* 🔍 зум плана (шаг 3.7): − / 100% (сброс) / ＋ */
+  .zoombar{display:flex; align-items:center; gap:6px; margin-top:8px}
+  .zoombar .zb{border:1px solid var(--line); background:#fff; border-radius:9px; padding:5px 10px;
+               font-family:inherit; font-size:12px; font-weight:800; color:var(--ink); cursor:pointer; min-width:38px}
+  .zoombar .zb:disabled{opacity:.4; cursor:default}
+  .zoombar .zl{flex:1; min-width:0; color:var(--ink2); font-weight:700}
+  .plan svg.zoomed{cursor:grab}
+  .plan svg.zoomed:active{cursor:grabbing}
   /* ➕ палитра объектов и удаление (шаг 3.3) */
   .laypal{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; padding:10px; border:1px dashed var(--line); border-radius:14px; background:#fbfdf8}
   .laypal .lp{border:1px solid var(--line); background:#fff; border-radius:10px; padding:6px 9px; font-size:12px; font-weight:700; color:var(--ink); cursor:pointer}
@@ -904,6 +912,11 @@ window.__gdErrs=[];
 <!-- объекты плана рисуются из S.plans[plotId].objs -->
 <g id="planLayer"></g>
 </svg>
+<div class="zoombar" id="zoomBar" role="group" aria-label="Масштаб плана">
+  <button class="zb" id="zoomOut" title="Уменьшить" aria-label="Уменьшить масштаб">−</button>
+  <button class="zb zl" id="zoomLbl" title="Сбросить масштаб" aria-label="Сбросить масштаб">100%</button>
+  <button class="zb" id="zoomIn" title="Увеличить" aria-label="Увеличить масштаб">＋</button>
+</div>
 </div>
 <div class="planstats" id="planStats"></div>
 <div class="card bedcard" style="cursor:pointer" data-bedkey="3">
@@ -2825,11 +2838,107 @@ function planSvgScale(){
   const vb=String(svg.getAttribute('viewBox')||'0 0 340 250').split(/[\s,]+/);
   return (+vb[2]||340)/r.width;   /* svg-единиц на экран-пиксель */
 }
+/* ---------- 🔍 шаг 3.7: зум и панорама плана ----------
+   viewBox — единственный источник правды: planSvgScale() уже считает
+   масштаб из него, поэтому drag/resize остаются в метрах при любом зуме. */
+let planZoom=1, planPanX=0, planPanY=0, planPanDrag=null, planPinch=null;
+const PLAN_ZOOM_MIN=1, PLAN_ZOOM_MAX=4, planPts=new Map();
+function planBase(){ const s=planOf().size; return {W:+(s.w*PSCALE).toFixed(2), H:+(s.h*PSCALE).toFixed(2)}; }
+function planNum(v){ return String(Math.round(v*100)/100); }
+function planClampPan(W,H){
+  const vbW=W/planZoom, vbH=H/planZoom;
+  planPanX=ncl(planPanX,0,Math.max(0,W-vbW));
+  planPanY=ncl(planPanY,0,Math.max(0,H-vbH));
+}
+function planViewApply(){
+  const svg=planSvg(); if(!svg) return;
+  const {W,H}=planBase();
+  planClampPan(W,H);
+  const vbW=W/planZoom, vbH=H/planZoom;
+  /* при 100% — ровно «0 0 W H», как до зума (на это смотрит QA) */
+  svg.setAttribute('viewBox',planNum(planPanX)+' '+planNum(planPanY)+' '+planNum(vbW)+' '+planNum(vbH));
+  const lbl=$('zoomLbl'); if(lbl) lbl.textContent=Math.round(planZoom*100)+'%';
+  const zi=$('zoomIn'), zo=$('zoomOut');
+  if(zi) zi.disabled=planZoom>=PLAN_ZOOM_MAX-1e-9;
+  if(zo) zo.disabled=planZoom<=PLAN_ZOOM_MIN+1e-9;
+  svg.classList.toggle('zoomed',planZoom>1.001);
+}
+function planZoomAt(z,cx,cy){
+  const svg=planSvg(); if(!svg) return;
+  z=ncl(z,PLAN_ZOOM_MIN,PLAN_ZOOM_MAX);
+  if(Math.abs(z-planZoom)<1e-6) return;
+  const {W,H}=planBase();
+  let fx=0.5, fy=0.5;
+  const r=svg.getBoundingClientRect?svg.getBoundingClientRect():null;
+  if(cx!==undefined&&r&&r.width&&r.height){
+    fx=ncl((cx-r.left)/r.width,0,1); fy=ncl((cy-r.top)/r.height,0,1);
+  }
+  const ax=planPanX+fx*W/planZoom, ay=planPanY+fy*H/planZoom;
+  planZoom=z;
+  const vbW=W/planZoom, vbH=H/planZoom;
+  planPanX=ax-fx*vbW; planPanY=ay-fy*vbH;
+  planViewApply();
+}
+function planZoomReset(silent){
+  planZoom=1; planPanX=0; planPanY=0; planViewApply();
+  if(!silent) toast('🔍 Масштаб 100%');
+}
+if(planSvg()){
+  $('zoomIn').addEventListener('click',()=>planZoomAt(planZoom*1.5));
+  $('zoomOut').addEventListener('click',()=>planZoomAt(planZoom/1.5));
+  $('zoomLbl').addEventListener('click',()=>planZoomReset());
+  /* колесо мыши/трекпад: зум к курсору */
+  planSvg().addEventListener('wheel',e=>{
+    e.preventDefault();
+    planZoomAt(planZoom*Math.exp(-e.deltaY*0.0012),e.clientX,e.clientY);
+  },{passive:false});
+  /* панорама: тянем фон при зуме > 1 (объекты тащим в режиме расстановки) */
+  planSvg().addEventListener('pointerdown',e=>{
+    if(planZoom<=1.001) return;
+    const g=e.target&&e.target.closest?e.target.closest('.plobj'):null; if(g) return;
+    planPanDrag={x:e.clientX,y:e.clientY,px:planPanX,py:planPanY};
+    try{ planSvg().setPointerCapture(e.pointerId); }catch(_){}
+  });
+  /* пинч двумя пальцами */
+  planSvg().addEventListener('pointerdown',e=>{
+    if(e.pointerType!=='touch') return;
+    planPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(planPts.size===2){
+      const a=[...planPts.values()];
+      planPinch={d:Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y),z:planZoom};
+      planPanDrag=null; layDrag=null;   /* второй палец отменяет перенос объекта */
+    }
+  });
+}
+document.addEventListener('pointermove',e=>{
+  if(planPanDrag){
+    const svg=planSvg(), r=svg&&svg.getBoundingClientRect?svg.getBoundingClientRect():null;
+    if(r&&r.width&&r.height){
+      const {W,H}=planBase(), vbW=W/planZoom, vbH=H/planZoom;
+      planPanX=planPanDrag.px-(e.clientX-planPanDrag.x)*vbW/r.width;
+      planPanY=planPanDrag.py-(e.clientY-planPanDrag.y)*vbH/r.height;
+      planViewApply();
+    }
+  }
+  if(planPts.has(e.pointerId)){
+    planPts.set(e.pointerId,{x:e.clientX,y:e.clientY});
+    if(planPts.size===2&&planPinch){
+      const a=[...planPts.values()], d=Math.hypot(a[0].x-a[1].x,a[0].y-a[1].y);
+      if(planPinch.d>10) planZoomAt(planPinch.z*d/planPinch.d,(a[0].x+a[1].x)/2,(a[0].y+a[1].y)/2);
+    }
+  }
+});
+function planPointerEnd(e){
+  planPanDrag=null;
+  planPts.delete(e.pointerId);
+  if(planPts.size<2) planPinch=null;
+}
+document.addEventListener('pointerup',planPointerEnd);
+document.addEventListener('pointercancel',planPointerEnd);
 function renderPlan(){
   const svg=$('planSvg'), layer=$('planLayer'); if(!svg||!layer) return;
   const pl=planOf();
   const W=+(pl.size.w*PSCALE).toFixed(1), H=+(pl.size.h*PSCALE).toFixed(1);
-  svg.setAttribute('viewBox','0 0 '+W+' '+H);
   ['planBg','planGrid'].forEach(id=>{ const r=$(id); if(r){ r.setAttribute('width',W); r.setAttribute('height',H); } });
   /* перерисовка меняет DOM целиком: если фокус был на объекте —
      возвращаем его, иначе стрелки «залипают» после первого нажатия */
@@ -2841,6 +2950,7 @@ function renderPlan(){
     if(g&&typeof g.focus==='function'){ try{ g.focus(); }catch(_){} }
   }
   laySel(planSel);
+  planViewApply();     /* сохраняем зум/панораму после перерисовки */
   renderPlanStats();
 }
 /* 📐 полоса под планом: размеры, сотки, занятая и свободная площадь */
@@ -3148,7 +3258,8 @@ $('layReset').addEventListener('click',()=>{
   S.layout={}; planSel=null; layPalClose(); layApply(); laySel(null); save();
   toast('↩ Схема вернулась к исходной');
 });
-window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE,objById,layoutSync,layoutSyncPlans,layoutKey,layoutPx,planSize,defPotPlan,defGardenPlan,layAdd,layDelSel,laySel,layRotate,layResize,OBJ_GAP,fmtU,fmtUSize,unitOf,setUnits,renderList};
+window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE,objById,layoutSync,layoutSyncPlans,layoutKey,layoutPx,planSize,defPotPlan,defGardenPlan,layAdd,layDelSel,laySel,layRotate,layResize,OBJ_GAP,fmtU,fmtUSize,unitOf,setUnits,renderList,
+  planZoomAt,planZoomReset,planViewApply,planBase,planNum,planZoom:()=>planZoom,planPan:()=>({x:planPanX,y:planPanY})};
 window.GDUNITS={setUnits,renderUnits,renderList,fmtU,fmtU2,fmtUSize,unitOf,S};
 
 document.querySelectorAll('.bedcard').forEach(c=>c.addEventListener('click',()=>openSheet(c.dataset.bedkey)));
