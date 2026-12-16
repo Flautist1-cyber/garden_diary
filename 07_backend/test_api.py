@@ -1,10 +1,10 @@
 #!/usr/bin/env python3
 """
 API-тесты бэкенда: поднимают сервер на случайном свободном порту
-с чистой БД и гоняют 29 проверок через urllib (stdlib-only).
+с чистой БД и гоняют 35 проверок через urllib (stdlib-only).
 Запуск: python3 test_api.py
 """
-import json, os, random, socket, subprocess, sys, tempfile, time, urllib.request, urllib.error
+import hashlib, hmac, json, os, random, socket, subprocess, sys, tempfile, time, urllib.request, urllib.error
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 PORT = random.randint(20000, 40000)
@@ -52,7 +52,7 @@ def main():
     ROOT = f'http://127.0.0.1:{PORT}'
     if os.path.exists(DB):
         os.remove(DB)
-    env = {**os.environ, 'GD_QUIET': '1'}
+    env = {**os.environ, 'GD_QUIET': '1', 'VK_APP_SECRET': 'test_secret_123', 'VK_APP_ID': '777'}
     logf = open('/tmp/gd_test_server.log', 'w')
     srv = subprocess.Popen([sys.executable, os.path.join(BASE, 'server.py'),
                             '--port', str(PORT), '--db', DB, '--noseed'], env=env,
@@ -204,5 +204,50 @@ def run_tests():
     PLOT2 = _IMPORT_PLOT_ID.get('id', 2)
     t('6.3 import → tasks во 2-м участке', h63)
     t('6.4 import due-дата из month/day', h64)
+    # --- VK sign (п. 1.2.2 Правил VK)
+    VK_SECRET = 'test_secret_123'
+    VK_PARAMS = {'vk_user_id': '12345', 'vk_app_id': '777',
+                 'vk_ts': '1766000000', 'vk_language': 'ru'}
+    def _vk_sign(p, secret=VK_SECRET):
+        base = '&'.join(f'{k}={p[k]}' for k in sorted(p) if k != 'sign')
+        return hmac.new(secret.encode(), base.encode(), hashlib.sha256).hexdigest()
+    def h71():
+        p = {**VK_PARAMS, 'sign': _vk_sign(VK_PARAMS)}
+        code, d = req('POST', '/api/vk/verify', p, token=False)
+        return {'ok': code == 200 and d.get('ok') is True
+                and d.get('vk_user_id') == 12345 and d.get('vk_app_id') == '777',
+                'got': [code, d]}
+    t('7.1 verify: валидная подпись → 200 и vk_user_id', h71)
+    def h72():
+        p = {**VK_PARAMS, 'sign': '0' * 64}
+        code, d = req('POST', '/api/vk/verify', p, token=False)
+        return {'ok': code == 401 and d.get('error') == 'bad_sign', 'got': [code, d]}
+    t('7.2 verify: неверная подпись → 401 bad_sign', h72)
+    def h73():
+        code, d = req('POST', '/api/vk/verify', dict(VK_PARAMS), token=False)
+        return {'ok': code == 400 and d.get('error') == 'sign_missing', 'got': [code, d]}
+    t('7.3 verify: без sign → 400 sign_missing', h73)
+    def h74():
+        p = {**VK_PARAMS, 'vk_user_id': '99999', 'sign': _vk_sign(VK_PARAMS)}
+        code, d = req('POST', '/api/vk/verify', p, token=False)
+        return {'ok': code == 401 and d.get('error') == 'bad_sign', 'got': [code, d]}
+    t('7.4 verify: подмена vk_user_id ломает подпись → 401', h74)
+    def h75():
+        p2 = {**VK_PARAMS, 'vk_app_id': '888'}
+        p = {**p2, 'sign': _vk_sign(p2)}
+        code, d = req('POST', '/api/vk/verify', p, token=False)
+        return {'ok': code == 401 and d.get('error') == 'wrong_app', 'got': [code, d]}
+    t('7.5 verify: чужой vk_app_id → 401 wrong_app', h75)
+    def h76():
+        sys.path.insert(0, BASE)
+        import server
+        old = os.environ.pop('VK_APP_SECRET', None)
+        try:
+            code, d = server.App(':memory:').vk_verify({'sign': 'x'})
+            return {'ok': code == 503 and d.get('error') == 'vk_secret_missing', 'got': [code, d]}
+        finally:
+            if old is not None:
+                os.environ['VK_APP_SECRET'] = old
+    t('7.6 verify: без VK_APP_SECRET → 503 vk_secret_missing', h76)
 
 main()

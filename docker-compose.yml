@@ -21,6 +21,8 @@ services:
     environment:
       - GD_DB=/data/garden.db
       - GD_QUIET=1
+      - VK_APP_SECRET=${VK_APP_SECRET:-}
+      - VK_APP_ID=${VK_APP_ID:-}
     restart: unless-stopped
     healthcheck:
       test: ["CMD", "python3", "-c",

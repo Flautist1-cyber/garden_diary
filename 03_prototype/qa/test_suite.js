@@ -1882,6 +1882,19 @@ t('31.9 VK: профиль запрашивается только после с
   return (before.indexOf('VKWebAppGetUserInfo')<0&&calls.indexOf('VKWebAppGetUserInfo')>=0)
     ?{ok:1}:{ok:0,got:'до='+before.join(',')+' после='+calls.join(',')};
 });
+t('31.10 VK: подпись запуска уходит на сервер без лишних параметров',()=>{
+  const {w}=boot('?vk_user_id=123&vk_app_id=777&vk_ts=1&sign=abc&tab=home');
+  const calls=[];
+  w.fetch=(u,o)=>{calls.push({u:u,o:o}); return Promise.resolve({ok:true,json:()=>Promise.resolve({ok:true,vk_user_id:123})});};
+  w.eval('vkVerifyLaunch()');
+  const before=calls.length;
+  w.eval('S.consent=true; vkVerifyLaunch()');
+  if(before!==0||calls.length!==1) return {ok:0,got:'до='+before+' после='+calls.length};
+  const body=JSON.parse(calls[0].o.body);
+  const keys=Object.keys(body).sort().join(',');
+  const ok=/\/api\/vk\/verify$/.test(calls[0].u)&&keys==='sign,vk_app_id,vk_ts,vk_user_id';
+  return ok?{ok:1}:{ok:0,got:calls[0].u+' keys='+keys};
+});
 
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));

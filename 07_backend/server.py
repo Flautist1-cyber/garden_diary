@@ -27,6 +27,16 @@ def rows(cur):  return [dict(r) for r in cur.fetchall()]
 def api_error(status, code, msg):
     return status, {'error': code, 'message': msg}
 
+def vk_sign_ok(params: dict, secret: str) -> bool:
+    """Проверка подписи параметров запуска VK (п. 1.2.2 Правил).
+    sign = HMAC-SHA256(secret, «k=v&k=v…» по алфавиту, без самого sign), hex."""
+    got = str(params.get('sign') or '').strip().lower()
+    if not got or not secret:
+        return False
+    base = '&'.join(f'{k}={params[k]}' for k in sorted(params) if k != 'sign')
+    calc = hmac.new(secret.encode('utf-8'), base.encode('utf-8'), hashlib.sha256).hexdigest()
+    return hmac.compare_digest(calc, got)
+
 # ------------------------------------------------------------------ server
 class App:
     def __init__(self, db_path):
@@ -62,6 +72,28 @@ class App:
                         (u['id'], tok, body.get('device', '')))
             return 200, {'token': tok, 'user': {'id': u['id'], 'name': u['name'],
                      'username': u['username'], 'region': u['region'], 'climate_zone': u['climate_zone']}}
+
+    # --------------------------------------------------------- VK sign ---
+    def vk_verify(self, body):
+        """POST /api/vk/verify: проверяет подпись параметров запуска VK.
+        Секрет (VK_APP_SECRET) живёт только на сервере; VK_APP_ID — необязательный
+        второй барьер, чтобы чужие launch-параметры не прошли на нашем хосте."""
+        secret = (os.environ.get('VK_APP_SECRET') or '').strip()
+        if not secret:
+            return api_error(503, 'vk_secret_missing', 'VK_APP_SECRET не задан на сервере')
+        if not isinstance(body, dict) or not body.get('sign'):
+            return api_error(400, 'sign_missing', 'Нет параметра sign')
+        if not vk_sign_ok(body, secret):
+            return api_error(401, 'bad_sign', 'Подпись параметров запуска неверна')
+        want_app = (os.environ.get('VK_APP_ID') or '').strip()
+        got_app = str(body.get('vk_app_id') or '')
+        if want_app and got_app != want_app:
+            return api_error(401, 'wrong_app', 'vk_app_id не совпадает с приложением')
+        uid = str(body.get('vk_user_id') or '')
+        return 200, {'ok': True,
+                     'vk_user_id': int(uid) if uid.isdigit() else None,
+                     'vk_app_id': got_app,
+                     'vk_ts': str(body.get('vk_ts') or '')}
 
     def auth(self, con, headers):
         h = headers.get('Authorization', '')
@@ -390,7 +422,7 @@ class Handler(BaseHTTPRequestHandler):
             groups = mo.groups()
             with self.app.db() as con:
                 uid = self.app.auth(con, self.headers)
-                if name not in ('health', 'login', 'seed'):
+                if name not in ('health', 'login', 'seed', 'vk_verify'):
                     if uid is None:
                         return self._send(401, {'error': 'no_token', 'message': 'Нужен Bearer-токен'})
                 try:
@@ -414,6 +446,9 @@ class Handler(BaseHTTPRequestHandler):
     def h_seed(self, con, uid, g, qs, body):
         created = self.app.seed(con)
         return 200, {'seeded': created}
+
+    def h_vk_verify(self, con, uid, g, qs, body):
+        return self.app.vk_verify(body)
 
     def h_plots_list(self, con, uid, g, qs, body):
         return self.app.list_plots(con, uid)
@@ -496,6 +531,7 @@ for _m, _p, _n in [
     ('GET',    '/api/health',                      'health'),
     ('POST',   '/api/auth/login',                  'login'),
     ('POST',   '/api/seed',                        'seed'),
+    ('POST',   '/api/vk/verify',                   'vk_verify'),
     ('GET',    '/api/plots',                       'plots_list'),
     ('POST',   '/api/plots',                       'plots_create'),
     ('GET',    r'/api/plots/(\d+)',               'plots_one'),

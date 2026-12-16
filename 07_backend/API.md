@@ -2,7 +2,7 @@
 
 > **Бэкенд:** Python 3 stdlib (`http.server` + `sqlite3`), без зависимостей.
 > **Запуск:** `python3 server.py --fresh --port 8765`
-> **Тесты:** `python3 test_api.py` → 29/29
+> **Тесты:** `python3 test_api.py` → 35/35
 
 ---
 
@@ -20,7 +20,7 @@
 
 ### Публичные маршруты (без токена)
 
-`GET /api/health`, `POST /api/auth/login`, `POST /api/seed`
+`GET /api/health`, `POST /api/auth/login`, `POST /api/seed`, `POST /api/vk/verify`
 
 ### Формат ошибок
 
@@ -34,10 +34,14 @@
 | HTTP | `error` | Когда |
 |---|---|---|
 | 400 | `bad_request` | Нет обязательного поля (`name`, `title`, `entry_date`) |
+| 400 | `sign_missing` | В `/api/vk/verify` нет параметра `sign` |
 | 401 | `no_token` | Нет или невалиден Bearer-токен |
 | 401 | `bad_credentials` | Неверный логин/пароль |
+| 401 | `bad_sign` | Подпись параметров запуска VK неверна |
+| 401 | `wrong_app` | `vk_app_id` не совпадает с `VK_APP_ID` сервера |
 | 404 | `not_found` | Нет маршрута или ресурс не найден |
 | 500 | `server` | Неизвестная ошибка |
+| 503 | `vk_secret_missing` | На сервере не задан `VK_APP_SECRET` |
 
 ---
 
@@ -623,4 +627,54 @@ users ──────┬── plots ────┬── plot_objects
 
 ---
 
-*18 маршрутов · 16 хендлеров · 29 тестов · Python 3 stdlib*
+## 10. VK Mini App — проверка подписи запуска
+
+Правила VK (п. 1.2.2) требуют авторизовывать пользователя по параметрам
+запуска и проверять подпись `sign`. Подпись считается с секретом приложения,
+поэтому живёт только на сервере.
+
+**Переменные окружения сервера:**
+
+| Переменная | Обязательна | Назначение |
+|---|---|---|
+| `VK_APP_SECRET` | да, для `/api/vk/verify` | секрет приложения из кабинета VK |
+| `VK_APP_ID` | нет | если задан, `vk_app_id` в параметрах обязан совпасть |
+
+Запуск: `VK_APP_SECRET=... VK_APP_ID=... python3 server.py --port 8765`
+
+### `POST /api/vk/verify`
+
+Публичный маршрут (без Bearer-токена). На вход — все параметры запуска VK
+как JSON-объект (строковые значения, `sign` включён).
+
+**Тело:**
+```json
+{
+  "vk_user_id": "12345",
+  "vk_app_id": "777",
+  "vk_ts": "1766000000",
+  "vk_language": "ru",
+  "sign": "<hex HMAC-SHA256>"
+}
+```
+
+Алгоритм: убрать `sign`, отсортировать остальные ключи по алфавиту, склеить
+`key=value` через `&`, посчитать HMAC-SHA256 с `VK_APP_SECRET` в hex и
+сравнить с `sign` за постоянное время.
+
+**Ответ 200:**
+```json
+{
+  "ok": true,
+  "vk_user_id": 12345,
+  "vk_app_id": "777",
+  "vk_ts": "1766000000"
+}
+```
+
+**Ошибки:** `400 sign_missing`, `401 bad_sign`, `401 wrong_app`,
+`503 vk_secret_missing`.
+
+---
+
+*19 маршрутов · 17 хендлеров · 35 тестов · Python 3 stdlib*

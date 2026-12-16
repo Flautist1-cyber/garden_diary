@@ -2091,10 +2091,29 @@ function vkApplyConfig(cfg){
   if(meta) meta.setAttribute('content',dark?'#1d241c':'#2c5c2b');
   vkApplyInsets(cfg.insets);
 }
+/* п. 1.2.2 Правил VK: подпись параметров запуска проверяет сервер
+   (секрет приложения нельзя держать в статическом клиенте). Если бэкенда
+   нет или он не настроен — тихо остаёмся в локальном режиме. */
+function vkVerifyLaunch(){
+  if(!VK_CTX.inVK || S.consent!==true) return Promise.resolve(false);
+  const p={};
+  VK_CTX.q.forEach((v,k)=>{ if(k==='sign'||/^vk_/.test(k)) p[k]=v; });
+  if(!p.sign || typeof fetch!=='function') return Promise.resolve(false);
+  const base=(FB.cfg.backendUrl||location.origin).replace(/\/+$/,'');
+  return fetch(base+'/api/vk/verify',{
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(p)
+  }).then(r=>r&&r.ok?r.json():null).then(d=>{
+    const ok=!!(d&&d.ok);
+    S.vkVerified=ok;
+    if(ok&&d.vk_user_id) VK_CTX.userID=String(d.vk_user_id);
+    return ok;
+  }).catch(()=>{ S.vkVerified=false; return false; });
+}
 /* имя и аватар из ВК — персональные данные, поэтому только после согласия */
 function vkLoadUser(){
   const b=window.vkBridge;
   if(!b||!S.consent) return;
+  vkVerifyLaunch();
   try{ b.send('VKWebAppGetUserInfo',{}).then(setVKUser).catch(()=>{}); }catch(e){}
 }
 function vkConnect(){
