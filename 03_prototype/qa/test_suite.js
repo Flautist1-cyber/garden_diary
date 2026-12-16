@@ -2557,6 +2557,72 @@ t('37.7 planSvgScale учитывает зум (drag остаётся в мет�
   const need=(W/2)/300;
   return (Math.abs(k-need)<1e-6)?{ok:1}:{ok:0,got:'k='+k+' ждали '+need};
 });
+/* ============ 38. ФОРМА УЧАСТКА (шаг 3.8) ============ */
+t('38.1 По умолчанию — прямоугольник, площадь по шнуркам = 600 м²',()=>{
+  const {w}=plotBoot();
+  const kind=w.eval('shapeKind(planOf())');
+  const area=w.eval('shapeAreaM2(planOf())');
+  const path=w.eval('shapePath(planOf())');
+  const L=(path.match(/L/g)||[]).length;
+  return (kind==='rect'&&Math.abs(area-600)<1e-6&&path.charAt(0)==='M'&&L===3&&/Z$/.test(path))?{ok:1}
+    :{ok:0,got:'kind='+kind+' area='+area+' L='+L+' path='+path.slice(0,60)};
+});
+t('38.2 Выбор «Г-образный» в модалке: форма сохранена, площадь 478,5 м²',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('pcEdit');
+  click(d.querySelector('#pmShapes .shp[data-shape="l"]'));
+  click('pmSave');
+  const kind=w.eval('shapeKind(planOf())');
+  const area=w.eval('shapeAreaM2(planOf())');
+  const meta=d.getElementById('pcMeta').textContent;
+  const saved=w.eval('PLOTS[S.plot].area');
+  return (kind==='l'&&Math.abs(area-478.5)<1e-6&&/4,8 сотки/.test(meta)&&/4,8 сотки/.test(saved))?{ok:1}
+    :{ok:0,got:'kind='+kind+' area='+area+' meta='+meta.slice(0,40)+' saved='+saved};
+});
+t('38.3 В вырез Г-образного объекта не поставить, в левое крыло — можно',()=>{
+  const {w}=plotBoot();
+  w.eval("planOf().shape=shapePreset('l')");
+  const r=w.eval("(function(){var pl=planOf(),i=pl.objs.findIndex(o=>o.bkey==='1');"
+    +"return [planFits(pl,i,18,15),planFits(pl,i,1,13)].join('/');})()");
+  return (r==='false/true')?{ok:1}:{ok:0,got:'вырез/крыло = '+r+'  (ждали false/true)'};
+});
+t('38.4 Смена формы поверх объекта в вырезе — отказ, модалка открыта',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  w.eval("(function(){var o=planOf().objs[0];o.x=18;o.y=15;return 1;})()");
+  click('pcEdit');
+  click(d.querySelector('#pmShapes .shp[data-shape="l"]'));
+  click('pmSave');
+  const open=d.getElementById('plotModal').classList.contains('on');
+  const kind=w.eval('shapeKind(planOf())');
+  const txt=d.getElementById('toast').textContent;
+  return (open&&kind==='rect'&&/Форма участка/.test(txt)&&/Не помещаются/.test(txt))?{ok:1}
+    :{ok:0,got:'open='+open+' kind='+kind+' toast='+txt.slice(0,60)};
+});
+t('38.5 Форма переживает перезапуск',()=>{
+  const {w}=plotBoot();
+  w.eval("planOf().shape=shapePreset('l'); Store.save()");
+  const saved=w.localStorage.getItem('gd_state_v1');
+  const dom2=reboot2(saved), w2=dom2.window;
+  const kind=w2.eval('shapeKind(planOf())');
+  const area=w2.eval('shapeAreaM2(planOf())');
+  return (kind==='l'&&Math.abs(area-478.5)<1e-6)?{ok:1}:{ok:0,got:'kind='+kind+' area='+area};
+});
+t('38.6 Метрики считают площадь и свободное место по форме',()=>{
+  const {d,w}=plotBoot();
+  w.eval("planOf().shape=shapePreset('l'); renderPlan();");
+  const txt=d.getElementById('planStats').textContent;
+  return (/4,8 сот/.test(txt)&&/370/.test(txt))?{ok:1}:{ok:0,got:txt.slice(0,140)};
+});
+t('38.7 «Сбросить план» возвращает прямоугольник',()=>{
+  const {d,w,click}=plotBoot();
+  w.eval("planOf().shape=shapePreset('l'); renderPlan();");
+  click('layReset');
+  const kind=w.eval('shapeKind(planOf())');
+  const area=w.eval('shapeAreaM2(planOf())');
+  const txt=d.getElementById('planStats').textContent;
+  return (kind==='rect'&&Math.abs(area-600)<1e-6&&/6 сот/.test(txt))?{ok:1}
+    :{ok:0,got:'kind='+kind+' area='+area+' stats='+txt.slice(0,80)};
+});
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);

@@ -562,6 +562,11 @@ window.__gdErrs=[];
   .zoombar .zl{flex:1; min-width:0; color:var(--ink2); font-weight:700}
   .plan svg.zoomed{cursor:grab}
   .plan svg.zoomed:active{cursor:grabbing}
+  /* 📐 шаг 3.8: форма участка — пресеты (прямоугольник / Г / трапеция) */
+  .shaperow{display:flex; gap:6px; margin-top:5px; flex-wrap:wrap}
+  .shaperow .shp{border:1px solid var(--line); background:#fff; border-radius:10px; padding:7px 9px;
+                 font-family:inherit; font-size:11.5px; font-weight:700; color:var(--ink2); cursor:pointer}
+  .shaperow .shp.on{border-color:var(--green-d); color:var(--green-d); background:var(--green-l,#eef6e8)}
   /* ➕ палитра объектов и удаление (шаг 3.3) */
   .laypal{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; padding:10px; border:1px dashed var(--line); border-radius:14px; background:#fbfdf8}
   .laypal .lp{border:1px solid var(--line); background:#fff; border-radius:10px; padding:6px 9px; font-size:12px; font-weight:700; color:var(--ink); cursor:pointer}
@@ -906,9 +911,11 @@ window.__gdErrs=[];
 <pattern id="grid" width="17" height="17" patternUnits="userSpaceOnUse">
 <path d="M17 0H0V17" fill="none" stroke="#e7eadf" stroke-width="1"/>
 </pattern>
+<clipPath id="planClip"><path id="planClipPath" d=""/></clipPath>
 </defs>
 <rect id="planBg" x="0" y="0" width="425" height="408" rx="10" fill="#f2f4ea"/>
 <rect id="planGrid" x="0" y="0" width="425" height="408" rx="10" fill="url(#grid)"/>
+<path id="planOutline" d="" fill="none" stroke="#c9d3bb" stroke-width="1.5" pointer-events="none"/>
 <!-- объекты плана рисуются из S.plans[plotId].objs -->
 <g id="planLayer"></g>
 </svg>
@@ -1072,6 +1079,12 @@ window.__gdErrs=[];
       <div class="mrow" style="margin-top:5px"><input id="pmSoil" type="text" maxlength="18"><input id="pmSun" type="text" maxlength="18"></div>
       <label>Размер участка (м)</label>
       <div class="mrow" style="margin-top:5px"><input id="pmSizeW" type="number" min="1" max="200" step="0.5" placeholder="ширина, м"><input id="pmSizeH" type="number" min="1" max="200" step="0.5" placeholder="длина, м"></div>
+      <label>Форма участка</label>
+      <div class="shaperow" id="pmShapes" role="group" aria-label="Форма участка">
+        <button type="button" class="shp on" data-shape="rect">▭ Прямоугольник</button>
+        <button type="button" class="shp" data-shape="l">⌐ Г-образный</button>
+        <button type="button" class="shp" data-shape="trap">◺ Трапеция</button>
+      </div>
       <div class="mrow" style="margin-top:8px"><input id="pmWater" type="text" maxlength="18"><input id="pmPlanted" type="text" maxlength="18"></div>
       <div class="mrow" style="margin-top:12px"><button class="sbtn main" id="pmSave">Сохранить</button></div>
     </div>
@@ -1758,8 +1771,9 @@ function plotSub(){ const p=PLOTS[S.plot]; return p.area; }
 /* 📐 шаг 3.6: текст площади для шапки — берём size из плана если есть */
 function plotArea(){
   const p=PLOTS[S.plot]; if(!p) return '';
-  if(p.size&&p.size.w&&p.size.h){
-    const m2=p.size.w*p.size.h;
+  const pl=planOf();
+  if(pl&&pl.size&&pl.size.w&&pl.size.h){
+    const m2=shapeAreaM2(pl);
     if(m2>=10000) return (Math.round(m2/100)/100).toString().replace('.',',')+' га';
     if(m2>=100){
       const sk=Math.round(m2/100*10)/10;
@@ -1889,9 +1903,12 @@ function openPlotModal(){
   /* 📐 шаг 3.6: форма участка — текущие размеры плана в метрах */
   const pl=planOf();
   $('pmSizeW').value=pl.size.w; $('pmSizeH').value=pl.size.h;
+  pmShapePick=shapeKind(pl);
+  $('pmShapes').querySelectorAll('.shp').forEach(b=>b.classList.toggle('on',b.dataset.shape===pmShapePick));
   $('plotModal').classList.add('on');
 }
 function closePlotModal(){ $('plotModal').classList.remove('on'); }
+let pmShapePick='rect';
 function savePlotModal(){
   const p=PLOTS[S.plot];
   /* 📐 шаг 3.6: размер участка (метры). Пустые поля → без изменений.
@@ -1905,39 +1922,50 @@ function savePlotModal(){
       toast('📐 Размер участка\nвведите числа от 1 до 200 м в оба поля'); return;
     }
     nw=Math.min(200,Math.round(sw*2)/2); nh=Math.min(200,Math.round(sh*2)/2);
-    /* проверка: все объекты влезают в новый размер */
-    const pl0=planOf();
-    const overflow=pl0.objs.filter(o=>{ const b=objBox(o); return b.x+b.w>nw+0.01||b.y+b.h>nh+0.01; });
-    if(overflow.length){
-      toast('📐 Размер участка\nНе помещаются объекты:\n'
-        +overflow.slice(0,3).map(o=>o.name||k0(o)).join(', ')
-        +(overflow.length>3?' +'+(overflow.length-3):'')+'\nсдвинь их на карте и повтори'); return;
-    }
+  }
+  /* 📐 шаг 3.8: проверяем объекты сразу и по размеру, и по форме */
+  const pl0=planOf();
+  const newSize={w:nw||pl0.size.w,h:nh||pl0.size.h};
+  const wantKind=pmShapePick||'rect', shapeNow=shapeKind(pl0);
+  const wantShape=shapePreset(wantKind);
+  const probe={size:newSize, objs:pl0.objs, shape:wantShape};
+  const overflow=pl0.objs.filter(o=>!boxInsideShape(probe,objBox(o)));
+  if(overflow.length){
+    toast('📐 '+(shapeNow!==wantKind?'Форма':'Размер')+' участка\nНе помещаются объекты:\n'
+      +overflow.slice(0,3).map(o=>o.name||k0(o)).join(', ')
+      +(overflow.length>3?' +'+(overflow.length-3):'')+'\nсдвинь их на карте и повтори'); return;
   }
   p.name=$('pmName').value.trim()||p.name;
   p.desc=$('pmDesc').value.trim();
   const m={};
   META_FIELDS.forEach(f=>{ const v=$(f[1]).value.trim(); if(v) m[f[0]]=v; });
   p.meta=m;
-  if(nw){
+  const shapeChanged=wantKind!==shapeNow;
+  if(nw||shapeChanged){
     const pl=planOf();
-    pl.size={w:nw, h:nh};
-    p.size={w:nw, h:nh};     /* дублируем в PLOTS для экспорта/бэкапа */
-    p.area=plotArea();       /* шапка, чипы и экспорт видят новый размер */
+    if(nw){ pl.size={w:nw, h:nh}; p.size={w:nw, h:nh}; sized=true; }
+    if(shapeChanged) pl.shape=wantShape;
+    p.area=plotArea();       /* шапка, чипы и экспорт видят новый размер/форму */
     if(S.sec==='map'){ layApply(); renderPlanStats(); }
     if(S.sec==='list') renderList();
-    sized=true;
   }
   $('plotSwitch').textContent=p.name+' ▾';
   syncPlotChips(); renderPlotCover();
   save(); closePlotModal();
   const pl2=planOf();
-  toast(sized?'✏️ Участок обновлён\n'+fmtUSize(pl2.size.w,pl2.size.h):'✏️ Участок обновлён');
+  toast(sized?'✏️ Участок обновлён\n'+fmtUSize(pl2.size.w,pl2.size.h)
+    :shapeChanged?'✏️ Форма участка: '+SHAPES[wantKind].t
+    :'✏️ Участок обновлён');
 }
 $('pcEdit').addEventListener('click',openPlotModal);
 $('pmClose').addEventListener('click',closePlotModal);
 $('plotModal').addEventListener('click',e=>{ if(e.target===$('plotModal')) closePlotModal(); });
 $('pmSave').addEventListener('click',savePlotModal);
+$('pmShapes').addEventListener('click',e=>{
+  const b=e.target&&e.target.closest?e.target.closest('.shp'):null; if(!b) return;
+  pmShapePick=b.dataset.shape||'rect';
+  $('pmShapes').querySelectorAll('.shp').forEach(x=>x.classList.toggle('on',x===b));
+});
 /* фото: читаем в data:URL и кладём в cover — переживает перезагрузку */
 $('pmPhoto').addEventListener('click',()=>$('pmFile').click());
 $('pmFile').addEventListener('change',e=>{
@@ -2658,13 +2686,77 @@ function defGardenPlan(s){
   if(!n) objs.push({id:'o-bed1',kind:'bed',name:'Грядка № 1',x:0.25,y:0.25,w:Math.min(bw,s.w-0.5),h:Math.min(bh,s.h-0.5)});
   return objs;
 }
+/* ---------- 📐 шаг 3.8: форма участка ----------
+   Полигон хранится ДОЛЯМИ сторон (0..1), поэтому размер участка можно
+   менять, не пересчитывая вершины: форма масштабируется вместе с планом.
+   Площадь считается по формуле шнурков, а не как w*h. */
+const SHAPES={
+  rect:{t:'Прямоугольник', pts:[[0,0],[1,0],[1,1],[0,1]]},
+  l:{t:'Г-образный', pts:[[0,0],[1,0],[1,0.55],[0.55,0.55],[0.55,1],[0,1]]},
+  trap:{t:'Трапеция', pts:[[0.15,0],[0.85,0],[1,1],[0,1]]}
+};
+function shapePreset(kind){
+  const k=SHAPES[kind]?kind:'rect';
+  return {kind:k, pts:SHAPES[k].pts.map(p=>p.slice())};
+}
+function shapeKind(pl){ return (pl&&pl.shape&&pl.shape.kind)||'rect'; }
+function sanitizeShape(sh){
+  if(!sh||typeof sh!=='object'||!Array.isArray(sh.pts)||sh.pts.length<3) return null;
+  const pts=[];
+  sh.pts.forEach(p=>{
+    if(!Array.isArray(p)||p.length<2) return;
+    const x=+p[0], y=+p[1];
+    if(isFinite(x)&&isFinite(y)&&x>=0&&x<=1&&y>=0&&y<=1) pts.push([x,y]);
+  });
+  const q=pts.filter((p,i)=>i===0||p[0]!==pts[i-1][0]||p[1]!==pts[i-1][1]);
+  if(q.length<3||Math.abs(shapeAreaN(q))<1e-4) return null;
+  return {kind:SHAPES[sh.kind]?sh.kind:'custom', pts:q};
+}
+function shapeAreaN(pts){
+  let a=0;
+  for(let i=0;i<pts.length;i++){ const p=pts[i], q=pts[(i+1)%pts.length]; a+=p[0]*q[1]-q[0]*p[1]; }
+  return a/2;
+}
+function shapePts(pl){
+  const sh=pl&&pl.shape;
+  return (sh&&Array.isArray(sh.pts)&&sh.pts.length>=3)?sh.pts:SHAPES.rect.pts;
+}
+function shapeAreaM2(pl){
+  const s=(pl&&pl.size)||{w:0,h:0};
+  return Math.abs(shapeAreaN(shapePts(pl)))*s.w*s.h;
+}
+function shapePath(pl){
+  const s=pl.size;
+  return shapePts(pl).map((p,i)=>(i?'L':'M')+(p[0]*s.w*PSCALE).toFixed(2)+' '+(p[1]*s.h*PSCALE).toFixed(2)).join(' ')+' Z';
+}
+function shapeContains(pl,mx,my){
+  const s=pl.size, pts=shapePts(pl);
+  if(!s.w||!s.h) return false;
+  const x=mx/s.w, y=my/s.h;
+  let inside=false;
+  for(let i=0,j=pts.length-1;i<pts.length;j=i++){
+    const xi=pts[i][0], yi=pts[i][1], xj=pts[j][0], yj=pts[j][1];
+    const hit=((yi>y)!==(yj>y)) && (x < (xj-xi)*(y-yi)/((yj-yi)||1e-12)+xi);
+    if(hit) inside=!inside;
+  }
+  return inside;
+}
+/* объект целиком внутри полигона: 4 угла + центр (для Г-образного) */
+function boxInsideShape(pl,b){
+  if(b.x<-1e-6||b.y<-1e-6) return false;
+  if(b.x+b.w>pl.size.w+1e-6||b.y+b.h>pl.size.h+1e-6) return false;
+  const e=1e-4;
+  const pts=[[b.x+e,b.y+e],[b.x+b.w-e,b.y+e],[b.x+e,b.y+b.h-e],[b.x+b.w-e,b.y+b.h-e],
+             [b.x+b.w/2,b.y+b.h/2]];
+  return pts.every(p=>shapeContains(pl,p[0],p[1]));
+}
 function defPlan(p){
   const t=(p&&p.type)||'garden', s=planSize(p);
   /* дача «Липки» — рисованный набор с культурами, остальные сады — сетка */
   const objs=(t==='garden')
     ? ((p&&p.id==='lipki')?DEFAULT_OBJS.map(o=>({...o})):defGardenPlan(s))
     : defPotPlan(t);
-  return {size:{w:s.w,h:s.h}, objs:objs};
+  return {size:{w:s.w,h:s.h}, shape:shapePreset('rect'), objs:objs};
 }
 /* старые пиксельные смещения S.layout → метры в новых координатах (однократно) */
 /* legacy: смещения из старых бэкапов.BED_ELS больше нет, поэтому
@@ -2743,6 +2835,7 @@ function planFits(pl,idx,x,y){
   const b0=objBox(o), b={x:x,y:y,w:b0.w,h:b0.h};
   if(b.x<-1e-6||b.y<-1e-6) return false;
   if(b.x+b.w>pl.size.w+1e-6||b.y+b.h>pl.size.h+1e-6) return false;
+  if(!boxInsideShape(pl,b)) return false;
   if(!(OBJ_KINDS[o.kind]||{}).solid) return true;
   for(let i=0;i<pl.objs.length;i++){
     if(i===idx) continue;
@@ -2775,7 +2868,9 @@ function sanitizePlans(src){
         w:w, h:h, rot:rot, crop:String(o.crop||'').slice(0,24),
         fam:String(o.fam||''), bkey:String(o.bkey||'')});
     });
+    const shape=sanitizeShape(pl.shape);
     out[pid]={size:size, objs:objs};
+    if(shape) out[pid].shape=shape;
   });
   return out;
 }
@@ -2939,7 +3034,15 @@ function renderPlan(){
   const svg=$('planSvg'), layer=$('planLayer'); if(!svg||!layer) return;
   const pl=planOf();
   const W=+(pl.size.w*PSCALE).toFixed(1), H=+(pl.size.h*PSCALE).toFixed(1);
-  ['planBg','planGrid'].forEach(id=>{ const r=$(id); if(r){ r.setAttribute('width',W); r.setAttribute('height',H); } });
+  const d=shapePath(pl), nonRect=shapeKind(pl)!=='rect';
+  const cp=$('planClipPath'); if(cp) cp.setAttribute('d',d);
+  const po=$('planOutline');
+  if(po){ po.setAttribute('d',d); po.style.display=nonRect?'':'none'; }
+  ['planBg','planGrid'].forEach(id=>{ const r=$(id); if(r){
+    r.setAttribute('width',W); r.setAttribute('height',H);
+    if(nonRect) r.setAttribute('clip-path','url(#planClip)');
+    else r.removeAttribute('clip-path');
+  } });
   /* перерисовка меняет DOM целиком: если фокус был на объекте —
      возвращаем его, иначе стрелки «залипают» после первого нажатия */
   const ae=document.activeElement;
@@ -2956,7 +3059,7 @@ function renderPlan(){
 /* 📐 полоса под планом: размеры, сотки, занятая и свободная площадь */
 function renderPlanStats(){
   const box=$('planStats'); if(!box) return;
-  const pl=planOf(), tot=pl.size.w*pl.size.h;
+  const pl=planOf(), tot=shapeAreaM2(pl);
   let used=0, beds=0, nb=0;
   pl.objs.forEach(o=>{
     const k=OBJ_KINDS[o.kind]||{}, b=objBox(o), a=b.w*b.h;
@@ -3259,7 +3362,8 @@ $('layReset').addEventListener('click',()=>{
   toast('↩ Схема вернулась к исходной');
 });
 window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE,objById,layoutSync,layoutSyncPlans,layoutKey,layoutPx,planSize,defPotPlan,defGardenPlan,layAdd,layDelSel,laySel,layRotate,layResize,OBJ_GAP,fmtU,fmtUSize,unitOf,setUnits,renderList,
-  planZoomAt,planZoomReset,planViewApply,planBase,planNum,planZoom:()=>planZoom,planPan:()=>({x:planPanX,y:planPanY})};
+  planZoomAt,planZoomReset,planViewApply,planBase,planNum,planZoom:()=>planZoom,planPan:()=>({x:planPanX,y:planPanY}),
+  SHAPES,shapePreset,shapeKind,shapePts,shapeAreaM2,shapePath,shapeContains,boxInsideShape,sanitizeShape};
 window.GDUNITS={setUnits,renderUnits,renderList,fmtU,fmtU2,fmtUSize,unitOf,S};
 
 document.querySelectorAll('.bedcard').forEach(c=>c.addEventListener('click',()=>openSheet(c.dataset.bedkey)));
