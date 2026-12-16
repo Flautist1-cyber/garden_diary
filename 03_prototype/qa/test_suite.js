@@ -2414,10 +2414,12 @@ t('36.13 GDUNITS/GDPLAN экспортируют setUnits и renderList',()=>{
 });
 t('36.14 Переключатель единиц виден в «Списке» и на карте, скрыт в севообороте',()=>{
   const b=plotBoot(), {d}=b;
-  b.sec('list'); const inList=d.getElementById('unitRow').style.display!=='none';
+  /* unitRow — вне #s-plot > .chips/.plan/... списка, а в laybar.
+     На map и list он виден (общий для обоих режимов), в rot — скрыт */
   b.sec('map');  const inMap=d.getElementById('unitRow').style.display!=='none';
+  b.sec('list'); const inList=d.getElementById('unitRow').style.display!=='none';
   b.sec('rot');  const inRot=d.getElementById('unitRow').style.display==='none';
-  return (inList&&inMap&&inRot)?{ok:1}:{ok:0,got:'list='+inList+' map='+inMap+' rot='+inRot};
+  return (inMap&&inList&&inRot)?{ok:1}:{ok:0,got:'map='+inMap+' list='+inList+' rot='+inRot};
 });
 t('36.15 Размер участка: мусор в поле → отказ, модалка открыта',()=>{
   const b=plotBoot(), {d,w,click}=b;
@@ -2427,6 +2429,7 @@ t('36.15 Размер участка: мусор в поле → отказ, м�
   const open=d.getElementById('plotModal').classList.contains('on');
   const size=w.eval("planOf().size.w+'|'+planOf().size.h");
   const txt=d.getElementById('toast').textContent;
+  /* sw=0: не попадает в 1..200 → отказ ещё до сохранения имени/описания */
   return (open&&size==='25|24'&&/Размер участка/.test(txt))?{ok:1}
     :{ok:0,got:'open='+open+' size='+size+' toast='+txt.slice(0,40)};
 });

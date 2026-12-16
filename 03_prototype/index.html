@@ -1057,7 +1057,7 @@ window.__gdErrs=[];
       <input type="file" id="pmFile" accept="image/*" hidden>
       <label>Параметры</label>
       <div class="mrow" style="margin-top:5px"><input id="pmSoil" type="text" maxlength="18"><input id="pmSun" type="text" maxlength="18"></div>
-      <label>Форма участка (м)</label>
+      <label>Размер участка (м)</label>
       <div class="mrow" style="margin-top:5px"><input id="pmSizeW" type="number" min="1" max="200" step="0.5" placeholder="ширина, м"><input id="pmSizeH" type="number" min="1" max="200" step="0.5" placeholder="длина, м"></div>
       <div class="mrow" style="margin-top:8px"><input id="pmWater" type="text" maxlength="18"><input id="pmPlanted" type="text" maxlength="18"></div>
       <div class="mrow" style="margin-top:12px"><button class="sbtn main" id="pmSave">Сохранить</button></div>
@@ -1677,9 +1677,12 @@ const TITLES={
 function setSec(sec){
   S.sec=sec;
   document.querySelectorAll('.seg').forEach(b=>b.classList.toggle('on', b.dataset.sec===sec));
-  document.querySelectorAll('#s-plot > .chips, #s-plot > .plan, #s-plot > .planstats, #s-plot > .bedcard, #s-plot > .laybar, #s-plot > .layhint, #s-plot > .unitrow, #s-plot > .plotcover, #s-plot > .plotdesc, #s-plot > .metarow, #s-plot > div[style]').forEach(el=>{
+  document.querySelectorAll('#s-plot > .chips, #s-plot > .plan, #s-plot > .planstats, #s-plot > .bedcard, #s-plot > .laybar, #s-plot > .layhint, #s-plot > .plotcover, #s-plot > .plotdesc, #s-plot > .metarow, #s-plot > div[style]').forEach(el=>{
     el.style.display = (sec==='map')?'':'none';
   });
+  /* единицы нужны и на карте, и в списке (там те же размеры) */
+  const unitRow=$('unitRow');
+  if(unitRow) unitRow.style.display=(sec==='map'||sec==='list')?'':'none';
   const rotBox=$('rotBox'), listBox=$('listBox');
   if(rotBox) rotBox.style.display = (sec==='rot')?'':'none';
   if(listBox) listBox.style.display = (sec==='list')?'':'none';
@@ -1745,7 +1748,11 @@ function plotArea(){
   if(p.size&&p.size.w&&p.size.h){
     const m2=p.size.w*p.size.h;
     if(m2>=10000) return (Math.round(m2/100)/100).toString().replace('.',',')+' га';
-    if(m2>=100) return (Math.round(m2/100*10)/10).toString().replace('.',',')+' сот.';
+    if(m2>=100){
+      const sk=Math.round(m2/100*10)/10;
+      const word=sk%1===0?plural(sk,'сотка','сотки','соток'):'сотки';
+      return String(sk).replace('.',',')+' '+word;
+    }
     return Math.round(m2)+' м²';
   }
   return p.area||'';
@@ -1846,8 +1853,9 @@ function renderPlotCover(){
   $('pcName').textContent=p.name;
   const d=$('pcDesc');
   d.textContent=p.desc||''; d.style.display=p.desc?'':'none';
-  const m=p.meta||{};
-  $('pcMeta').innerHTML='<span class="mt"><b>Площадь</b> '+plotArea()+'</span>'+   /* п.14: size из плана → area */   /* п.14: форма в метрах + в единицах S.units */
+  const m=p.meta||{}, pl=planOf();
+  $('pcMeta').innerHTML='<span class="mt"><b>Площадь</b> '+plotArea()+'</span>'+   /* п.14: size из плана → area */
+    '<span class="mt"><b>Размер</b> '+fmtUSize(pl.size.w,pl.size.h)+'</span>'+     /* в текущих единицах */
     Object.keys(m).map(k=>'<span class="mt"><b>'+META_LABEL[k]+'</b> '+m[k]+'</span>').join('');
 }
 function openPlotModal(){
@@ -1873,36 +1881,45 @@ function openPlotModal(){
 function closePlotModal(){ $('plotModal').classList.remove('on'); }
 function savePlotModal(){
   const p=PLOTS[S.plot];
+  /* 📐 шаг 3.6: размер участка (метры). Пустые поля → без изменений.
+     Валидация: числа 1..200, шаг 0.5. Сначала размер — при ошибке модалка
+     остаётся открытой и имя/описание не сохраняются (иначе «половина» правки). */
+  const rawW=String($('pmSizeW').value||'').trim(), rawH=String($('pmSizeH').value||'').trim();
+  let nw=0, nh=0, sized=false;
+  if(rawW||rawH){
+    const sw=parseFloat(rawW.replace(',','.')), sh=parseFloat(rawH.replace(',','.'));
+    if(!(isFinite(sw)&&isFinite(sh)&&sw>=1&&sh>=1&&sw<=200&&sh<=200)){
+      toast('📐 Размер участка\nвведите числа от 1 до 200 м в оба поля'); return;
+    }
+    nw=Math.min(200,Math.round(sw*2)/2); nh=Math.min(200,Math.round(sh*2)/2);
+    /* проверка: все объекты влезают в новый размер */
+    const pl0=planOf();
+    const overflow=pl0.objs.filter(o=>{ const b=objBox(o); return b.x+b.w>nw+0.01||b.y+b.h>nh+0.01; });
+    if(overflow.length){
+      toast('📐 Размер участка\nНе помещаются объекты:\n'
+        +overflow.slice(0,3).map(o=>o.name||k0(o)).join(', ')
+        +(overflow.length>3?' +'+(overflow.length-3):'')+'\nсдвинь их на карте и повтори'); return;
+    }
+  }
   p.name=$('pmName').value.trim()||p.name;
   p.desc=$('pmDesc').value.trim();
   const m={};
   META_FIELDS.forEach(f=>{ const v=$(f[1]).value.trim(); if(v) m[f[0]]=v; });
   p.meta=m;
-  /* 📐 шаг 3.6: размер участка (метры). Пустые поля → без изменений.
-     Валидация: числа 1..200, шаг 0.5; объекты не трогаем — если новый
-     размер меньше, проверяем что все объекты помещаются (planFits) */
-  const sw=parseFloat($('pmSizeW').value), sh=parseFloat($('pmSizeH').value);
-  let sized=false, sizeErr=false, overflow=[];
-  if(isFinite(sw)&&isFinite(sh)&&(sw>=1&&sh>=1)){
+  if(nw){
     const pl=planOf();
-    const nw=Math.min(200,Math.round(sw*2)/2), nh=Math.min(200,Math.round(sh*2)/2);
-    /* проверка: все объекты влезают в новый размер */
-    overflow=pl.objs.filter(o=>{ const b=objBox(o); return b.x+b.w>nw+0.01||b.y+b.h>nh+0.01; });
-    if(!overflow.length){
-      pl.size={w:nw, h:nh};
-      p.size={w:nw, h:nh};   /* дублируем в PLOTS для экспорта/бэкапа */
-      if(S.sec==='map'){ layApply(); renderPlanStats(); }
-      sized=true;
-    } else sizeErr=true;
+    pl.size={w:nw, h:nh};
+    p.size={w:nw, h:nh};     /* дублируем в PLOTS для экспорта/бэкапа */
+    p.area=plotArea();       /* шапка, чипы и экспорт видят новый размер */
+    if(S.sec==='map'){ layApply(); renderPlanStats(); }
+    if(S.sec==='list') renderList();
+    sized=true;
   }
   $('plotSwitch').textContent=p.name+' ▾';
   syncPlotChips(); renderPlotCover();
-  save();
-  if(sized) closePlotModal();   /* успех → закрыли */
+  save(); closePlotModal();
   const pl2=planOf();
-  if(sized) toast('✏️ Участок обновлён\n'+fmtUSize(pl2.size.w,pl2.size.h));
-  else if(sizeErr) toast('📐 Размер участка\nНе помещаются объекты:\n'+overflow.slice(0,3).map(o=>o.name||k0(o)).join(', ')+(overflow.length>3?' +'+(overflow.length-3):''));
-  else toast('✏️ Участок обновлён');
+  toast(sized?'✏️ Участок обновлён\n'+fmtUSize(pl2.size.w,pl2.size.h):'✏️ Участок обновлён');
 }
 $('pcEdit').addEventListener('click',openPlotModal);
 $('pmClose').addEventListener('click',closePlotModal);
@@ -3736,7 +3753,7 @@ function applyBackup(d){
   S.filter='all'; S.jMonth='all';
   document.querySelectorAll('#jfilters .chip').forEach(x=>x.classList.toggle('on',x.dataset.f==='all'));
   renderHome(); renderJMonths(); renderJournal(); renderCal(); renderRot(); renderPet(); renderPlants();
-  layApply(); layMode(); renderWorkCal();
+  renderUnits(); layApply(); layMode(); renderWorkCal();
   applyPlot(S.plot,true);
   save();
 }
