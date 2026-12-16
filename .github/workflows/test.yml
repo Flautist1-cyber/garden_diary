@@ -11,11 +11,11 @@ jobs:
     name: Прототип (jsdom)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
-          node-version: 20
+          node-version: 24   # jsdom 31 → undici 8 требует zlib.createZstdDecompress (Node ≥22.15)
 
       - name: Установить зависимости
         working-directory: 03_prototype/qa
@@ -40,7 +40,7 @@ jobs:
     name: Бэкенд (urllib)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: actions/setup-python@v5
         with:
@@ -54,7 +54,7 @@ jobs:
     name: Production (auth+media+sync)
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: actions/setup-python@v5
         with:
@@ -72,7 +72,7 @@ jobs:
     name: Статика
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
       - uses: actions/setup-python@v5
         with:
