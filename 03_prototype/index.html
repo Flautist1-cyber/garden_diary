@@ -554,6 +554,12 @@ window.__gdErrs=[];
   /* ---------- расстановка объектов участка (drag&drop) ---------- */
   .laybar{display:flex; gap:8px; margin:2px 0 10px}
   .laybar .sbtn{flex:1; padding:8px 10px; font-size:12px}
+  /* ➕ палитра объектов и удаление (шаг 3.3) */
+  .laypal{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; padding:10px; border:1px dashed var(--line); border-radius:14px; background:#fbfdf8}
+  .laypal .lp{border:1px solid var(--line); background:#fff; border-radius:10px; padding:6px 9px; font-size:12px; font-weight:700; color:var(--ink); cursor:pointer}
+  .laypal .lp:active{background:var(--green-l, #eef6e8); border-color:var(--green-d)}
+  .laydel{margin:0 0 10px}
+  .laydel .sbtn{flex:none; width:100%; border-color:#e4b6b6; color:#a04848}
   .plan.edit{outline:2px dashed #b9c4b4; outline-offset:4px; border-radius:12px}
   .plan .plobj{cursor:pointer}
   .plan.edit .plobj{cursor:grab}
@@ -841,10 +847,16 @@ window.__gdErrs=[];
       </div>
       <div class="laybar" id="layBar">
         <button class="sbtn" id="layEdit">✥ Расставить</button>
+        <button class="sbtn" id="layAdd" style="display:none">➕ Объект</button>
         <button class="sbtn" id="layReset" style="display:none">↩ Сбросить</button>
         <button class="sbtn main" id="layDone" style="display:none">✓ Готово</button>
       </div>
       <div class="layhint" id="layHint" style="display:none">Тяни объекты пальцем или мышью. Клавиатура: Tab до объекта, стрелки — сдвиг на 1 м, с Shift — на 0,25 м.</div>
+      <!-- ➕ шаг 3.3: палитра объектов в режиме расстановки + удаление выбранного -->
+      <div class="laypal" id="layPal" style="display:none" role="group" aria-label="Добавить объект"></div>
+      <div class="laydel" id="layDelRow" style="display:none">
+        <button class="sbtn" id="layDel">🗑 Удалить объект</button>
+      </div>
       <div class="plan">
 <svg id="planSvg" viewBox="0 0 425 408" role="group" aria-label="План участка">
 <defs>
@@ -2727,6 +2739,62 @@ function laySel(id){
   const layer=$('planLayer'); if(!layer) return;
   layer.querySelectorAll('.plobj.sel').forEach(x=>x.classList.remove('sel'));
   if(id){ const g=layer.querySelector('[data-oid="'+id+'"]'); if(g) g.classList.add('sel'); }
+  /* 🗑 кнопка удаления видна только в режиме правки и при выбранном объекте */
+  const row=$('layDelRow');
+  if(row) row.style.display=(S.layEdit&&id)?'':'none';
+}
+/* ---- шаг 3.3: добавить объект из палитры ---- */
+let layPalOpen=false;
+function layPalBuild(){
+  const box=$('layPal'); if(!box) return;
+  box.innerHTML=Object.keys(OBJ_KINDS).map(k=>{
+    const o=OBJ_KINDS[k];
+    return '<button class="lp" data-kind="'+k+'">'+o.e+' '+o.t+'</button>';
+  }).join('');
+}
+function layPalToggle(){
+  layPalOpen=!layPalOpen;
+  const box=$('layPal'); if(!box) return;
+  if(layPalOpen&&!box.children.length) layPalBuild();
+  box.style.display=layPalOpen?'':'none';
+}
+function layPalClose(){ layPalOpen=false; const box=$('layPal'); if(box) box.style.display='none'; }
+function layAdd(kind){
+  const k=OBJ_KINDS[kind]; if(!k){ toast('↩ Неизвестный тип'); return; }
+  const pl=planOf();
+  let n=pl.objs.length+1, id='o-new'+n;
+  while(objById(id)) id='o-new'+(++n);
+  const o={id:id, kind:kind, name:k.t, x:0, y:0, w:k.w, h:k.h, rot:0};
+  const idx=pl.objs.length;
+  pl.objs.push(o);
+  /* первое свободное место по сетке OBJ_SNAP; проходимые (path/flower) игнорируют коллизии */
+  let placed=null;
+  const passable=!(OBJ_KINDS[kind]||{}).solid;
+  outer: for(let y=0; y+k.h<=pl.size.h+1e-6; y+=OBJ_SNAP)
+    for(let x=0; x+k.w<=pl.size.w+1e-6; x+=OBJ_SNAP){
+      if(planFits(pl,idx,x,y)){ placed={x:x,y:y}; break outer; }
+    }
+  if(!placed&&passable){
+    /* проходимым достаточно влезть в границы — ищем просто по сетке */
+    outer2: for(let y=0; y+k.h<=pl.size.h+1e-6; y+=OBJ_SNAP)
+      for(let x=0; x+k.w<=pl.size.w+1e-6; x+=OBJ_SNAP){ placed={x:x,y:y}; break outer2; }
+  }
+  if(!placed){ pl.objs.pop(); layPalClose(); toast('↩ Свободного места нет'); return; }
+  o.x=placed.x; o.y=placed.y;
+  planSel=id;   /* laySel только рисует рамку и 🗑, но переменную выбора не ставит */
+  layoutSync(id); layApply(); laySel(id); layPalClose(); save();
+  toast('➕ '+k.e+' '+k.t+' добавлен\n'+fmtM(o.w)+' × '+fmtM(o.h)+' м · стрелки двигают');
+}
+/* ---- шаг 3.3: удалить выбранный объект ---- */
+function layDelSel(){
+  const o=objById(planSel); if(!o) return;
+  const pl=planOf(), i=pl.objs.indexOf(o);
+  if(i<0) return;
+  const nm=o.name||k0(o);
+  pl.objs.splice(i,1);
+  delete S.layout[layoutKey(o)];
+  planSel=null; layPalClose(); layApply(); laySel(null); save();
+  toast('🗑 '+nm+' удалён');
 }
 function layApply(){ renderPlan(); }
 function layMode(){
@@ -2734,10 +2802,12 @@ function layMode(){
   const plan=document.querySelector('#s-plot .plan');
   if(plan) plan.classList.toggle('edit',on);
   $('layEdit').style.display=on?'none':'';
+  $('layAdd').style.display=on?'':'none';
   $('layReset').style.display=on?'':'none';
   $('layDone').style.display=on?'':'none';
   $('layHint').style.display=on?'':'none';
-  if(!on){ planSel=null; laySel(null); }
+  if(!on&&typeof layPalClose==='function') layPalClose();
+  if(!on){ planSel=null; laySel(null); layPalClose(); }
 }
 function layPreview(oid,dx,dy){
   const layer=$('planLayer'); if(!layer) return;
@@ -2824,6 +2894,13 @@ $('layEdit').addEventListener('click',()=>{
   S.layEdit=true; layMode();
   toast('✥ Режим расстановки\nтяни объекты или двигай стрелками');
 });
+$('layAdd').addEventListener('click',layPalToggle);
+/* ➕ палитра: чипы типов объектов, клик = добавить на первое свободное место */
+$('layPal')&&$('layPal').addEventListener('click',e=>{
+  const b=e.target&&e.target.closest?e.target.closest('.lp'):null; if(!b) return;
+  layAdd(b.dataset.kind);
+});
+$('layDel').addEventListener('click',layDelSel);
 $('layDone').addEventListener('click',()=>{
   S.layEdit=false; planSel=null; layMode();
   layoutSyncPlans();   /* все смещения → S.layout: переживут перезапуск */
@@ -2834,10 +2911,10 @@ $('layDone').addEventListener('click',()=>{
 $('layReset').addEventListener('click',()=>{
   const p=PLOTS[S.plot];
   S.plans[p.id]=defPlan(p);
-  S.layout={}; planSel=null; layApply(); save();
+  S.layout={}; planSel=null; layPalClose(); layApply(); laySel(null); save();
   toast('↩ Схема вернулась к исходной');
 });
-window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE,objById,layoutSync,layoutSyncPlans,layoutKey,layoutPx,planSize,defPotPlan,defGardenPlan};
+window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE,objById,layoutSync,layoutSyncPlans,layoutKey,layoutPx,planSize,defPotPlan,defGardenPlan,layAdd,layDelSel,laySel,OBJ_GAP};
 
 document.querySelectorAll('.bedcard').forEach(c=>c.addEventListener('click',()=>openSheet(c.dataset.bedkey)));
 $('shClose').addEventListener('click',closeSheet);

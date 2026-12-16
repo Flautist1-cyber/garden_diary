@@ -91,6 +91,17 @@ await t('L10b Reload: объект остался на месте (S.layout пе
   return (x>=2&&x<=2.5&&lay&&lay.dx>=17)?1:'x='+x+' layout='+JSON.stringify(lay);});
 await p.click('.tab[data-s="plot"]'); await p.waitForTimeout(400);
 await p.click('#layEdit'); await p.waitForTimeout(400);
+await t('L10c Палитра: ➕ Объект добавляет кадрон (11 чипов, рамка, 🗑 удаляет)',async()=>{
+  await p.click('#layAdd'); await p.waitForTimeout(250);
+  const pal=await p.evaluate(()=>document.getElementById('layPal').children.length);
+  await p.evaluate(()=>[...document.getElementById('layPal').children].find(c=>c.dataset.kind==='pot').click());
+  await p.waitForTimeout(300);
+  const after=await p.evaluate(()=>window.GDPLAN.planOf().objs.length);
+  const framed=await p.evaluate(()=>!!document.querySelector('#planLayer .plobj.sel'));
+  const delRow=await p.evaluate(()=>document.getElementById('layDelRow').style.display);
+  await p.click('#layDel'); await p.waitForTimeout(300);
+  const del=await p.evaluate(()=>window.GDPLAN.planOf().objs.length);
+  return (pal===11&&after===11&&framed&&delRow!=="none"&&del===10)?1:'палитра='+pal+' после='+after+' рамка='+framed+' delRow='+delRow+' удалился='+del;});
 await t('L11 Коллизия: перенос поверх соседа → тост «нельзя»',async()=>{
   /* bed1 (2,1) тянем к центру bed2 (4,5.25): bed1 накроет bed2 → отказ */
   const res=await p.evaluate(async()=>{

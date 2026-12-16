@@ -2022,6 +2022,117 @@ t('32.12 Коллизия при drag не попадает в S.layout (отк�
   const n=w.eval("Object.keys(S.layout).length");
   return (r==='1, 1|false'&&n===0)?{ok:1}:{ok:0,got:r+' keys='+n};
 });
+/* ============ 33. ДОБАВИТЬ/УДАЛИТЬ ОБЪЕКТ (п.10 ТЗ, шаг 3.3) ============ */
+t('33.1 Палитра: 11 чипов, клик по чипу добавляет объект',()=>{
+  const b=plotBoot(), {d,click,w}=b;
+  click('layEdit'); click('layAdd');
+  const pal=d.getElementById('layPal');
+  const chips=[...pal.children].map(c=>c.dataset.kind);
+  const before=w.eval('planOf().objs.length');
+  const chip=[...pal.children].find(c=>c.dataset.kind==='path');
+  chip.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const after=w.eval('planOf().objs.length');
+  const last=w.eval('JSON.stringify(planOf().objs[planOf().objs.length-1])');
+  const o=JSON.parse(last);
+  return (chips.length===11&&after===before+1&&o.kind==='path')?{ok:1}
+    :{ok:0,got:'чипов='+chips.length+' objs '+before+'→'+after+' last='+last.slice(0,60)};
+});
+t('33.2 Новый объект: в границах участка и без коллизий (planFits)',()=>{
+  const {w}=plotBoot();
+  w.eval("GDPLAN.layAdd('bed');");
+  const r=w.eval("(function(){var pl=planOf(),o=pl.objs[pl.objs.length-1],i=pl.objs.length-1;"
+    +"return [o.x>=0,o.y>=0,o.x+o.w<=pl.size.w+1e-6,o.y+o.h<=pl.size.h+1e-6,planFits(pl,i,o.x,o.y)].join('|');})()");
+  return r==='true|true|true|true|true'?{ok:1}:{ok:0,got:r};
+});
+t('33.3 Выбор: планSel = новый id, рамка .sel, строка удаления видна',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit'); click('layAdd');
+  const pal=d.getElementById('layPal');
+  [...pal.children].find(c=>c.dataset.kind==='tree').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const sel=w.eval('planSel'), n=w.eval('planOf().objs.length');
+  const newId=w.eval("planOf().objs["+(n-1)+"].id");
+  const framed=!!d.querySelector('#planLayer .plobj.sel');
+  const row=d.getElementById('layDelRow').style.display;
+  return (sel===newId&&framed&&row==='')?{ok:1}:{ok:0,got:'planSel='+sel+' ждали '+newId+' рамка='+framed+' delRow='+JSON.stringify(row)};
+});
+t('33.4 Удаление: 🗑 убирает объект, сбрасывает планSel и строку',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit'); click('layAdd');
+  const pal=d.getElementById('layPal');
+  [...pal.children].find(c=>c.dataset.kind==='pot').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const before=w.eval('planOf().objs.length');
+  click('layDel');
+  const after=w.eval('planOf().objs.length');
+  const sel=w.eval('planSel'), row=d.getElementById('layDelRow').style.display;
+  const gone=!w.eval("!!objById('o-new'+("+before+"))");
+  return (after===before-1&&sel===null&&row==='none'&&gone)?{ok:1}
+    :{ok:0,got:'objs '+before+'→'+after+' planSel='+sel+' delRow='+JSON.stringify(row)+' gone='+gone};
+});
+t('33.5 Персист: добавленный объект переживает перезапуск',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit'); click('layAdd');
+  d.getElementById('layPal').children[0].dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  click('layDone'); w.eval('Store.save()');
+  const saved=w.localStorage.getItem('gd_state_v1');
+  const b2=reloadWith(saved);
+  const r=b2.w.eval("(function(){var pl=planOf();var o=pl.objs.find(z=>z.id==='o-new11');return o?o.kind+' '+o.x+' '+o.y:'нет';})()");
+  const j=JSON.parse(saved);
+  const inSave=!!(j.plans.lipki.objs||[]).find(z=>z.id==='o-new11');
+  return (r==='bed 7.5 4.5'&&inSave)?{ok:1}:{ok:0,got:'после reboot='+r+' в сохранении='+inSave};
+});
+t('33.6 Сброс схемы: layReset убирает добавленный объект',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit'); click('layAdd');
+  d.getElementById('layPal').children[1].dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const mid=w.eval('planOf().objs.length');
+  click('layReset');
+  const after=w.eval('planOf().objs.length');
+  const def=w.eval("planOf().objs.filter(z=>z.id==='o-new11').length");
+  const pal=d.getElementById('layPal').style.display;
+  return (after===10&&def===0&&pal==='none')?{ok:1}
+    :{ok:0,got:'было '+mid+' стало '+after+' o-new11='+def+' палитра='+JSON.stringify(pal)};
+});
+t('33.7 Дубли id: два подряд добавленных получают разные id',()=>{
+  const b=plotBoot(), {d,click,w}=b;
+  click('layEdit'); click('layAdd');
+  const pal=d.getElementById('layPal');
+  [...pal.children].find(c=>c.dataset.kind==='pot').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  click('layAdd');
+  [...pal.children].find(c=>c.dataset.kind==='pot').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const r=w.eval("planOf().objs.filter(z=>z.id.indexOf('o-new')===0).map(z=>z.id).join(',')");
+  const ids=[...new Set(r.split(','))];
+  return (r==='o-new11,o-new12'&&ids.length===2)?{ok:1}:{ok:0,got:r};
+});
+t('33.8 Нет места: маленький участок забит → тост, объект не добавлен',()=>{
+  const b=plotBoot(), {d,click,w}=b;
+  click(d.querySelector('.navtile[data-nav="kind:houseplant"]'));
+  /* 2.5×3 м: заполняем целиком одним solid-объектом, каддону 1×1 некуда */
+  w.eval("(function(){var pl=planOf();pl.objs=[{id:'o-big',kind:'bed',name:'Биг',x:0,y:0,w:2.5,h:3,rot:0}];})()");
+  click('layEdit'); click('layAdd');
+  d.getElementById('layPal').children[8].dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const n=w.eval('planOf().objs.length');
+  const to=d.getElementById('toast').textContent;
+  return (n===1&&/Свободного места нет/.test(to))?{ok:1}:{ok:0,got:'objs='+n+' toast='+to.slice(0,40)};
+});
+t('33.9 Удаление без выбора — no-op',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit');
+  const before=w.eval('planOf().objs.length');
+  w.eval('planSel=null;');
+  click('layDel');
+  const after=w.eval('planOf().objs.length');
+  const to=d.getElementById('toast').textContent;
+  return (after===before&&!/удалён/.test(to))?{ok:1}:{ok:0,got:'objs '+before+'→'+after+' toast='+to.slice(0,30)};
+});
+t('33.10 GDPLAN экспортирует layAdd/layDelSel, удаление работает через API',()=>{
+  const b=plotBoot(), {w}=b;
+  const r=w.eval("typeof GDPLAN.layAdd+','+typeof GDPLAN.layDelSel");
+  if(r!=='function,function') return {ok:0,got:r};
+  w.eval("GDPLAN.layAdd('shrub'); var n=planOf().objs.length; GDPLAN.layDelSel();");
+  const after=w.eval('planOf().objs.length');
+  const pal=b.d.getElementById('layPal').style.display;
+  return (after===10&&pal==='none')?{ok:1}:{ok:0,got:'после add+del objs='+after+' палитра='+JSON.stringify(pal)};
+});
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);
