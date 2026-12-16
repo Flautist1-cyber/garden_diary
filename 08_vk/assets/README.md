@@ -1,6 +1,6 @@
 # Ассеты для кабинета VK Mini Apps
 
-> Снято 15 декабря 2026 с прототипа `03_prototype/index.html` (демо-дата —
+> Снято 16 декабря 2026 с прототипа `03_prototype/index.html` (демо-дата —
 > 13 июня 2026). Все изображения — PNG, без личных данных.
 
 ## Что внутри
@@ -16,10 +16,13 @@
 | `screenshots/03-journal.png` | 600 × 1200 | Дневник |
 | `screenshots/04-plants.png` | 600 × 1200 | Растения и сорта |
 | `screenshots/05-calendar.png` | 600 × 1200 | Календарь + работы месяца |
+| `screenshots/06-consent.png` | 600 × 1200 | Экран согласия с документами (п. 1.1.4) |
 | `snippet-1120x630.png` | 1120 × 630 | Большой сниппет для сообщений |
 
 Скриншоты — **портретные, все 600 × 1200**: VK требует одну ориентацию
-для всего набора. Пять экранов покрывают все вкладки приложения.
+для всего набора. Пять кадров покрывают все вкладки приложения, шестой
+показывает модератору экран согласия с пользовательским соглашением
+и политикой конфиденциальности.
 
 ## Как переснять скриншоты
 
@@ -39,16 +42,20 @@
    cd 03_prototype && python3 -m http.server 8099
    ```
 
-3. Снять пять экранов headless Chrome:
+3. Снять пять экранов и отдельный кадр согласия headless Chrome:
 
    ```bash
    CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
    for t in home plot journal plants cal; do
      "$CHROME" --headless=new --disable-gpu --hide-scrollbars \
-       --window-size=600,1200 --virtual-time-budget=4000 \
+       --window-size=600,1200 --virtual-time-budget=5000 \
        --screenshot="/tmp/vk_$t.png" \
        "http://127.0.0.1:8099/_vk_shot.html?tab=$t"
    done
+   "$CHROME" --headless=new --disable-gpu --hide-scrollbars \
+     --window-size=600,1200 --virtual-time-budget=5000 \
+     --screenshot="/tmp/vk_consent.png" \
+     "http://127.0.0.1:8099/_vk_shot.html?consent=1"
    ```
 
 4. Удалить обёртку из прототипа:
@@ -57,8 +64,10 @@
    rm 03_prototype/_vk_shot.html
    ```
 
-Обёртка задаёт `localStorage.gd_state_v1 = {v:1,s:{obSeen:true}}` до
-загрузки `index.html`, поэтому приветственный онбординг не попадает в кадр.
+Обёртка задаёт `localStorage.gd_state_v1 = {v:1,s:{obSeen:true}}` и
+`gd_consent_v1` до загрузки `index.html`, поэтому приветственный онбординг
+и экран согласия не попадают в кадры вкладок. Для кадра согласия параметр
+`?consent=1` удаляет `gd_consent_v1` и принудительно открывает экран.
 Сам прототип при этом не меняется.
 
 ## Иконки
@@ -85,7 +94,7 @@ sips -z 32  32  03_prototype/icon-512.png --out 08_vk/assets/icons/favicon-32.pn
 
 ## Проверка перед загрузкой
 
-- [ ] Все пять скриншотов — 600 × 1200, одна ориентация.
+- [ ] Все шесть скриншотов — 600 × 1200, одна ориентация.
 - [ ] На кадрах нет тестовых имён, телефонов, почт и путей.
 - [ ] Иконка 576 × 576 читается в маленьком размере.
 - [ ] Favicon ≤ 50 КБ.

@@ -388,6 +388,26 @@ window.__gdErrs=[];
   .obdots i.on{background:var(--green-d); width:18px; border-radius:4px}
   .obrow{display:flex; gap:8px}
   .obrow .sbtn{flex:1}
+  /* ---------- согласие с документами (п. 1.1.4 правил VK) ---------- */
+  .cswrap{position:absolute; inset:0; background:rgba(20,26,18,.62); z-index:96; display:none;
+          align-items:center; justify-content:center; padding:20px}
+  .cswrap.on{display:flex}
+  .cscard{background:#fffdf8; border-radius:22px; padding:20px 18px; width:100%; max-width:332px;
+          max-height:calc(100% - 12px); overflow-y:auto; text-align:center; box-shadow:0 18px 50px rgba(0,0,0,.25)}
+  .cscard .csic{font-size:38px; line-height:1; margin-bottom:8px}
+  .cscard h3{font-size:17px; font-weight:800; margin-bottom:6px}
+  .cscard p{font-size:12.5px; color:var(--ink2); line-height:1.5; margin-bottom:11px}
+  .csdocs{display:flex; flex-direction:column; gap:7px; margin:0 0 12px}
+  .csdocs a{display:flex; align-items:center; justify-content:space-between; gap:8px; text-decoration:none;
+            background:var(--green-l); border:1px solid #d6e5cf; border-radius:12px; padding:9px 11px;
+            color:var(--green-d); font-size:12.5px; font-weight:700; text-align:left}
+  .csdocs a span{font-size:15px; line-height:1}
+  .cscheck{display:flex; align-items:flex-start; gap:8px; text-align:left; font-size:11.5px; line-height:1.45;
+           color:var(--ink); margin:0 0 12px; cursor:pointer}
+  .cscheck input{width:17px; height:17px; margin-top:1px; accent-color:var(--green-d); flex:0 0 auto}
+  .csbtn{width:100%; padding:11px 8px; font-size:13px}
+  .csbtn:disabled{opacity:.45; cursor:not-allowed}
+  .csfine{font-size:10.5px; color:var(--ink2); line-height:1.4; margin:9px 0 0}
   /* ---------- экспорт ---------- */
   .expbtn{position:absolute; top:104px; right:14px; z-index:45; border:1px solid var(--line); background:#fffdf8;
           border-radius:11px; width:34px; height:34px; font-size:15px; cursor:pointer; display:none; align-items:center; justify-content:center}
@@ -1005,6 +1025,25 @@ window.__gdErrs=[];
     </div>
   </div>
 
+  <!-- ---------- согласие с документами (VK 1.1.4) ---------- -->
+  <div class="cswrap" id="consentWrap" role="dialog" aria-modal="true" aria-labelledby="csTitle" aria-describedby="csDesc">
+    <div class="cscard">
+      <div class="csic" aria-hidden="true">🌱</div>
+      <h3 id="csTitle">Перед началом работы</h3>
+      <p id="csDesc">По умолчанию дневник хранится на вашем устройстве. Синхронизация и отправка отзыва выполняются только по вашему действию.</p>
+      <div class="csdocs">
+        <a href="legal/terms.html" target="_blank" rel="noopener">Пользовательское соглашение <span aria-hidden="true">↗</span></a>
+        <a href="legal/privacy.html" target="_blank" rel="noopener">Политика конфиденциальности <span aria-hidden="true">↗</span></a>
+      </div>
+      <label class="cscheck" for="csCheck">
+        <input type="checkbox" id="csCheck">
+        <span>Я принимаю условия Пользовательского соглашения и Политику конфиденциальности</span>
+      </label>
+      <button class="sbtn main csbtn" id="csAccept" disabled>Принять и продолжить</button>
+      <p class="csfine">Без согласия приложение не начнёт работу. Данные можно удалить в любой момент, очистив данные сайта.</p>
+    </div>
+  </div>
+
   <!-- ---------- модалки: задача и запись дневника ---------- -->
   <div class="mwrap" id="taskModal">
     <div class="mcard" role="dialog" aria-modal="true" aria-labelledby="taskHead">
@@ -1328,7 +1367,11 @@ function rotRecommend(key){
    СОСТОЯНИЕ
    ===================================================== */
 const TODAY={m:5,y:2026,day:13}; /* единая точка 'сегодня' */
+/* согласие с документами — отдельный ключ: не уезжает в бэкап и в sync,
+   а при смене редакции документов версия поднимается и экран показывается снова */
+const CONSENT_KEY='gd_consent_v1', CONSENT_V=1;
 const S={ tab:'home', plot:0, filter:'all', jMonth:'all', calMonth:5, calYear:2026, calSel:{m:5,y:2026,day:13}, rotSel:'2', shKey:null, sec:'map', streak:6, frozen:false, pet:{xp:64,stage:3}, obSeen:false,
+  consent:false, consentAt:null,
   plantQ:'', plantFilter:'all', plan2027:{}, editId:null,
   region:'mid', layout:{}, layEdit:false, plans:{} };
 
@@ -1435,6 +1478,45 @@ function obClose(){ $('obWrap').classList.remove('on'); S.obSeen=true; save(); }
 $('obNext').addEventListener('click',()=>{ if(obI<OB_STEPS.length-1){ obI++; obRender(); } else obClose(); });
 $('obSkip').addEventListener('click',obClose);
 $('obWrap').addEventListener('click',e=>{ if(e.target===$('obWrap')) obClose(); });
+
+/* =====================================================
+   СОГЛАСИЕ С ДОКУМЕНТАМИ (п. 1.1.4 правил VK Mini Apps)
+   Отдельный ключ, а не Store: согласие привязано к устройству
+   и не должно переезжать в бэкап или на сервер синхронизации.
+   ===================================================== */
+function consentLoad(){
+  try{
+    const d=JSON.parse(localStorage.getItem(CONSENT_KEY)||'null');
+    if(d&&d.v===CONSENT_V&&d.accepted===true){
+      S.consent=true;
+      S.consentAt=typeof d.at==='string'?d.at:null;
+      return true;
+    }
+  }catch(e){}
+  S.consent=false; S.consentAt=null;
+  return false;
+}
+function consentSave(){
+  try{ localStorage.setItem(CONSENT_KEY, JSON.stringify({v:CONSENT_V,accepted:true,at:S.consentAt})); }catch(e){}
+}
+function consentNeeded(){ return S.consent!==true; }
+function consentOpen(){
+  $('csCheck').checked=false;
+  $('csAccept').disabled=true;
+  $('consentWrap').classList.add('on');
+}
+function consentAccept(){
+  if(!$('csCheck').checked) return;             /* без галочки кнопка не срабатывает */
+  S.consent=true;
+  S.consentAt=new Date().toISOString();
+  consentSave();
+  $('consentWrap').classList.remove('on');
+  toast('✅ Документы приняты');
+  if(VK_CTX.inVK) vkLoadUser();                 /* имя и аватар — только после согласия */
+  if(!S.obSeen && !restored && location.protocol!=='file:' && !$('obWrap').classList.contains('on')) obOpen();
+}
+$('csCheck').addEventListener('change',()=>{ $('csAccept').disabled=!$('csCheck').checked; });
+$('csAccept').addEventListener('click',consentAccept);
 
 /* =====================================================
    ЭКСПОРТ ДАННЫХ: JSON-бэкап (как «свиток» Академии)
@@ -2009,10 +2091,16 @@ function vkApplyConfig(cfg){
   if(meta) meta.setAttribute('content',dark?'#1d241c':'#2c5c2b');
   vkApplyInsets(cfg.insets);
 }
+/* имя и аватар из ВК — персональные данные, поэтому только после согласия */
+function vkLoadUser(){
+  const b=window.vkBridge;
+  if(!b||!S.consent) return;
+  try{ b.send('VKWebAppGetUserInfo',{}).then(setVKUser).catch(()=>{}); }catch(e){}
+}
 function vkConnect(){
   const b=window.vkBridge; if(!b) return;
   try{ b.send('VKWebAppInit',{}).catch(()=>{}); }catch(e){}
-  try{ b.send('VKWebAppGetUserInfo',{}).then(setVKUser).catch(()=>{}); }catch(e){}
+  vkLoadUser();
   try{
     b.subscribe(e=>{
       const detail=(e&&e.detail)||{};
@@ -2324,7 +2412,10 @@ function openSheet(key){
   $('shNote').textContent=d.note;
   $('sheet').classList.add('on'); $('backdrop').classList.add('on');
 }
-function closeSheet(){ $('sheet').classList.remove('on'); $('backdrop').classList.remove('on'); }
+/* шит гасит и backdrop, и сам ключ: иначе S.shKey остаётся равным открытому объекту,
+   openSheet() на том же объекте не видит смены и класс .on не переключается,
+   а любое состояние UI, попадающее в Store.data(), уезжает в localStorage */
+function closeSheet(){ S.shKey=null; $('sheet').classList.remove('on'); $('backdrop').classList.remove('on'); }
 /* =====================================================
    СХЕМА УЧАСТКА: расстановка объектов
    Drag&drop мышью/пальцем + стрелки на клавиатуре.
@@ -2954,7 +3045,7 @@ const Store={
       tasks:TASKS.map(t=>({id:t.id,title:t.title,sub:t.sub,done:t.done,where:t.where,place:t.place,day:t.day,month:t.month,year:t.year,status:t.status})),
       entries:ENTRIES,
       plants:VARIETIES,
-      plan:S.plan2027,
+      plan:S.plan2027,   /* севооборот по грядкам; план участка живёт в S.plans */
       plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden'})),
       plans:S.plans,
       s:{plot:S.plot,filter:S.filter,jMonth:S.jMonth,calMonth:S.calMonth,calYear:S.calYear,calSel:S.calSel,
@@ -3001,6 +3092,7 @@ const Store={
       d.plants.forEach(v=>VARIETIES.push(v));
     }
     if(d.plan&&typeof d.plan==='object') S.plan2027=d.plan;
+    else if(d.rotation&&typeof d.rotation==='object') S.plan2027=d.rotation;   /* сторы после переименования */
     /* участки, включая созданные плитками «Домашний огород» и «Комнатные» */
     if(Array.isArray(d.plots)&&d.plots.length){
       PLOTS.length=0;
@@ -3292,6 +3384,7 @@ function applyBackup(d){
   if(s.obSeen!==undefined)S.obSeen=s.obSeen;
   if(Array.isArray(d.plants)&&d.plants.length){ VARIETIES.length=0; d.plants.forEach(v=>VARIETIES.push(v)); }
   if(d.plan&&typeof d.plan==='object') S.plan2027=d.plan;
+  else if(d.rotation&&typeof d.rotation==='object') S.plan2027=d.rotation;   /* сторы после переименования */
   S.filter='all'; S.jMonth='all';
   document.querySelectorAll('#jfilters .chip').forEach(x=>x.classList.toggle('on',x.dataset.f==='all'));
   renderHome(); renderJMonths(); renderJournal(); renderCal(); renderRot(); renderPet(); renderPlants();
@@ -3777,6 +3870,7 @@ function catSetMode(m){
    ПЕРВЫЙ ЗАПУСК (+ ?tab= / ?bed= для скриншотов и deep-link)
    ===================================================== */
 const restored=Store.load();
+const consentOk=consentLoad();
 parseEntryMonths();
 renderHome(); renderJournal(); renderCal(); renderRot(); renderPet(); renderJMonths(); renderHero(); renderHeroCap(); syncHeroPet(); renderPlants();
 layApply(); layMode(); vkBoot();
@@ -3786,7 +3880,9 @@ const Q=new URLSearchParams(location.search);
 applyHeroTime(Q.get('time')||null); /* ?time=day|eve|night — для демо и QA */
 catInit(); catWire(); /* 🐱 кот-домовой: старт и реакции */
 if(Q.get('ob')==='1') obOpen();
-else if(!S.obSeen && !restored && location.protocol!=='file:') obOpen();
+else if(consentOk && !S.obSeen && !restored && location.protocol!=='file:') obOpen();
+/* экран согласия обязателен до начала работы; ?consent=1 — принудительно для скриншота */
+if(Q.get('consent')==='1' || !consentOk) consentOpen();
 if(Q.get('tab')&&TITLES[Q.get('tab')]) setTab(Q.get('tab'));
 if(Q.get('sec')==='rot'&&Q.get('tab')!=='plot'){ setTab('plot'); setSec('rot'); }
 else if(Q.get('sec')==='rot'){ setSec('rot'); }

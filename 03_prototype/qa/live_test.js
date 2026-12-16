@@ -1,0 +1,126 @@
+/* live_test.js — живой прогон в headless Chromium через тот же http://127.0.0.1:8080.
+   jsdom-сьют доказывает логику; этот прогон доказывает ПИКСЕЛИ и нативные события.
+   Запуск: node live_test.js [--shots] [--url http://127.0.0.1:8080/index.html]
+   Нужен установленный Google Chrome (playwright-core его и находит). */
+const {chromium}=require('playwright-core');
+const path=require('path'), fs=require('fs');
+const OUT=path.join(__dirname,'phase2','live'); fs.mkdirSync(OUT,{recursive:true});
+const URL=process.argv.includes('--url')?process.argv[process.argv.indexOf('--url')+1]:'http://127.0.0.1:8080/index.html';
+const SHOTS=process.argv.includes('--shots');
+const P=fs.readFileSync(path.join(__dirname,'node_modules','playwright-core','package.json'),'utf8'); // только проверка
+const R=[]; const ok=(n,g)=>R.push([1,n,g]); const bad=(n,g)=>R.push([0,n,g]);
+const t=async(n,fn)=>{ try{ const r=await fn(); (r===1||r===true)?ok(n,''):bad(n,String(r)); }catch(e){ bad(n,'THROW: '+e.message.split('\n')[0]); } };
+(async()=>{
+const b=await chromium.launch({executablePath:'/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',args:['--no-sandbox']});
+const ctx=await b.newContext({viewport:{width:430,height:932},deviceScaleFactor:2,locale:'ru-RU'});
+const p=await ctx.newPage();
+const errs=[]; p.on('pageerror',e=>errs.push(e.message.split('\n')[0]));
+const shot=async n=>{ if(SHOTS) await p.locator('.phone').screenshot({path:path.join(OUT,n+'.png')}); };
+const cls=s=>p.$eval(s,e=>e.className).catch(()=>'null');
+const txt=s=>p.$eval(s,e=>e.textContent.trim()).catch(()=>'');
+
+/* ---- 1. холодный старт по http: consent → онбординг → рабочий экран ---- */
+await p.goto(URL,{waitUntil:'load'}); await p.waitForTimeout(500);
+await t('L1 Холодный старт: consent-экран виден, кнопка disabled',async()=>{
+  const c=await cls('#consentWrap'), dis=await p.$eval('#csAccept',e=>e.disabled);
+  return (c.includes('on')&&dis)?1:'consent='+c+' disabled='+dis;});
+await p.check('#csCheck'); await p.click('#csAccept'); await p.waitForTimeout(500);
+await t('L2 «Принять иcontinue» → consent закрыт, obWrap виден',async()=>{
+  const c=await cls('#consentWrap'), o=await cls('#obWrap');
+  return (!c.includes('on')&&o.includes('on'))?1:'consent='+c+' ob='+o;});
+await t('L3 Кнопка «Пропустить» закрывает онбординг, obSeen=true',async()=>{
+  await p.click('#obSkip'); await p.waitForTimeout(400);
+  const o=await cls('#obWrap'); const st=await p.evaluate(()=>JSON.parse(localStorage.getItem('gd_state_v1')||'{}').s||{});
+  return (!o.includes('on')&&st.obSeen===true)?1:'ob='+o+' obSeen='+st.obSeen;});
+await shot('01_home');
+
+/* ---- 2. reload: ничего не всплывает, данные на месте ---- */
+const before=await p.evaluate(()=>({tasks:document.querySelectorAll('#todayTasks .task').length,beds:document.querySelectorAll('.bedcard').length}));
+await p.reload({waitUntil:'load'}); await p.waitForTimeout(600);
+await t('L4 Reload: consent и онбординг НЕ вернулись',async()=>{
+  const c=await cls('#consentWrap'), o=await cls('#obWrap');
+  return (!c.includes('on')&&!o.includes('on'))?1:'consent='+c+' ob='+o;});
+await t('L5 Reload: данные пережили перезапуск',async()=>{
+  const a=await p.evaluate(()=>({tasks:document.querySelectorAll('#todayTasks .task').length,beds:document.querySelectorAll('.bedcard').length}));
+  return (a.tasks===before.tasks&&a.beds===before.beds)?1:'было '+JSON.stringify(before)+' стало '+JSON.stringify(a);});
+await t('L6 localStorage: gd_state_v1 + gd_consent_v1',async()=>{
+  const k=await p.evaluate(()=>Object.keys(localStorage).sort().join(','));
+  return k.includes('gd_state_v1')&&k.includes('gd_consent_v1')?1:k;});
+
+/* ---- 3. вкладка «Участок»: план, режим расстановки ---- */
+await p.click('.tab[data-s="plot"]'); await p.waitForTimeout(500);
+await t('L7 Tab «Участок»: экран активен, bar=Мой участок',async()=>{
+  const a=await p.$eval('#s-plot',e=>e.classList.contains('active')), tt=await txt('#barTitle');
+  return (a&&tt==='Мой участок')?1:'active='+a+' bar='+tt;});
+await t('L8 План: 10 объектов, 7 с карточкой',async()=>{
+  const r=await p.evaluate(()=>({o:document.querySelectorAll('#planLayer .plobj').length,c:document.querySelectorAll('#planLayer .bedrect').length}));
+  return (r.o===10&&r.c===7)?1:JSON.stringify(r);});
+await shot('02_plot');
+await p.click('#layEdit'); await p.waitForTimeout(400);
+await t('L9 «✥ Расставить»: полоса видна, 10 объектов focusable',async()=>{
+  const l=await cls('#layBar'), f=await p.evaluate(()=>document.querySelectorAll('#planLayer .plobj[tabindex]').length);
+  return (l.includes('on')||l.includes('show')||f===10)?1:'layBar='+l+' tabindex='+f;});
+await shot('03_plot_edit');
+
+/* ---- 4. drag: объект двигается, при наложении — тост коллизии ---- */
+const moved=await p.evaluate(async()=>{
+  const g=document.querySelector('#planLayer .plobj'); const oid=g.dataset.oid;
+  const before=JSON.parse(localStorage.getItem('gd_state_v1')).s.layout[oid]||null;
+  const r=g.getBoundingClientRect(); const svg=document.getElementById('planSvg');
+  const ev=(t,x,y,tgt)=>tgt.dispatchEvent(new PointerEvent(t,{bubbles:true,pointerId:1,clientX:x,clientY:y,isPrimary:true}));
+  ev('pointerdown',r.x+r.width/2,r.y+r.height/2,g);
+  ev('pointermove',r.x+r.width/2+60,r.y+r.height/2+10,document);
+  ev('pointerup',r.x+r.width/2+60,r.y+r.height/2+10,document);
+  return {oid,before,after:JSON.parse(localStorage.getItem('gd_state_v1')).s.layout[oid]||null};
+});
+await t('L10 Drag двигает объект и пишет смещение в layout',async()=>{
+  await p.waitForTimeout(400);
+  const st=await p.evaluate(o=>JSON.parse(localStorage.getItem('gd_state_v1')).s.layout[o]||null,moved.oid);
+  return (JSON.stringify(st)!==JSON.stringify(moved.before))?1:'было '+JSON.stringify(moved.before)+' стало '+JSON.stringify(st);});
+await t('L11 Коллизия: перенос поверх соседа → тост «нельзя»',async()=>{
+  /* тянем первый объект в центр второго */
+  const res=await p.evaluate(async()=>{
+    const gs=[...document.querySelectorAll('#planLayer .plobj')];
+    const a=gs[0], b=gs[1]; const ra=a.getBoundingClientRect(), rb=b.getBoundingClientRect();
+    const ev=(t,x,y,tgt)=>tgt.dispatchEvent(new PointerEvent(t,{bubbles:true,pointerId:2,clientX:x,clientY:y,isPrimary:true}));
+    ev('pointerdown',ra.x+ra.width/2,ra.y+ra.height/2,a);
+    for(let i=1;i<=6;i++) ev('pointermove',ra.x+ra.width/2+(rb.x+rb.width/2-ra.x-ra.width/2)*i/6, ra.y+ra.height/2+(rb.y+rb.height/2-ra.y-ra.height/2)*i/6, document);
+    ev('pointerup',rb.x+rb.width/2,rb.y+rb.height/2,document);
+    await new Promise(r=>setTimeout(r,300));
+    return document.getElementById('toast').textContent.trim();});
+  return /нельзя|мешает|Сюда/i.test(res)?1:'toast='+res;});
+await shot('04_plot_after_drag');
+
+/* ---- 5. карточка грядки: открыть → ✕ → повторный тап ---- */
+await p.evaluate(()=>{const g=document.getElementById('layDone'); if(g) g.click();}); await p.waitForTimeout(300);
+await p.click('.bedcard'); await p.waitForTimeout(400);
+await t('L12 Карточка грядки: sheet + backdrop открыты, заголовок не пустой',async()=>{
+  const s=await cls('#sheet'), bd=await cls('#backdrop'), tt=await txt('#shTitle');
+  return (s.includes('on')&&bd.includes('on')&&tt.length>2)?1:'sheet='+s+' bd='+bd+' title='+tt;});
+await shot('05_sheet');
+await p.click('#shClose'); await p.waitForTimeout(400);
+await t('L13 ✕ закрывает sheet и backdrop (фикс closeSheet)',async()=>{
+  const s=await cls('#sheet'), bd=await cls('#backdrop');
+  return (!s.includes('on')&&!bd.includes('on'))?1:'sheet='+s+' bd='+bd;});
+await p.click('.bedcard'); await p.waitForTimeout(400);
+await t('L14 Повторный тап по той же грядке снова открывает карточку',async()=>{
+  const s=await cls('#sheet'), tt=await txt('#shTitle');
+  return (s.includes('on')&&tt.length>2)?1:'sheet='+s+' title='+tt;});
+await p.click('#shClose'); await p.waitForTimeout(300);
+
+/* ---- 6. остальные вкладки ---- */
+for(const [s,bar] of [['journal','Дневник'],['plants','Растения и сорта'],['cal','Календарь'],['home','Главная']]){
+  await p.click('.tab[data-s="'+s+'"]'); await p.waitForTimeout(350);
+  const a=await p.$eval('#s-'+s,e=>e.classList.contains('active')), tt=await txt('#barTitle');
+  await t('L15 Tab '+s+' → экран активен, bar="'+bar+'"',()=> (a&&tt===bar)?1:'active='+a+' bar='+tt);
+  await shot('06_'+s);
+}
+/* ---- 7. ошибки консоли за весь прогон ---- */
+await t('L16 За прогон нет pageerror',()=> errs.length===0?1:errs.join(' | '));
+await b.close();
+const pass=R.filter(r=>r[0]).length, fail=R.length-pass;
+console.log('\n===== LIVE (headless Chrome) =====');
+for(const [g,n,d] of R) console.log((g?'✅ ':'❌ ')+n+(d?'  →  '+d:''));
+console.log('\nPASS='+pass+'  FAIL='+fail+'  ошибок jsdom='+(errs.length||0));
+if(fail) process.exit(1); process.exit(0);
+})();

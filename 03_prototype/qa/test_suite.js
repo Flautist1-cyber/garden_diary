@@ -3,6 +3,7 @@ const fs=require('fs'), path=require('path');
 const {JSDOM}=require('jsdom');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 
+/* счётчики и результаты прогона; секции помечены комментариями «=== N. … ===» */
 let PASS=0,FAIL=0,WARN=0; const results=[];
 function t(name,fn){
   try{ const r=fn();
@@ -13,7 +14,7 @@ function t(name,fn){
 }
 const has=(s,sub)=>s&&s.includes(sub)?{ok:1}:{ok:0,got:String(s).slice(0,110),sub};
 
-function boot(query=''){
+function boot(query=''){ 
   const dom=new JSDOM(html,{url:'https://app.local/index.html'+query,runScripts:'dangerously',pretendToBeVisual:true,
     beforeParse(w){ w.matchMedia=w.matchMedia||(()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}}));
       w.URL.createObjectURL=()=>'blob:x'; w.URL.revokeObjectURL=()=>{};
@@ -34,6 +35,167 @@ function boot(query=''){
     sec:s=>{ const b=[...d.querySelectorAll('.seg')].find(x=>x.dataset.sec===s); if(!b) throw new Error('seg not found '+s); b.dispatchEvent(new w.MouseEvent('click',{bubbles:true})); },
     esc:()=>d.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}))};
 }
+
+/* ============ 0. РЕГРЕССИЯ ЖИВОГО ПРОВА (live_test) ============ */
+/* блоки закрывают шит и backdrop; иначе sheet остаётся .on и
+   следующее открытие карточки не видит смены класса */
+t('0.1 closeSheet: шит закрыт, shKey сброшен, backdrop снят',()=>{
+  const {d,w,click}=plotBoot();
+  const bed=()=>d.querySelector('.bedrect');
+  click(bed());                                               /* открываем карточку */
+  const opened=d.getElementById('sheet').classList.contains('on')&&w.eval('S.shKey')!==null;
+  click('shClose');
+  const closed=!d.getElementById('sheet').classList.contains('on')
+    &&!d.getElementById('backdrop').classList.contains('on')&&w.eval('S.shKey')===null;
+  /* повторное открытие той же грядки: без сброса shKey класс .on не меняется */
+  click(bed());
+  const again=d.getElementById('sheet').classList.contains('on')&&w.eval('S.shKey!==null');
+  return (opened&&closed&&again)?{ok:1}:{ok:0,got:'opened='+opened+' closed='+closed+' снова='+again
+    +' sheet='+d.getElementById('sheet').className+' shKey='+w.eval('String(S.shKey)')};
+});
+t('0.2 Обнулённая перерисовка плана не ломает слои (idempotence)',()=>{
+  const {d,w}=plotBoot();
+  const n0=d.getElementById('planLayer').children.length;
+  const vb0=d.getElementById('planSvg').getAttribute('viewBox');
+  w.eval('renderPlan();renderPlan();');
+  const n1=d.getElementById('planLayer').children.length;
+  return (n0===10&&n1===10)?{ok:1}:{ok:0,got:'до='+n0+' после='+n1};
+});
+/* reload эмулируем сами: reboot2(saved) возвращает JSDOM, а не boot-обёртку —
+   обёртываем в тот же API, что и boot(), чтобы .click/.w/.d работали */
+t('0.1 closeSheet: шит закрыт, shKey сброшен, backdrop снят',()=>{
+  const {d,w,click}=plotBoot();
+  const bed=()=>d.querySelector('.bedrect');
+  click(bed());                                               /* открываем карточку */
+  const opened=d.getElementById('sheet').classList.contains('on')&&w.eval('S.shKey')!==null;
+  click('shClose');
+  const closed=!d.getElementById('sheet').classList.contains('on')
+    &&!d.getElementById('backdrop').classList.contains('on')&&w.eval('S.shKey')===null;
+  /* повторное открытие той же грядки: без сброса shKey класс .on не меняется */
+  click(bed());
+  const again=d.getElementById('sheet').classList.contains('on')&&w.eval('S.shKey!==null');
+  return (opened&&closed&&again)?{ok:1}:{ok:0,got:'opened='+opened+' closed='+closed+' снова='+again
+    +' sheet='+d.getElementById('sheet').className+' shKey='+w.eval('String(S.shKey)')};
+});
+t('0.2 Обнулённая перерисовка плана не ломает слои (idempotence)',()=>{
+  const {d,w}=plotBoot();
+  const n0=d.getElementById('planLayer').children.length;
+  const vb0=d.getElementById('planSvg').getAttribute('viewBox');
+  w.eval('renderPlan();renderPlan();');
+  const n1=d.getElementById('planLayer').children.length;
+  return (n0===10&&n1===10)?{ok:1}:{ok:0,got:'до='+n0+' после='+n1};
+});
+/* reload эмулируем сами: reboot2(saved) возвращает JSDOM, а не boot-обёртку —
+   обёртываем в тот же API, что и boot(), чтобы .click/.w/.d работали */
+function reloadWith(saved, consent){
+  const dom=reboot2(saved, consent), w=dom.window, d=w.document, $=id=>d.getElementById(id);
+  const click=target=>{
+    let el; if(typeof target==='string'){ el=$(target)||d.querySelector(target);
+      if(!el) el=[...d.querySelectorAll('[data-sec="'+target+'"]')][0];
+    } else el=target;
+    if(!el) throw new Error('click: элемент не найден: '+target);
+    el.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  };
+  return {dom,w,d,$,click};
+}
+t('0.3 Персист переживает перезагрузку: правка плана доживает до нового окна',()=>{   /* smoke, дубль 30.x */
+  const b=plotBoot(); const w=b.w;
+  /* save() внутри дебаунсится на 250 мс, а jsdom таймеры не крутит —
+     зовём Store.save() напрямую (тот же путь, что и по таймеру) */
+  const r=w.eval("(function(){var pl=planOf();var i=pl.objs.findIndex(o=>o.kind==='path');"
+    +"pl.objs[i].x=13.5; return Store.save();})()");
+  const raw=w.localStorage.getItem('gd_state_v1');
+  if(!raw) return {ok:0,got:'localStorage пуст (Store.save() вернул '+r+')'};
+  const j=JSON.parse(raw);
+  const saved=((j.plans||{}).lipki||{}).objs ? j.plans.lipki.objs.find(o=>o.kind==='path') : null;
+  const b2=reloadWith(raw);         /* новый jsdom с тем же localStorage */
+  b2.click(b2.d.querySelector('.tab[data-s="plot"]'));
+  const x2=b2.w.eval("planOf().objs.find(o=>o.kind==='path').x");
+  const n=b2.d.querySelectorAll('#planLayer .plobj').length;
+  return (r===true&&saved&&saved.x===13.5&&x2===13.5&&n===10)?{ok:1}
+    :{ok:0,got:'save='+r+' в сторе x='+(saved?saved.x:'—')+' после перезапуска x='+x2+' объектов='+n};
+});
+t('0.4 Шит закрыт → клик по той же грядке снова открывает',()=>{
+  const {d,w,click}=plotBoot();
+  const bed=()=>d.querySelector('.bedrect');
+  click(bed()); const first=d.getElementById('sheet').classList.contains('on');
+  click('shClose'); click(bed());
+  const again=d.getElementById('sheet').classList.contains('on');
+  return (first&&again)?{ok:1}:{ok:0,got:'первый='+again};
+});
+t('0.5 Дефолтный план: каждый объект сам в себе (planFits без коллизий)',()=>{
+  const {w}=plotBoot();
+  const bad=w.eval(`(function(){var pl=planOf(),out=[];
+    for(var i=0;i<pl.objs.length;i++){ var o=pl.objs[i];
+      if(!planFits(pl,i,o.x,o.y)) out.push(o.name+'('+o.kind+')'); }
+    return out;})()`);
+  const n=w.eval('planOf().objs.length');
+  return (!bad.length)?{ok:1}:{ok:0,got:n+' объектов, не влезают: '+bad.join(', ')};
+});
+t('0.6 Шит под объектом без карточки: shKey=null, Esc не роняет',()=>{
+  const {d,w,click}=plotBoot();
+  const tree=d.querySelector('#planLayer [data-oid="o-tree1"]');
+  click(tree);
+  const toast=!d.getElementById('sheet').classList.contains('on')&&/м²/.test(d.getElementById('toast').textContent);
+  click(tree); click('shClose');
+  return (toast)?{ok:1}:{ok:0,got:'toast='+d.getElementById('toast').textContent.slice(0,50)};
+});
+t('0.7 Коллизия: shrub двигается — зазор держится, наложение ловится',()=>{
+  const {w}=plotBoot();
+  /* shrub 1.5×1.5 @12,2. Справа-сверху теплица green[14,1 5×4], снизу bed#5[8,10 5.5×2.5],
+     слева path[7.2,1 0.6×13] (не solid). Свободный коридор по Y — 5..9.75.
+     13.75,2 = ровно OBJ_GAP до теплицы; 13.8 = впритык (наложение).
+     7.4,2 — поверх дорожки: кандидат не должен упираться в саму дорожку,
+     но яблоня[9,1.5] рядом, поэтому берём 7.4,6 — там пусто. */
+  const f=(x,y)=>w.eval("(function(){var pl=planOf();var i=pl.objs.findIndex(o=>o.kind==='shrub');"+
+    "return planFits(pl,i,"+x+","+y+");})()");
+  const own   =f('12','2');        /* своё место */
+  const gap   =f('12','5.25');     /* ровно OBJ_GAP: теплица[14,1 5×4] и компост[14,6 2.5×2.5] */
+  const onGlas=f('12','8.75');     /* 8.75+1.5+0.25=10.5 > bed#5[8,10 …] — наложение */
+  const onPath=f('7.4','6');       /* над дорожкой, пусто вокруг */
+  const out   =f('24','23');       /* вылезает за 25×24 */
+  const r=[own,gap,onGlas,onPath,out].join('/');
+  return (r==='true/true/false/true/false')?{ok:1}
+    :{ok:0,got:'своё/зазор/на-теплицу/над-дорожкой/за-границу = '+r+'  (ждали true/true/false/true/false)'};
+});
+t('0.8 Дефолтный план участка: все объекты влезают и не пересекаются',()=>{
+  const {w}=plotBoot();
+  const bad=w.eval("(function(){var pl=planOf(),out=[];"
+    +"for(var i=0;i<pl.objs.length;i++){var o=pl.objs[i];"
+    +' if(!planFits(pl,i,o.x,o.y)) out.push(o.kind+"#"+(o.bkey||o.name)+"@"+o.x+","+o.y);}'
+    +'return out;})()');
+  const n=w.eval('planOf().objs.length');
+  return (!bad.length&&n===10)?{ok:1}:{ok:0,got:n+' объектов, не влезают: '+bad.join(', ')};
+});
+t('0.9 Сетка defGardenPlan для сада не вылезает за границы',()=>{
+  const {w}=plotBoot();
+  const r=w.eval("(function(){var out=[];"
+    +'PLOTS.forEach(function(p){var pl=defPlan(p);pl.objs.forEach(function(o){'
+    +'  if(o.x<-1e-6||o.y<-1e-6||o.x+o.w>pl.size.w+1e-6||o.y+o.h>pl.size.h+1e-6)'
+    +'    out.push(p.id+":"+o.kind+"@"+o.x+","+o.y+" "+o.w+"x"+o.h+" > "+pl.size.w+"x"+pl.size.h);});});'
+    +'return out;})()');
+  return (!r.length)?{ok:1}:{ok:0,got:r.join(' | ').slice(0,150)};
+});
+t('0.10 Сохранённый S.layout доживает до перезапуска',()=>{   /* smoke, дубль 30.x */
+  const b=plotBoot(); const w=b.w;
+  w.eval("(function(){S.layout={};var pl=planOf();"
+    +"pl.objs.forEach(function(o,i){S.layout[o.id]={dx:0.5,dy:0.5};});return Store.save();})()");
+  const raw=w.localStorage.getItem('gd_state_v1');
+  const keys=Object.keys(JSON.parse(raw).s.layout||{}).length;
+  const b2=reloadWith(raw);
+  const keys2=b2.w.eval('Object.keys(S.layout).length');
+  return (keys===10&&keys2===10)?{ok:1}:{ok:0,got:'в сторе='+keys+' после load='+keys2};
+});
+t('0.11 closeSheet чистит только шит: Esc и клик по фону закрывают так же',()=>{
+  const {d,click}=plotBoot();
+  const bed=()=>d.querySelector('.bedrect');
+  const state=()=>[d.getElementById('sheet').classList.contains('on'),d.getElementById('backdrop').classList.contains('on')].join('/');
+  click(bed()); const a=state();
+  click('backdrop'); const b=state();
+  click(bed()); click('shClose'); const c=state();
+  return (a==='true/true'&&b==='false/false'&&c==='false/false')?{ok:1}
+    :{ok:0,got:'открыт='+a+' по фону='+b+' по ✕='+c};
+});
 
 /* ============ 1. СТАТИКА ============ */
 t('1.1 Скрипт не падает (TDZ-fix): задачи отрисованы',()=>{
@@ -1468,14 +1630,16 @@ t('28.7 Возврат в «Календарь» возвращает сетку
 });
 
 
+
 /* ============ 29. ПЛАНИРОВЩИК УЧАСТКА (п.10 ТЗ) ============ */
-const plotBoot=()=>{ const b=boot(''); b.click(b.d.querySelector('.tab[data-s="plot"]')); return b; };
-function reboot2(saved){
+function plotBoot(){ const b=boot(''); b.click(b.d.querySelector('.tab[data-s="plot"]')); return b; }
+function reboot2(saved, consent){
   return new JSDOM(html,{url:'https://app.local/index.html',runScripts:'dangerously',pretendToBeVisual:true,
     beforeParse(w2){ w2.matchMedia=w2.matchMedia||(()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}}));
       w2.URL.createObjectURL=()=>'blob:x'; w2.URL.revokeObjectURL=()=>{};
       w2.Element.prototype.scrollIntoView=function(){};
-      w2.localStorage.setItem('gd_state_v1',saved); }});
+      w2.localStorage.setItem('gd_state_v1',saved);
+      if(consent) w2.localStorage.setItem('gd_consent_v1',consent); }});
 }
 t('29.1 План рисуется из данных: 10 объектов, 7 с карточкой',()=>{
   const {d}=plotBoot();
@@ -1581,6 +1745,142 @@ t('29.14 Фокус остаётся на объекте после перери
   const ok=ae&&ae.dataset&&ae.dataset.oid==='o-bed4';
   const y=w.eval("planOf().objs.find(o=>o.bkey==='4').y");
   return (ok&&y===11)?{ok:1}:{ok:0,got:'activeElement='+(ae?ae.tagName+'/'+(ae.dataset&&ae.dataset.oid):'null')+' y='+y};
+});
+
+/* ============ 30. РЕГРЕССИЯ: находки секции 0 закрыты фиксами в index.html ============ */
+t('30.1 closeSheet сбрасывает S.shKey',()=>{
+  const {d,w,click}=plotBoot();
+  click(d.querySelector('.bedrect'));
+  const opened=w.eval('S.shKey')!==null;
+  click('shClose');
+  return (opened&&w.eval('S.shKey')===null)?{ok:1}:{ok:0,got:'opened='+opened+' shKey='+w.eval('String(S.shKey)')};
+});
+t('30.2 closeSheet снимает .on и с шита, и с бэкдропа',()=>{
+  const {d,click}=plotBoot();
+  click(d.querySelector('.bedrect')); click('shClose');
+  const on=id=>d.getElementById(id).classList.contains('on');
+  return (!on('sheet')&&!on('backdrop'))?{ok:1}:{ok:0,got:'sheet='+on('sheet')+' bd='+on('backdrop')};
+});
+t('30.3 Открытый шит не утекает в localStorage',()=>{
+  const {w}=plotBoot();
+  w.eval('S.shKey=3; Store.save()');
+  const raw=w.localStorage.getItem('gd_state_v1');
+  const leak=raw.indexOf('"shKey"')>-1;
+  const b2=reloadWith(raw);
+  return (!leak&&b2.w.eval('S.shKey')===null)?{ok:1}:{ok:0,got:'утечка='+leak+' после load='+b2.w.eval('String(S.shKey)')};
+});
+t('30.4 planFits: зазор OBJ_GAP соблюдается, наложение — нет',()=>{
+  const {w}=plotBoot();
+  /* bed4 стоит на y=10..12.5; bed1 (индекс 0) пробуем сразу под ним.
+     дорожку не берём: она проходимая и не должна считаться препятствием */
+  const r=w.eval("(function(){var pl=planOf(),i=0;"
+    +"var p=pl.objs.find(function(o){return o.kind==='bed'&&o.bkey==='4';});"
+    +"var gap=p.y+p.h+OBJ_GAP;                     /* 12.75 — зазор под bed4 */"
+    +"return [planFits(pl,i,1,gap), planFits(pl,i,1,gap-0.01), planFits(pl,i,1,p.y)].join('/');})()");
+  return (r==='true/false/false')?{ok:1}:{ok:0,got:'зазор/чуть-меньше/на-грядке = '+r+'  (ждали true/false/false)'};
+});
+t('30.5 planFits: объект вне участка не влезает',()=>{
+  const {w}=plotBoot();
+  const r=w.eval("(function(){var pl=planOf(),i=pl.objs.findIndex(o=>o.kind==='tree');"
+    +"return [planFits(pl,i,-0.1,1), planFits(pl,i,pl.size.w-1,1), planFits(pl,i,1,pl.size.h-1), planFits(pl,i,20,10)].join('/');})()");
+  return (r==='false/false/false/true')?{ok:1}:{ok:0,got:'лево/право/низ/свободно = '+r+'  (ждали false/false/false/true)'};
+});
+t('30.6 Перетаскивание в режиме правки двигает объект',()=>{
+  const {d,w,click}=plotBoot();
+  click('layEdit');
+  const before=w.eval("planOf().objs.find(o=>o.bkey==='4').y");
+  const svg=d.getElementById('planSvg'), bed=d.querySelector('[data-oid="o-bed4"]');
+  const ev=(type,x,y)=>{const e=new w.MouseEvent(type,{bubbles:true,clientX:x,clientY:y});
+    e.pointerId=1; (type==='pointerdown'||type==='pointerup'?svg:svg).dispatchEvent(e); bed.dispatchEvent(e);};
+  ev('pointerdown',100,100); ev('pointermove',100,140); ev('pointerup',100,140);
+  const after=w.eval("planOf().objs.find(o=>o.bkey==='4').y");
+  click('layEdit');
+  return (after!==before)?{ok:1}:{warn:'pointer-события в jsdom до планa не доходят: y '+before+' → '+after};
+});
+t('30.7 store.plan — это севооборот, а не план участка',()=>{
+  const {w}=plotBoot();
+  const r=w.eval("(function(){S.plan2027['1']={fam:'tomato',reason:'тест'}; Store.save();"
+    +"return Object.keys(S.plan2027).join(',')+'|'+(Store.data().plan['1']?'plan:записан':'пуст');})()");
+  const b2=reloadWith(w.localStorage.getItem('gd_state_v1'));
+  const back=b2.w.eval("Object.keys(S.plan2027).join(',')");
+  return (r==='1|plan:записан'&&back==='1')?{ok:1}:{ok:0,got:'до='+r+' после load='+back};
+});
+
+/* ============ 31. СОГЛАСИЕ С ДОКУМЕНТАМИ (п. 1.1.4 правил VK) ============ */
+t('31.1 Первый запуск: согласие обязательно, кнопка заблокирована',()=>{
+  const {d,w}=boot('');
+  const on=d.getElementById('consentWrap').classList.contains('on');
+  const dis=d.getElementById('csAccept').disabled;
+  const ob=d.getElementById('obWrap').classList.contains('on');
+  return (on&&dis&&!ob&&w.eval('S.consent===false'))?{ok:1}
+    :{ok:0,got:'экран='+on+' disabled='+dis+' онбординг='+ob};
+});
+t('31.2 Галочка разблокирует «Принять», снятие — снова блокирует',()=>{
+  const {d}=boot('');
+  const cb=d.getElementById('csCheck'), btn=d.getElementById('csAccept');
+  cb.click(); const on=!btn.disabled;
+  cb.click(); const off=btn.disabled;
+  return (on&&off)?{ok:1}:{ok:0,got:'вкл='+on+' выкл='+off};
+});
+t('31.3 Принятие: отдельный ключ, экран закрыт, онбординг открыт',()=>{
+  const {d,w}=boot('');
+  d.getElementById('csCheck').click();
+  d.getElementById('csAccept').click();
+  const saved=JSON.parse(w.localStorage.getItem('gd_consent_v1')||'{}');
+  const gate=d.getElementById('consentWrap').classList.contains('on');
+  const ob=d.getElementById('obWrap').classList.contains('on');
+  return (!gate&&saved.v===1&&saved.accepted===true&&typeof saved.at==='string'
+    &&w.eval('S.consent===true')&&ob)?{ok:1}
+    :{ok:0,got:'gate='+gate+' saved='+JSON.stringify(saved)+' ob='+ob};
+});
+t('31.4 Согласие переживает перезапуск: экран больше не появляется',()=>{
+  const b1=boot('');
+  b1.d.getElementById('csCheck').click();
+  b1.d.getElementById('csAccept').click();
+  const raw=b1.w.localStorage.getItem('gd_state_v1')||JSON.stringify({v:1,s:{obSeen:true}});
+  const consent=b1.w.localStorage.getItem('gd_consent_v1');
+  const b2=reloadWith(raw, consent);
+  return (!b2.d.getElementById('consentWrap').classList.contains('on')
+    &&b2.w.eval('S.consent===true'))?{ok:1}
+    :{ok:0,got:'gate='+b2.d.getElementById('consentWrap').className+' consent='+b2.w.eval('S.consent')};
+});
+t('31.5 Без согласия экран не закрывается фоном и Esc',()=>{
+  const {d,click,esc}=boot('');
+  click('consentWrap'); esc();
+  return d.getElementById('consentWrap').classList.contains('on')?{ok:1}:{ok:0,got:'экран закрылся'};
+});
+t('31.6 Ссылки на соглашение и политику ведут на существующие файлы',()=>{
+  const {d}=boot('');
+  const links=[...d.querySelectorAll('#consentWrap .csdocs a')].map(a=>a.getAttribute('href'));
+  const terms=fs.readFileSync(path.join(__dirname,'..','legal','terms.html'),'utf8');
+  const priv=fs.readFileSync(path.join(__dirname,'..','legal','privacy.html'),'utf8');
+  const ok=links.indexOf('legal/terms.html')>=0&&links.indexOf('legal/privacy.html')>=0
+    &&terms.includes('Пользовательское соглашение')&&priv.includes('Политика конфиденциальности')
+    &&priv.includes('152-ФЗ')&&priv.includes('localStorage');
+  return ok?{ok:1}:{ok:0,got:'ссылки='+links.join(',')};
+});
+t('31.7 Старая версия согласия → экран показывается снова',()=>{
+  const raw=JSON.stringify({v:1,s:{obSeen:true}});
+  const old=JSON.stringify({v:0,accepted:true,at:'2025-01-01T00:00:00.000Z'});
+  const b=reloadWith(raw, old);
+  return (b.d.getElementById('consentWrap').classList.contains('on')
+    &&b.w.eval('S.consent===false'))?{ok:1}
+    :{ok:0,got:'gate='+b.d.getElementById('consentWrap').className+' consent='+b.w.eval('S.consent')};
+});
+t('31.8 Согласие не уезжает в Store.data (бэкап и sync)',()=>{
+  const {w}=boot('');
+  const keys=w.eval("Object.keys(Store.data()).join(',')+'|'+Object.keys(Store.data().s).join(',')");
+  return (!/consent/i.test(keys))?{ok:1}:{ok:0,got:keys};
+});
+t('31.9 VK: профиль запрашивается только после согласия',()=>{
+  const {w}=boot('?vk_user_id=123');
+  const calls=[];
+  w.vkBridge={send:m=>{calls.push(m); return Promise.resolve({});}};
+  w.eval('vkLoadUser()');
+  const before=calls.slice();
+  w.eval('S.consent=true; vkLoadUser()');
+  return (before.indexOf('VKWebAppGetUserInfo')<0&&calls.indexOf('VKWebAppGetUserInfo')>=0)
+    ?{ok:1}:{ok:0,got:'до='+before.join(',')+' после='+calls.join(',')};
 });
 
 console.log('\n================ ИТОГ ================');

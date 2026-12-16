@@ -11,11 +11,17 @@
 </head>
 <body>
 <script>
-  /* чистый первый экран для скриншотов: гасим онбординг до загрузки приложения */
-  try{ localStorage.setItem('gd_state_v1', JSON.stringify({v:1, s:{obSeen:true}})); }catch(e){}
+  /* чистый первый экран для скриншотов: гасим онбординг до загрузки приложения.
+     ?consent=1 — наоборот, показывает экран согласия для отдельного кадра. */
   var q=new URLSearchParams(location.search);
+  var consent=q.get('consent')==='1';
+  try{
+    localStorage.setItem('gd_state_v1', JSON.stringify({v:1, s:{obSeen:true}}));
+    if(consent) localStorage.removeItem('gd_consent_v1');
+    else localStorage.setItem('gd_consent_v1', JSON.stringify({v:1, accepted:true, at:'2026-12-16T00:00:00.000Z'}));
+  }catch(e){}
   var f=document.createElement('iframe');
-  f.src='index.html?embed=1&tab='+(q.get('tab')||'home');
+  f.src='index.html?embed=1&tab='+(q.get('tab')||'home')+(consent?'&consent=1':'');
   document.body.appendChild(f);
 </script>
 </body>

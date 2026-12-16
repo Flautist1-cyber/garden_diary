@@ -3,10 +3,12 @@
    Навигация: network-first (свежий index.html, офлайн — кэш).
    Статика: cache-first. Офлайн-фолбэк — index.html из кэша.
    ===================================================== */
-const CACHE = 'gd-cache-v6';
+const CACHE = 'gd-cache-v7';
 const ASSETS = [
   './',
   './index.html',
+  './legal/terms.html',
+  './legal/privacy.html',
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
