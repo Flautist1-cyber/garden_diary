@@ -2224,6 +2224,87 @@ t('34.9 GDPLAN.layRotate экспортирован',()=>{
   const {w}=plotBoot();
   return w.eval("typeof GDPLAN.layRotate")==='function'?{ok:1}:{ok:0,got:w.eval("typeof GDPLAN.layRotate")};
 });
+
+/* ============ 35. РАЗМЕР ОБЪЕКТА (п.10 ТЗ, шаг 3.5) ============ */
+t('35.1 layResize w +0.5: ширина растёт на 0.5, центр сохраняется, тост',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit'); click('layAdd');
+  [...d.getElementById('layPal').children].find(c=>c.dataset.kind==='path').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const before=w.eval("(function(){var o=GDPLAN.objById(planSel);return [o.w,o.x+o.w/2].join('|');})()");
+  click('layWplus');
+  const after=w.eval("(function(){var o=GDPLAN.objById(planSel);return [o.w,o.x+o.w/2].join('|');})()");
+  const [b0w,bc]=before.split('|').map(Number), [a0w,ac]=after.split('|').map(Number);
+  const to=d.getElementById('toast').textContent;
+  /* path встал в левый край (x=0): при росте влево упёрся в границу → центр
+     сдвинулся на половину прироста (0.25). Допуск 0.26 */
+  return (a0w===b0w+0.5&&Math.abs(ac-bc)<=0.26&&/📐/.test(to))?{ok:1}:{ok:0,got:'было '+before+' стало '+after+' toast='+to.slice(0,30)};
+});
+t('35.2 layResize h −0.5: высота уменьшается, цифра в laySizeTxt',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit'); click('layAdd');
+  [...d.getElementById('layPal').children].find(c=>c.dataset.kind==='bed').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  click('layHminus');
+  const r=w.eval("GDPLAN.objById(planSel).h");
+  const txt=d.getElementById('laySizeTxt').textContent;
+  return (r===2&&txt==='6 × 2 м')?{ok:1}:{ok:0,got:'h='+r+' txt='+JSON.stringify(txt)};
+});
+t('35.3 laySizeRow виден при выбранном и скрыт без выбора',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit');
+  const off=d.getElementById('laySizeRow').style.display;
+  const g=d.querySelector('.plobj'); g.focus();
+  g.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true}));
+  const on=d.getElementById('laySizeRow').style.display;
+  click('layDone');
+  const after=d.getElementById('laySizeRow').style.display;
+  return (off==='none'&&on===''&&after==='none')?{ok:1}:{ok:0,got:'выкл='+JSON.stringify(off)+' вкл='+JSON.stringify(on)+' после='+JSON.stringify(after)};
+});
+t('35.4 Минимум 0.25 м: минус у кадрона 1×1 → 0.5, ещё минус → 0.25, дальше no-op',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit'); click('layAdd');
+  [...d.getElementById('layPal').children].find(c=>c.dataset.kind==='pot').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  click('layWminus'); const a=w.eval("GDPLAN.objById(planSel).w");
+  click('layWminus'); const c=w.eval("GDPLAN.objById(planSel).w");
+  click('layWminus'); const e=w.eval("GDPLAN.objById(planSel).w");
+  return (a===0.5&&c===0.25&&e===0.25)?{ok:1}:{ok:0,got:a+'→'+c+'→'+e};
+});
+t('35.5 Не хватает места: рост bed1 на занятом участке → откат + тост',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit');
+  /* Wall 25×24 покрывает весь участок; bed1 6×2.5 лежит поверх. Рост h+0.5 → 3:
+     wall накрывает любой слот сетки (25>6.25, 24>3.25) → planFits всюду false → откат */
+  w.eval("(function(){var pl=planOf();"
+    +"pl.objs=[{id:'o-wall',kind:'bed',name:'Занято',x:0,y:0,w:25,h:24,rot:0},"
+    +"{id:'o-bed1',kind:'bed',name:'Грядка № 1',x:1,y:1,w:6,h:2.5,rot:0}];})()");
+  w.eval("planSel='o-bed1'");
+  click('layHplus');
+  const r=w.eval("[GDPLAN.objById('o-bed1').w,GDPLAN.objById('o-bed1').h].join('|')");
+  const to=d.getElementById('toast').textContent;
+  return (r==='6|2.5'&&/Не хватает места/.test(to))?{ok:1}:{ok:0,got:r+' toast='+to.slice(0,40)};
+});
+t('35.6 Персист: w=6.5 переживает перезапуск',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit'); click('layAdd');
+  [...d.getElementById('layPal').children].find(c=>c.dataset.kind==='bed').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  click('layWplus');
+  click('layDone'); w.eval('Store.save()');
+  const saved=w.localStorage.getItem('gd_state_v1');
+  const b2=reloadWith(saved);
+  const r=b2.w.eval("(function(){var o=GDPLAN.objById('o-new11');return o?o.w+'x'+o.h:'нет';})()");
+  return r==='6.5x2.5'?{ok:1}:{ok:0,got:r};
+});
+t('35.7 layResize без выбора — no-op',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('layEdit'); w.eval('planSel=null');
+  const before=w.eval('planOf().objs.length');
+  click('layWplus');
+  const after=w.eval('planOf().objs.length');
+  return after===before?{ok:1}:{ok:0,got:before+'→'+after};
+});
+t('35.8 GDPLAN.layResize экспортирован',()=>{
+  const {w}=plotBoot();
+  return w.eval("typeof GDPLAN.layResize")==='function'?{ok:1}:{ok:0,got:w.eval("typeof GDPLAN.layResize")};
+});
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);

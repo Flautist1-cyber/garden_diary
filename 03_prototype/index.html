@@ -561,6 +561,10 @@ window.__gdErrs=[];
   .laydel{display:flex; gap:8px; margin:0 0 10px}
   .laydel .sbtn{flex:none; width:auto; border-color:#e4b6b6; color:#a04848}
   .laydel .sbtn#layRot{border-color:#b9cfe4; color:#2e6b8f}
+  /* 📐 размер выбранного (шаг 3.5) */
+  .laysize{display:flex; align-items:center; gap:6px; margin:0 0 10px; padding:8px 10px; border:1px dashed var(--line); border-radius:14px; background:#fbfdf8}
+  .laysize .lsz{font-size:12px; font-weight:700; color:var(--ink); margin-right:auto; white-space:nowrap}
+  .laysize .sbtn{flex:none; width:auto; padding:6px 10px; font-size:12px}
   .plan.edit{outline:2px dashed #b9c4b4; outline-offset:4px; border-radius:12px}
   .plan .plobj{cursor:pointer}
   .plan.edit .plobj{cursor:grab}
@@ -858,6 +862,14 @@ window.__gdErrs=[];
       <div class="laydel" id="layDelRow" style="display:none">
         <button class="sbtn" id="layRot" style="display:none">↻ Повернуть</button>
         <button class="sbtn" id="layDel">🗑 Удалить объект</button>
+      </div>
+      <!-- 📐 шаг 3.5: размер выбранного объекта: −/＋ по 0.5 м + цифры -->
+      <div class="laysize" id="laySizeRow" style="display:none" role="group" aria-label="Размер объекта">
+        <span class="lsz" id="laySizeTxt">6 × 2,5 м</span>
+        <button class="sbtn" id="layWminus" title="Уменьшить ширину">− ш</button>
+        <button class="sbtn" id="layWplus" title="Увеличить ширину">+ ш</button>
+        <button class="sbtn" id="layHminus" title="Уменьшить высоту">− в</button>
+        <button class="sbtn" id="layHplus" title="Увеличить высоту">+ в</button>
       </div>
       <div class="plan">
 <svg id="planSvg" viewBox="0 0 425 408" role="group" aria-label="План участка">
@@ -2741,11 +2753,39 @@ function laySel(id){
   const layer=$('planLayer'); if(!layer) return;
   layer.querySelectorAll('.plobj.sel').forEach(x=>x.classList.remove('sel'));
   if(id){ const g=layer.querySelector('[data-oid="'+id+'"]'); if(g) g.classList.add('sel'); }
-  /* 🗑+↻ видны только в режиме правки и при выбранном объекте (↻ — для не-квадратных) */
+  /* 🗑+↻+📐 видны только в режиме правки и при выбранном объекте (↻ — для не-квадратных) */
   const row=$('layDelRow'), o=objById(id);
   if(row) row.style.display=(S.layEdit&&id)?'':'none';
   const rb=$('layRot');
   if(rb) rb.style.display=(o&&o.w!==o.h)?'':'none';
+  const sz=$('laySizeRow'), st=$('laySizeTxt');
+  if(sz) sz.style.display=(S.layEdit&&o)?'':'none';
+  if(st&&o) st.textContent=fmtM(o.w)+' × '+fmtM(o.h)+' м';
+}
+/* ---- шаг 3.5: размер выбранного объекта (±0.5 м, планFits, откат) ---- */
+function layResize(dim,delta){
+  const o=objById(planSel); if(!o) return;
+  const pl=planOf(), i=pl.objs.indexOf(o); if(i<0) return;
+  const was={w:o.w, h:o.h, x:o.x, y:o.y};
+  let nw=dim==='w'?+(o.w+delta).toFixed(2):o.w;
+  let nh=dim==='h'?+(o.h+delta).toFixed(2):o.h;
+  nw=Math.max(OBJ_GAP,ncl(nw,OBJ_GAP,pl.size.w));
+  nh=Math.max(OBJ_GAP,ncl(nh,OBJ_GAP,pl.size.h));
+  if(nw===o.w&&nh===o.h) return;
+  /* центр сохраняем: bbox растёт/сжимается в обе стороны от центра */
+  const b=objBox(o), cx=b.x+b.w/2, cy=b.y+b.h/2;
+  const nx=cx-nw/2, ny=cy-nh/2;
+  o.w=nw; o.h=nh; o.x=nx; o.y=ny;
+  let fits=planFits(pl,i,nx,ny);
+  if(!fits){
+    let found=null;
+    for(let y=0;y+nh<=pl.size.h+1e-6&&!found;y+=OBJ_SNAP)
+      for(let x=0;x+nw<=pl.size.w+1e-6;x+=OBJ_SNAP){ if(planFits(pl,i,x,y)){ found={x:x,y:y}; break; } }
+    if(found){ o.x=found.x; o.y=found.y; fits=true; }
+  }
+  if(!fits){ o.w=was.w; o.h=was.h; o.x=was.x; o.y=was.y; layApply(); laySel(o.id); toast('↩ Не хватает места для '+fmtM(nw)+' × '+fmtM(nh)+' м'); return; }
+  layoutSync(o.id); layApply(); laySel(o.id); save();
+  toast('📐 '+(o.name||k0(o))+': '+fmtM(o.w)+' × '+fmtM(o.h)+' м');
 }
 /* ---- шаг 3.3: добавить объект из палитры ---- */
 let layPalOpen=false;
@@ -2927,6 +2967,11 @@ $('layPal')&&$('layPal').addEventListener('click',e=>{
 });
 $('layDel').addEventListener('click',layDelSel);
 $('layRot').addEventListener('click',layRotate);
+/* 📐 размер: −/＋ по 0.5 м на ширину и высоту */
+$('layWminus').addEventListener('click',()=>layResize('w',-0.5));
+$('layWplus').addEventListener('click',()=>layResize('w',0.5));
+$('layHminus').addEventListener('click',()=>layResize('h',-0.5));
+$('layHplus').addEventListener('click',()=>layResize('h',0.5));
 $('layDone').addEventListener('click',()=>{
   S.layEdit=false; planSel=null; layMode();
   layoutSyncPlans();   /* все смещения → S.layout: переживут перезапуск */
@@ -2940,7 +2985,7 @@ $('layReset').addEventListener('click',()=>{
   S.layout={}; planSel=null; layPalClose(); layApply(); laySel(null); save();
   toast('↩ Схема вернулась к исходной');
 });
-window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE,objById,layoutSync,layoutSyncPlans,layoutKey,layoutPx,planSize,defPotPlan,defGardenPlan,layAdd,layDelSel,laySel,layRotate,OBJ_GAP};
+window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE,objById,layoutSync,layoutSyncPlans,layoutKey,layoutPx,planSize,defPotPlan,defGardenPlan,layAdd,layDelSel,laySel,layRotate,layResize,OBJ_GAP};
 
 document.querySelectorAll('.bedcard').forEach(c=>c.addEventListener('click',()=>openSheet(c.dataset.bedkey)));
 $('shClose').addEventListener('click',closeSheet);

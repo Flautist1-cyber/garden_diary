@@ -113,6 +113,15 @@ await t('L10d ↻ Поворот: bed1 rot=90, габариты objBox, SVG rota
   });
   const [rot,w,h,hasRot]=r.split('|');
   return (rot==='90'&&+w===2.5&&+h===6&&hasRot==='true')?1:'r='+r;});
+await t('L10e 📐 Размер: + ш у bed1 → ширина +0.5, цифра в laySizeTxt',async()=>{
+  /* laySel рисует рамку, но planSel не ставит (тот же фикс, что в layAdd):
+     ставим выбор через laySel+eval, потом клик «+ ш» → 6.5×2.5 */
+  await p.evaluate(()=>{window.eval("planSel='o-bed1'"); window.GDPLAN.laySel('o-bed1');});
+  await p.waitForTimeout(200);
+  const sz0=await p.evaluate(()=>document.getElementById('laySizeRow').style.display);
+  await p.click('#layWplus'); await p.waitForTimeout(300);
+  const r=await p.evaluate(()=>{const o=GDPLAN.objById('o-bed1');return [o.w,o.h,document.getElementById('laySizeTxt').textContent].join('|');});
+  return (sz0!=='none'&&r==='6.5|2.5|6,5 × 2,5 м')?1:'row='+sz0+' r='+r;});
 await t('L11 Коллизия: перенос поверх соседа → тост «нельзя»',async()=>{
   /* bed1 (2,1) тянем к центру bed2 (4,5.25): bed1 накроет bed2 → отказ */
   const res=await p.evaluate(async()=>{
