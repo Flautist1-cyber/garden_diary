@@ -554,6 +554,17 @@ window.__gdErrs=[];
   /* ---------- расстановка объектов участка (drag&drop) ---------- */
   .laybar{display:flex; gap:8px; margin:2px 0 10px}
   .laybar .sbtn{flex:1; padding:8px 10px; font-size:12px}
+  /* ➕ палитра объектов и удаление (шаг 3.3) */
+  .laypal{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; padding:10px; border:1px dashed var(--line); border-radius:14px; background:#fbfdf8}
+  .laypal .lp{border:1px solid var(--line); background:#fff; border-radius:10px; padding:6px 9px; font-size:12px; font-weight:700; color:var(--ink); cursor:pointer}
+  .laypal .lp:active{background:var(--green-l, #eef6e8); border-color:var(--green-d)}
+  .laydel{display:flex; gap:8px; margin:0 0 10px}
+  .laydel .sbtn{flex:none; width:auto; border-color:#e4b6b6; color:#a04848}
+  .laydel .sbtn#layRot{border-color:#b9cfe4; color:#2e6b8f}
+  /* 📐 размер выбранного (шаг 3.5) */
+  .laysize{display:flex; align-items:center; gap:6px; margin:0 0 10px; padding:8px 10px; border:1px dashed var(--line); border-radius:14px; background:#fbfdf8}
+  .laysize .lsz{font-size:12px; font-weight:700; color:var(--ink); margin-right:auto; white-space:nowrap}
+  .laysize .sbtn{flex:none; width:auto; padding:6px 10px; font-size:12px}
   .plan.edit{outline:2px dashed #b9c4b4; outline-offset:4px; border-radius:12px}
   .plan .plobj{cursor:pointer}
   .plan.edit .plobj{cursor:grab}
@@ -841,10 +852,25 @@ window.__gdErrs=[];
       </div>
       <div class="laybar" id="layBar">
         <button class="sbtn" id="layEdit">✥ Расставить</button>
+        <button class="sbtn" id="layAdd" style="display:none">➕ Объект</button>
         <button class="sbtn" id="layReset" style="display:none">↩ Сбросить</button>
         <button class="sbtn main" id="layDone" style="display:none">✓ Готово</button>
       </div>
       <div class="layhint" id="layHint" style="display:none">Тяни объекты пальцем или мышью. Клавиатура: Tab до объекта, стрелки — сдвиг на 1 м, с Shift — на 0,25 м.</div>
+      <!-- ➕ шаг 3.3: палитра объектов в режиме расстановки + удаление выбранного -->
+      <div class="laypal" id="layPal" style="display:none" role="group" aria-label="Добавить объект"></div>
+      <div class="laydel" id="layDelRow" style="display:none">
+        <button class="sbtn" id="layRot" style="display:none">↻ Повернуть</button>
+        <button class="sbtn" id="layDel">🗑 Удалить объект</button>
+      </div>
+      <!-- 📐 шаг 3.5: размер выбранного объекта: −/＋ по 0.5 м + цифры -->
+      <div class="laysize" id="laySizeRow" style="display:none" role="group" aria-label="Размер объекта">
+        <span class="lsz" id="laySizeTxt">6 × 2,5 м</span>
+        <button class="sbtn" id="layWminus" title="Уменьшить ширину">− ш</button>
+        <button class="sbtn" id="layWplus" title="Увеличить ширину">+ ш</button>
+        <button class="sbtn" id="layHminus" title="Уменьшить высоту">− в</button>
+        <button class="sbtn" id="layHplus" title="Увеличить высоту">+ в</button>
+      </div>
       <div class="plan">
 <svg id="planSvg" viewBox="0 0 425 408" role="group" aria-label="План участка">
 <defs>
@@ -2529,7 +2555,8 @@ function defPlan(p){
 }
 /* старые пиксельные смещения S.layout → метры в новых координатах (однократно) */
 /* legacy: смещения из старых бэкапов.BED_ELS больше нет, поэтому
-   проверяем только тип и разумный предел — переносит migrateLayout() */
+   проверяем только тип и разумный предел — переносит migrateLayout().
+   Ключ bkey: '1'..'5' — грядки Липок; 'green' — теплица; 'compost' — компостер */
 function sanitizeLayout(src){
   const out={};
   if(!src||typeof src!=='object') return out;
@@ -2548,9 +2575,32 @@ function migrateLayout(pl){
     const dx=(+off.dx||0)/PSCALE, dy=(+off.dy||0)/PSCALE;
     if(!dx&&!dy) return;
     pl.objs.forEach(o=>{
-      if(o.bkey!==k) return;
+      if(layoutKey(o)!==k) return;
       o.x=Math.max(0,o.x+dx); o.y=Math.max(0,o.y+dy);
     });
+  });
+}
+/* ключ смещения объекта: bkey у грядок/теплицы/компоста, id у остальных */
+function layoutKey(o){ return o.bkey||o.id; }
+/* метры ↔ пиксели: S.layout хранит смещения в пикселях, migrateLayout — в метрах */
+function layoutPx(o){
+  const d0=defPlan(PLOTS[S.plot]||PLOTS[0]).objs.find(x=>x.id===o.id);
+  return d0?{dx:(o.x-d0.x)*PSCALE, dy:(o.y-d0.y)*PSCALE}:{dx:0, dy:0};
+}
+/* абсолютная позиция → смещение от дефолта в S.layout (вызывается после каждого
+   изменения координат: drag, стрелки, отмена) */
+function layoutSync(oid){
+  const pl=planOf(), o=objById(oid); if(!o) return;
+  const px=layoutPx(o), key=layoutKey(o);
+  if(Math.abs(px.dx)<0.5&&Math.abs(px.dy)<0.5){ delete S.layout[key]; return; }
+  S.layout[key]={dx:Math.round(px.dx), dy:Math.round(px.dy)};
+}
+/* план существует → фиксируем смещения (drag/стрелки/отмена)
+   план первый раз → дефолт уже совпадает с позицией, синхрон не нужен */
+function layoutSyncPlans(){
+  planOf();
+  Object.keys(S.plans||{}).forEach(pid=>{
+    (S.plans[pid].objs||[]).forEach(o=>layoutSync(o.id));
   });
 }
 let planSel=null;
@@ -2703,6 +2753,113 @@ function laySel(id){
   const layer=$('planLayer'); if(!layer) return;
   layer.querySelectorAll('.plobj.sel').forEach(x=>x.classList.remove('sel'));
   if(id){ const g=layer.querySelector('[data-oid="'+id+'"]'); if(g) g.classList.add('sel'); }
+  /* 🗑+↻+📐 видны только в режиме правки и при выбранном объекте (↻ — для не-квадратных) */
+  const row=$('layDelRow'), o=objById(id);
+  if(row) row.style.display=(S.layEdit&&id)?'':'none';
+  const rb=$('layRot');
+  if(rb) rb.style.display=(o&&o.w!==o.h)?'':'none';
+  const sz=$('laySizeRow'), st=$('laySizeTxt');
+  if(sz) sz.style.display=(S.layEdit&&o)?'':'none';
+  if(st&&o) st.textContent=fmtM(o.w)+' × '+fmtM(o.h)+' м';
+}
+/* ---- шаг 3.5: размер выбранного объекта (±0.5 м, планFits, откат) ---- */
+function layResize(dim,delta){
+  const o=objById(planSel); if(!o) return;
+  const pl=planOf(), i=pl.objs.indexOf(o); if(i<0) return;
+  const was={w:o.w, h:o.h, x:o.x, y:o.y};
+  let nw=dim==='w'?+(o.w+delta).toFixed(2):o.w;
+  let nh=dim==='h'?+(o.h+delta).toFixed(2):o.h;
+  nw=Math.max(OBJ_GAP,ncl(nw,OBJ_GAP,pl.size.w));
+  nh=Math.max(OBJ_GAP,ncl(nh,OBJ_GAP,pl.size.h));
+  if(nw===o.w&&nh===o.h) return;
+  /* центр сохраняем: bbox растёт/сжимается в обе стороны от центра */
+  const b=objBox(o), cx=b.x+b.w/2, cy=b.y+b.h/2;
+  const nx=cx-nw/2, ny=cy-nh/2;
+  o.w=nw; o.h=nh; o.x=nx; o.y=ny;
+  let fits=planFits(pl,i,nx,ny);
+  if(!fits){
+    let found=null;
+    for(let y=0;y+nh<=pl.size.h+1e-6&&!found;y+=OBJ_SNAP)
+      for(let x=0;x+nw<=pl.size.w+1e-6;x+=OBJ_SNAP){ if(planFits(pl,i,x,y)){ found={x:x,y:y}; break; } }
+    if(found){ o.x=found.x; o.y=found.y; fits=true; }
+  }
+  if(!fits){ o.w=was.w; o.h=was.h; o.x=was.x; o.y=was.y; layApply(); laySel(o.id); toast('↩ Не хватает места для '+fmtM(nw)+' × '+fmtM(nh)+' м'); return; }
+  layoutSync(o.id); layApply(); laySel(o.id); save();
+  toast('📐 '+(o.name||k0(o))+': '+fmtM(o.w)+' × '+fmtM(o.h)+' м');
+}
+/* ---- шаг 3.3: добавить объект из палитры ---- */
+let layPalOpen=false;
+function layPalBuild(){
+  const box=$('layPal'); if(!box) return;
+  box.innerHTML=Object.keys(OBJ_KINDS).map(k=>{
+    const o=OBJ_KINDS[k];
+    return '<button class="lp" data-kind="'+k+'">'+o.e+' '+o.t+'</button>';
+  }).join('');
+}
+function layPalToggle(){
+  layPalOpen=!layPalOpen;
+  const box=$('layPal'); if(!box) return;
+  if(layPalOpen&&!box.children.length) layPalBuild();
+  box.style.display=layPalOpen?'':'none';
+}
+function layPalClose(){ layPalOpen=false; const box=$('layPal'); if(box) box.style.display='none'; }
+function layAdd(kind){
+  const k=OBJ_KINDS[kind]; if(!k){ toast('↩ Неизвестный тип'); return; }
+  const pl=planOf();
+  let n=pl.objs.length+1, id='o-new'+n;
+  while(objById(id)) id='o-new'+(++n);
+  const o={id:id, kind:kind, name:k.t, x:0, y:0, w:k.w, h:k.h, rot:0};
+  const idx=pl.objs.length;
+  pl.objs.push(o);
+  /* первое свободное место по сетке OBJ_SNAP; проходимые (path/flower) игнорируют коллизии */
+  let placed=null;
+  const passable=!(OBJ_KINDS[kind]||{}).solid;
+  outer: for(let y=0; y+k.h<=pl.size.h+1e-6; y+=OBJ_SNAP)
+    for(let x=0; x+k.w<=pl.size.w+1e-6; x+=OBJ_SNAP){
+      if(planFits(pl,idx,x,y)){ placed={x:x,y:y}; break outer; }
+    }
+  if(!placed&&passable){
+    /* проходимым достаточно влезть в границы — ищем просто по сетке */
+    outer2: for(let y=0; y+k.h<=pl.size.h+1e-6; y+=OBJ_SNAP)
+      for(let x=0; x+k.w<=pl.size.w+1e-6; x+=OBJ_SNAP){ placed={x:x,y:y}; break outer2; }
+  }
+  if(!placed){ pl.objs.pop(); layPalClose(); toast('↩ Свободного места нет'); return; }
+  o.x=placed.x; o.y=placed.y;
+  planSel=id;   /* laySel только рисует рамку и 🗑, но переменную выбора не ставит */
+  layoutSync(id); layApply(); laySel(id); layPalClose(); save();
+  toast('➕ '+k.e+' '+k.t+' добавлен\n'+fmtM(o.w)+' × '+fmtM(o.h)+' м · стрелки двигают');
+}
+/* ---- шаг 3.4: повернуть выбранный объект (rot += 90, с переносом если не влез) ---- */
+function layRotate(){
+  const o=objById(planSel); if(!o){ toast('↻ Сначала выбери объект'); return; }
+  if(o.w===o.h){ toast('↻ '+(o.name||k0(o))+': квадрат — поворот не нужен'); return; }
+  const pl=planOf(), i=pl.objs.indexOf(o);
+  const nr=((+o.rot||0)+90)%360;
+  const b=objBox(o);
+  const nbb={x:b.x+(b.w-b.h)/2, y:b.y+(b.h-b.w)/2, w:b.h, h:b.w};
+  const nx=Math.max(0,Math.min(pl.size.w-nbb.w,nbb.x)), ny=Math.max(0,Math.min(pl.size.h-nbb.h,nbb.y));
+  o.rot=nr; o.x=nx; o.y=ny;
+  const fits=planFits(pl,i,nx,ny);
+  if(!fits){
+    let found=null;
+    for(let y=0;y+nbb.h<=pl.size.h+1e-6&&!found;y+=OBJ_SNAP)
+      for(let x=0;x+nbb.w<=pl.size.w+1e-6;x+=OBJ_SNAP){ if(planFits(pl,i,x,y)){ found={x:x,y:y}; break; } }
+    if(!found){ o.rot=((+o.rot||0)-90+360)%360; o.x=b.x; o.y=b.y; layApply(); laySel(o.id); save(); toast('↩ После поворота некуда встать'); return; }
+    o.x=found.x; o.y=found.y;
+  }
+  layoutSync(o.id); layApply(); laySel(o.id); save();
+  toast('↻ Повернут: '+(o.name||k0(o))+'\n'+fmtM(o.w)+' × '+fmtM(o.h)+' м · rot='+nr+'°');
+}
+/* ---- шаг 3.3: удалить выбранный объект ---- */
+function layDelSel(){
+  const o=objById(planSel); if(!o) return;
+  const pl=planOf(), i=pl.objs.indexOf(o);
+  if(i<0) return;
+  const nm=o.name||k0(o);
+  pl.objs.splice(i,1);
+  delete S.layout[layoutKey(o)];
+  planSel=null; layPalClose(); layApply(); laySel(null); save();
+  toast('🗑 '+nm+' удалён');
 }
 function layApply(){ renderPlan(); }
 function layMode(){
@@ -2710,10 +2867,12 @@ function layMode(){
   const plan=document.querySelector('#s-plot .plan');
   if(plan) plan.classList.toggle('edit',on);
   $('layEdit').style.display=on?'none':'';
+  $('layAdd').style.display=on?'':'none';
   $('layReset').style.display=on?'':'none';
   $('layDone').style.display=on?'':'none';
   $('layHint').style.display=on?'':'none';
-  if(!on){ planSel=null; laySel(null); }
+  if(!on&&typeof layPalClose==='function') layPalClose();
+  if(!on){ planSel=null; laySel(null); layPalClose(); }
 }
 function layPreview(oid,dx,dy){
   const layer=$('planLayer'); if(!layer) return;
@@ -2757,7 +2916,7 @@ if(planSvg()){
     if(g) g.classList.remove('dragging','bad');
     if(!o) return;
     if(d.moved){
-      if(d.ok){ o.x=d.x0m+d.dx; o.y=d.y0m+d.dy; save(); }
+      if(d.ok){ o.x=d.x0m+d.dx; o.y=d.y0m+d.dy; layoutSync(d.oid); save(); }
       else toast('↩ Сюда нельзя: мешает другой объект');
     }
     layPreview(d.oid,0,0); layApply();
@@ -2794,24 +2953,39 @@ document.addEventListener('keydown',e=>{
   const step=(e.shiftKey?OBJ_GAP:1), idx=pl.objs.indexOf(o);
   const nx=o.x+mv[0]*step, ny=o.y+mv[1]*step;
   if(!planFits(pl,idx,nx,ny)){ toast('↩ Мешает другой объект'); return; }
-  o.x=nx; o.y=ny; layApply(); save();
+  o.x=nx; o.y=ny; layoutSync(g.dataset.oid); layApply(); save();
 });
 $('layEdit').addEventListener('click',()=>{
   S.layEdit=true; layMode();
   toast('✥ Режим расстановки\nтяни объекты или двигай стрелками');
 });
+$('layAdd').addEventListener('click',layPalToggle);
+/* ➕ палитра: чипы типов объектов, клик = добавить на первое свободное место */
+$('layPal')&&$('layPal').addEventListener('click',e=>{
+  const b=e.target&&e.target.closest?e.target.closest('.lp'):null; if(!b) return;
+  layAdd(b.dataset.kind);
+});
+$('layDel').addEventListener('click',layDelSel);
+$('layRot').addEventListener('click',layRotate);
+/* 📐 размер: −/＋ по 0.5 м на ширину и высоту */
+$('layWminus').addEventListener('click',()=>layResize('w',-0.5));
+$('layWplus').addEventListener('click',()=>layResize('w',0.5));
+$('layHminus').addEventListener('click',()=>layResize('h',-0.5));
+$('layHplus').addEventListener('click',()=>layResize('h',0.5));
 $('layDone').addEventListener('click',()=>{
-  S.layEdit=false; planSel=null; layMode(); save();
+  S.layEdit=false; planSel=null; layMode();
+  layoutSyncPlans();   /* все смещения → S.layout: переживут перезапуск */
+  save();
   const pl=planOf();
   toast('✓ План участка сохранён\n'+fmtM(pl.size.w)+' × '+fmtM(pl.size.h)+' м · объектов: '+pl.objs.length);
 });
 $('layReset').addEventListener('click',()=>{
   const p=PLOTS[S.plot];
   S.plans[p.id]=defPlan(p);
-  S.layout={}; planSel=null; layApply(); save();
+  S.layout={}; planSel=null; layPalClose(); layApply(); laySel(null); save();
   toast('↩ Схема вернулась к исходной');
 });
-window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE};
+window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE,objById,layoutSync,layoutSyncPlans,layoutKey,layoutPx,planSize,defPotPlan,defGardenPlan,layAdd,layDelSel,laySel,layRotate,layResize,OBJ_GAP};
 
 document.querySelectorAll('.bedcard').forEach(c=>c.addEventListener('click',()=>openSheet(c.dataset.bedkey)));
 $('shClose').addEventListener('click',closeSheet);
@@ -3884,6 +4058,9 @@ function catSetMode(m){
   catSet('idle');
   catStep._t=setTimeout(catStep,3000);
 }
+/* 🐱 наружу: живой тест и диагностика дергают кота из консоли
+   (GDCAT.catSetMode('sleep'), GDCAT.CAT.mode, GDCAT.catSpeak('week')) */
+window.GDCAT={CAT,CAT_BOX,CAT_FLOW,CAT_LINES,catSpeak,catSet,catInit,catStep,catNight,catSetMode,catWire,catHero};
 
 /* =====================================================
    ПЕРВЫЙ ЗАПУСК (+ ?tab= / ?bed= для скриншотов и deep-link)
