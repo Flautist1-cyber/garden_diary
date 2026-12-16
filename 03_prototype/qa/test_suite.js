@@ -2352,11 +2352,9 @@ t('36.6 Персист единиц: ft переживает перезапус�
   const b=plotBoot(), {w,click}=b;
   w.eval("GDUNITS.setUnits('ft')"); click('layDone'); w.eval('Store.save()');
   const saved=w.localStorage.getItem('gd_state_v1');
-  /* reboot2 возвращает голый JSDOM; оборачиваем в boot-API, как в 35.6 */
-  const dom2=reboot2(saved);
-  const w2=dom2.window, d2=w2.document;
-  const u=w2.eval("S.units");
-  const on=[...d2.querySelectorAll('#unitRow button')].some(x=>x.dataset.unit==='ft'&&x.classList.contains('on'));
+  const b2=reloadWith(saved);   /* как в 35.6: reloadWith даёт boot-API */
+  const u=b2.w.eval("S.units");
+  const on=[...b2.d.querySelectorAll('#unitRow button')].some(x=>x.dataset.unit==='ft'&&x.classList.contains('on'));
   return (u==='ft'&&on)?{ok:1}:{ok:0,got:'units='+u+' on='+on};
 });
 t('36.7 Размер участка в модалке: pmSizeW/H сохраняются в план',()=>{
