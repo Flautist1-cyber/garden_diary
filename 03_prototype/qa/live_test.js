@@ -196,6 +196,53 @@ await t('L14 Повторный тап по той же грядке снова 
   return (s.includes('on')&&tt.length>2)?1:'sheet='+s+' title='+tt;});
 await p.click('#shClose'); await p.waitForTimeout(300);
 
+/* ---- 5b. волна 1: CTA-онбординг, инлайн-редактор, аватар ---- */
+await t('L17 CTA: последний шаг онбординга → «🌱 Создать участок» + класс cta',async()=>{
+  await p.evaluate(()=>obOpen()); await p.waitForTimeout(300);
+  for(let i=0;i<4;i++){ await p.click('#obNext'); await p.waitForTimeout(150); }
+  const label=await txt('#obNext');
+  const hasCta=await p.$eval('#obNext',e=>e.classList.contains('cta'));
+  return (label==='🌱 Создать участок'&&hasCta)?1:'label='+label+' cta='+hasCta;});
+await t('L17b CTA-клик → obWrap закрыт, plotModal открыт',async()=>{
+  await p.click('#obNext'); await p.waitForTimeout(600);
+  const o=await cls('#obWrap'), m=await cls('#plotModal');
+  return (!o.includes('on')&&m.includes('on'))?1:'ob='+o+' modal='+m;});
+await shot('17_cta');
+await p.click('#pmClose'); await p.waitForTimeout(400);
+await t('L18 Инлайн: клик по #pcName → contenteditable=true',async()=>{
+  await p.click('#pcName'); await p.waitForTimeout(300);
+  const ce=await p.$eval('#pcName',e=>e.getAttribute('contenteditable'));
+  return ce==='true'?1:'ce='+ce;});
+await t('L18b Инлайн: правка + Enter → имя сохранено, ce=false',async()=>{
+  await p.evaluate(()=>{ document.getElementById('pcName').textContent='Живой сад'; });
+  await p.keyboard.press('Enter'); await p.waitForTimeout(500);
+  const ce=await p.$eval('#pcName',e=>e.getAttribute('contenteditable'));
+  const name=await p.evaluate(()=>PLOTS[S.plot].name);
+  return (ce==='false'&&name==='Живой сад')?1:'ce='+ce+' name='+name;});
+await shot('18_inline_name');
+await t('L19 Инлайн: описание + Enter → сохранено и пережило reload',async()=>{
+  await p.evaluate(()=>{ document.getElementById('pcDesc').style.display=''; });
+  await p.click('#pcDesc'); await p.waitForTimeout(300);
+  await p.evaluate(()=>{ document.getElementById('pcDesc').textContent='Живое описание'; });
+  await p.keyboard.press('Enter'); await p.waitForTimeout(600);
+  const desc=await p.evaluate(()=>PLOTS[S.plot].desc);
+  if(desc!=='Живое описание') return 'desc='+desc;
+  await p.reload({waitUntil:'load'}); await p.waitForTimeout(700);
+  const desc2=await p.evaluate(()=>PLOTS[S.plot].desc);
+  return desc2==='Живое описание'?1:'after reload desc='+desc2;});
+await t('L20 Аватар: кнопка 📷 есть, applyAvatar рисует фото',async()=>{
+  const btn=await p.$('#profAvaEdit');
+  if(!btn) return 'кнопки нет';
+  await p.evaluate(()=>{ S.avatar='data:image/jpeg;base64,ABC'; applyAvatar(); });
+  await p.waitForTimeout(250);
+  const bg=await p.$eval('#avatarBtn',e=>e.style.backgroundImage);
+  return bg.includes('data:image/jpeg')?1:'bg='+bg;});
+await t('L20b Аватар пережил reload (Store)',async()=>{
+  await p.evaluate(()=>Store.save());
+  await p.reload({waitUntil:'load'}); await p.waitForTimeout(700);
+  const av=await p.evaluate(()=>S.avatar);
+  return av==='data:image/jpeg;base64,ABC'?1:'avatar='+String(av);});
+
 /* ---- 6. остальные вкладки ---- */
 for(const [s,bar] of [['journal','Дневник'],['plants','Растения и сорта'],['cal','Календарь'],['home','Главная']]){
   await p.click('.tab[data-s="'+s+'"]'); await p.waitForTimeout(350);

@@ -2795,6 +2795,175 @@ t('39.11 drawOk: boxInsideShape видит новый полигон, а не с
   return (biNew==='false'&&biOld==='true'&&hasWarn&&kindStill==='custom')?{ok:1}
     :{ok:0,got:'biNew='+biNew+' biOld='+biOld+' warn='+hasWarn+' kind='+kindStill+' txt='+txt.slice(0,60)};
 });
+/* ============ 40. ВОЛНА 1: CTA-онбординг, аватар, инлайн-редактор ============ */
+
+/* ---------- 40.1 CTA на последнем шаге ---------- */
+t('40.1 CTA: последний шаг → текст кнопки «Создать участок» + класс cta',()=>{
+  const {d,w,click,$}=boot();
+  /* открываем онбординг */
+  w.eval('obI=0; obRender(); $("obWrap").classList.add("on")');
+  const first=$('obNext').textContent;
+  /* пролистываем до последнего */
+  for(let i=0;i<5;i++) click('obNext');
+  const last=$('obNext').textContent;
+  const hasCta=$('obNext').classList.contains('cta');
+  return (first==='Дальше'&&last==='🌱 Создать участок'&&hasCta)?{ok:1}
+    :{ok:0,got:'first='+first+' last='+last+' cta='+hasCta};
+});
+
+t('40.2 CTA: клик на последнем шаге → обWrap закрыт, plotModal открыт',()=>{
+  const {d,w,click,$}=boot();
+  w.eval('obI=0; obRender(); $("obWrap").classList.add("on")');
+  for(let i=0;i<5;i++) click('obNext');
+  click('obNext');   /* CTA */
+  const obClosed=!$('obWrap').classList.contains('on');
+  const modalOpen=$('plotModal').classList.contains('on');
+  const tab='plot';
+  const s=w.eval('S.tab');
+  return (obClosed&&modalOpen&&s===tab)?{ok:1}
+    :{ok:0,got:'obClosed='+obClosed+' modal='+modalOpen+' tab='+s};
+});
+
+t('40.3 CTA: предыдущие шаги — текст «Дальше», нет класса cta',()=>{
+  const {d,w,click,$}=boot();
+  w.eval('obI=0; obRender(); $("obWrap").classList.add("on")');
+  let allDal=['ok'], hasCta=['ok'];
+  for(let i=0;i<4;i++){
+    const txt=$('obNext').textContent;
+    const cta=$('obNext').classList.contains('cta');
+    if(txt!=='Дальше') allDal.push('step'+i+'='+txt);
+    if(cta) hasCta.push('step'+i+'=cta');
+    click('obNext');
+  }
+  return (allDal.length===1&&hasCta.length===1)?{ok:1}
+    :{ok:0,got:'text:'+allDal.join(',')+' cta:'+hasCta.join(',')};
+});
+
+/* ---------- 40.4-40.6 Аватар ---------- */
+t('40.4 Аватар: S.avatar=null → инициалы на profAva и avatarBtn',()=>{
+  const {d,w,$}=boot();
+  w.eval('S.avatar=null; applyAvatar()');
+  const ava=$('profAva');
+  const btn=$('avatarBtn');
+  const avaBg=ava.style.backgroundImage||'';
+  return (!avaBg&&!btn.style.backgroundImage)?{ok:1}
+    :{ok:0,got:'avaBg='+avaBg+' btnBg='+btn.style.backgroundImage};
+});
+
+t('40.5 Аватар: S.avatar=dataURL → backgroundImage на profAva и avatarBtn',()=>{
+  const {d,w,$}=boot();
+  w.eval('S.avatar="data:image/jpeg;base64,ABC"; applyAvatar()');
+  const ava=$('profAva'), btn=$('avatarBtn');
+  /* jsdom может кавычить url(...) — проверяем содержимое */
+  const ok1=ava.style.backgroundImage.includes('data:image/jpeg;base64,ABC');
+  const ok2=btn.style.backgroundImage.includes('data:image/jpeg;base64,ABC');
+  return (ok1&&ok2)?{ok:1}:{ok:0,got:'ava='+ava.style.backgroundImage+' btn='+btn.style.backgroundImage};
+});
+
+t('40.6 Аватар: переживает перезапуск (Store load)',()=>{
+  const {d,w,$,click}=boot();
+  /* Store.save() напрямую — save() с дебаунсом 250ms не успевает */
+  w.eval('S.avatar="data:image/jpeg;base64,TESTAV"; Store.save()');
+  /* reboot2 предзаполняет localStorage до запуска скриптов */
+  const saved=w.localStorage.getItem('gd_state_v1');
+  const w2=reboot2(saved).window;
+  const av=w2.eval('S.avatar');
+  return av==='data:image/jpeg;base64,TESTAV'?{ok:1}:{ok:0,got:'avatar='+String(av).slice(0,40)};
+});
+
+t('40.7 Аватар: кнопка profAvaEdit существует и кликабельна',()=>{
+  const {d,w,$,click}=boot();
+  const btn=$('profAvaEdit');
+  const file=$('profAvaFile');
+  return (btn&&file&&btn.tagName==='BUTTON'&&file.tagName==='INPUT')?{ok:1}
+    :{ok:0,got:'btn='+(btn?btn.tagName:'null')+' file='+(file?file.tagName:'null')};
+});
+
+/* ---------- 40.8-40.12 Инлайн-редактор ---------- */
+t('40.8 Инлайн: pcName и pcDesc имеют contenteditable=false по умолчанию',()=>{
+  const {d,w,$}=boot();
+  w.eval('S.tab="plot"; setSec("map")');
+  const n=$('pcName'), de=$('pcDesc');
+  return (n.getAttribute('contenteditable')==='false'&&de.getAttribute('contenteditable')==='false')?{ok:1}
+    :{ok:0,got:'name='+n.getAttribute('contenteditable')+' desc='+de.getAttribute('contenteditable')};
+});
+
+t('40.9 Инлайн: клик по pcName → contenteditable=true',()=>{
+  const {d,w,$,click}=boot();
+  w.eval('S.tab="plot"; setSec("map")');
+  click('pcName');
+  const ce=$('pcName').getAttribute('contenteditable');
+  return ce==='true'?{ok:1}:{ok:0,got:'ce='+ce};
+});
+
+t('40.10 Инлайн: Enter в pcName → contenteditable=false, имя сохранено',()=>{
+  const {d,w,$,click}=boot();
+  w.eval('S.tab="plot"; setSec("map")');
+  click('pcName');
+  /* меняем текст */
+  $('pcName').textContent='Мой новый сад';
+  /* blur → сохранить */
+  $('pcName').dispatchEvent(new w.FocusEvent('blur',{bubbles:false}));
+  const ce=$('pcName').getAttribute('contenteditable');
+  const name=w.eval('PLOTS[S.plot].name');
+  return (ce==='false'&&name==='Мой новый сад')?{ok:1}
+    :{ok:0,got:'ce='+ce+' name='+name};
+});
+
+t('40.11 Инлайн: Escape в pcName → отмена, имя не изменилось',()=>{
+  const {d,w,$,click}=boot();
+  w.eval('S.tab="plot"; setSec("map")');
+  const old=w.eval('PLOTS[S.plot].name');
+  click('pcName');
+  $('pcName').textContent='Временное';
+  $('pcName').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Escape',bubbles:true}));
+  const ce=$('pcName').getAttribute('contenteditable');
+  const name=w.eval('PLOTS[S.plot].name');
+  return (ce==='false'&&name===old)?{ok:1}
+    :{ok:0,got:'ce='+ce+' name='+name+' old='+old};
+});
+
+t('40.12 Инлайн: клик по pcDesc → contenteditable=true, blur → desc сохранён',()=>{
+  const {d,w,$,click}=boot();
+  w.eval('S.tab="plot"; setSec("map")');
+  click('pcDesc');
+  const ce1=$('pcDesc').getAttribute('contenteditable');
+  $('pcDesc').textContent='Песчаная почва, южный склон';
+  $('pcDesc').dispatchEvent(new w.FocusEvent('blur',{bubbles:false}));
+  const ce2=$('pcDesc').getAttribute('contenteditable');
+  const desc=w.eval('PLOTS[S.plot].desc');
+  return (ce1==='true'&&ce2==='false'&&desc==='Песчаная почва, южный склон')?{ok:1}
+    :{ok:0,got:'ce1='+ce1+' ce2='+ce2+' desc='+desc};
+});
+
+t('40.13 Инлайн: Enter в pcDesc → сохранение (без Shift)',()=>{
+  const {d,w,$,click}=boot();
+  w.eval('S.tab="plot"; setSec("map")');
+  /* pcDesc скрыт если desc пустой — форсируем видимость */
+  $('pcDesc').style.display='';
+  click('pcDesc');
+  $('pcDesc').textContent='Новое описание';
+  /* keydown Enter → preventDefault + inlineEnd(true) напрямую */
+  $('pcDesc').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+  const desc=w.eval('PLOTS[S.plot].desc');
+  return desc==='Новое описание'?{ok:1}:{ok:0,got:'desc='+desc+' inlineEdit='+w.eval('String(inlineEdit)')};
+});
+
+t('40.14 Инлайн: описание переживает перезапуск',()=>{
+  const {d,w,$,click}=boot();
+  w.eval('S.tab="plot"; setSec("map")');
+  $('pcDesc').style.display='';
+  click('pcDesc');
+  $('pcDesc').textContent='Переживёт рестарт';
+  /* Enter → inlineEnd(true) напрямую, потом Store.save() без дебаунса */
+  $('pcDesc').dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+  w.eval('Store.save()');
+  const saved=w.localStorage.getItem('gd_state_v1');
+  const w2=reboot2(saved).window;
+  const desc=w2.eval('PLOTS[S.plot].desc');
+  return desc==='Переживёт рестарт'?{ok:1}:{ok:0,got:'desc='+desc};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);
