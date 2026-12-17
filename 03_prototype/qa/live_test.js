@@ -137,6 +137,48 @@ await t('L11 Коллизия: перенос поверх соседа → то
   return /нельзя|мешает|Сюда/i.test(res)?1:'toast='+res;});
 await shot('04_plot_after_drag');
 
+/* ---- 4b. drawOk: баг-фикс boxInsideShape видит новый полигон ---- */
+await p.evaluate(()=>{const g=document.getElementById('layDone'); if(g) g.click();}); await p.waitForTimeout(300);
+const drawRes=await p.evaluate(async()=>{
+  /* открыть модалку параметров участка */
+  document.getElementById('pcEdit').click();
+  await new Promise(r=>setTimeout(r,200));
+  /* выбрать «Своя форма» */
+  const custom=document.querySelector('#pmShapes .shp[data-shape="custom"]');
+  if(custom) custom.click();
+  await new Promise(r=>setTimeout(r,300));
+  /* mock getBoundingClientRect для SVG */
+  const svg=document.getElementById('planSvg');
+  svg.getBoundingClientRect=()=>({left:0,top:0,width:425,height:408,right:425,bottom:408});
+  /* 3 клика: маленький треугольник в углу */
+  svg.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:0,clientY:0}));
+  svg.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:100,clientY:0}));
+  svg.dispatchEvent(new MouseEvent('click',{bubbles:true,clientX:100,clientY:100}));
+  await new Promise(r=>setTimeout(r,100));
+  /* drawOk */
+  const ok=document.getElementById('drawOk');
+  if(ok) ok.click();
+  await new Promise(r=>setTimeout(r,300));
+  return document.getElementById('toast').textContent.trim();
+});
+await t('L11b drawOk: объект(ы) вне полигона → предупреждение (баг-фикс pl.shape)',async()=>{
+  return /вне формы|объект/i.test(drawRes)?1:'toast='+drawRes.slice(0,80);});
+await shot('04b_draw_ok');
+/* сброс формы на rect */
+await p.evaluate(()=>{
+  const gs=window.GDPLAN; if(!gs) return;
+  /* через модалку: pcEdit → rect */
+  document.getElementById('pcEdit').click();
+  setTimeout(()=>{ const rect=document.querySelector('#pmShapes .shp[data-shape="rect"]'); if(rect) rect.click(); },200);
+});
+await p.waitForTimeout(500);
+/* закрыть plotModal если остался открытым */
+await p.evaluate(()=>{
+  const m=document.getElementById('plotModal');
+  if(m&&m.classList.contains('on')){ m.classList.remove('on'); }
+});
+await p.waitForTimeout(200);
+
 /* ---- 5. карточка грядки: открыть → ✕ → повторный тап ---- */
 await p.evaluate(()=>{const g=document.getElementById('layDone'); if(g) g.click();}); await p.waitForTimeout(300);
 await p.click('.bedcard'); await p.waitForTimeout(400);

@@ -567,6 +567,21 @@ window.__gdErrs=[];
   .shaperow .shp{border:1px solid var(--line); background:#fff; border-radius:10px; padding:7px 9px;
                  font-family:inherit; font-size:11.5px; font-weight:700; color:var(--ink2); cursor:pointer}
   .shaperow .shp.on{border-color:var(--green-d); color:var(--green-d); background:var(--green-l,#eef6e8)}
+  /* ✏️ шаг 3.9: произвольный полигон — рисование формы мышью/пальцем */
+  .drawbar{display:flex; align-items:center; gap:6px; margin:6px 0 8px; padding:8px 10px;
+           border:1px dashed var(--green-d); border-radius:14px; background:var(--green-l,#eef6e8)}
+  .drawbar .db-info{font-size:11.5px; font-weight:700; color:var(--green-d); margin-right:auto}
+  .drawbar .db-btn{border:1px solid var(--line); background:#fff; border-radius:8px;
+                   padding:5px 10px; font-family:inherit; font-size:11.5px; font-weight:700;
+                   color:var(--ink2); cursor:pointer}
+  .drawbar .db-btn.ok{border-color:var(--green-d); color:#fff; background:var(--green-d)}
+  .drawbar .db-btn:disabled{opacity:.4; cursor:default}
+  .plan svg.draw-mode{cursor:crosshair}
+  .plan svg.draw-mode .draw-vert{fill:var(--green-d); stroke:#fff; stroke-width:1.5; r:5; cursor:grab}
+  .plan svg.draw-mode .draw-vert.dragging{cursor:grabbing; r:6.5}
+  .plan svg.draw-mode .draw-preview{fill:rgba(80,160,60,.12); stroke:var(--green-d); stroke-width:1.5;
+                                    stroke-dasharray:6 3; pointer-events:none}
+  .plan svg.draw-mode .draw-seg{stroke:var(--green-d); stroke-width:1.5; pointer-events:none}
   /* ➕ палитра объектов и удаление (шаг 3.3) */
   .laypal{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; padding:10px; border:1px dashed var(--line); border-radius:14px; background:#fbfdf8}
   .laypal .lp{border:1px solid var(--line); background:#fff; border-radius:10px; padding:6px 9px; font-size:12px; font-weight:700; color:var(--ink); cursor:pointer}
@@ -1116,6 +1131,7 @@ window.__gdErrs=[];
         <button type="button" class="shp on" data-shape="rect">▭ Прямоугольник</button>
         <button type="button" class="shp" data-shape="l">⌐ Г-образный</button>
         <button type="button" class="shp" data-shape="trap">◺ Трапеция</button>
+        <button type="button" class="shp" data-shape="custom">✏️ Своя форма</button>
       </div>
       <div class="mrow" style="margin-top:8px"><input id="pmWater" type="text" maxlength="18"><input id="pmPlanted" type="text" maxlength="18"></div>
       <div class="mrow" style="margin-top:12px"><button class="sbtn main" id="pmSave">Сохранить</button></div>
@@ -2013,9 +2029,199 @@ $('plotModal').addEventListener('click',e=>{ if(e.target===$('plotModal')) close
 $('pmSave').addEventListener('click',savePlotModal);
 $('pmShapes').addEventListener('click',e=>{
   const b=e.target&&e.target.closest?e.target.closest('.shp'):null; if(!b) return;
-  pmShapePick=b.dataset.shape||'rect';
-  $('pmShapes').querySelectorAll('.shp').forEach(x=>x.classList.toggle('on',x===b));
+  const kind=b.dataset.shape||'rect';
+  if(kind==='custom'){
+    drawStart();
+  } else {
+    pmShapePick=kind;
+    $('pmShapes').querySelectorAll('.shp').forEach(x=>x.classList.toggle('on',x===b));
+  }
 });
+/* ---------- ✏️ шаг 3.9: произвольный полигон ----------
+   Рисование формы участка по вершинам: клик = новая вершина,
+   drag вершины = перемещение, «Отменить» = убрать последнюю,
+   «Готово» = принять, «Отмена» = вернуться к预设. */
+let drawMode=false, drawPts=[], drawDrag=-1, drawBarEl=null;
+function drawStart(){
+  drawMode=true; drawPts=[]; drawDrag=-1;
+  pmShapePick='custom';
+  /* скрыть модалку параметров, показать drawbar на плане */
+  closePlotModal();
+  /* переключиться на вкладку map */
+  if(S.sec!=='map') setSec('map');
+  renderPlan();
+  drawBarBuild();
+  planSvg().classList.add('draw-mode');
+  drawRender();
+  toast('✏️ Режим рисования\nКликай по плану — ставь вершины\n3+ вершины → кнопка «Готово»');
+}
+function drawBarBuild(){
+  if(drawBarEl) return;
+  drawBarEl=document.createElement('div');
+  drawBarEl.className='drawbar'; drawBarEl.id='drawBar';
+  drawBarEl.innerHTML=
+    '<span class="db-info" id="drawInfo">Вершин: 0</span>'+
+    '<button class="db-btn" id="drawUndo">↩ Отменить</button>'+
+    '<button class="db-btn" id="drawCancel">✕ Отмена</button>'+
+    '<button class="db-btn ok" id="drawOk" disabled>✓ Готово (3+)</button>';
+  const layBar=document.getElementById('layBar');
+  layBar.parentNode.insertBefore(drawBarEl,layBar.nextSibling);
+  document.getElementById('drawUndo').addEventListener('click',drawUndo);
+  document.getElementById('drawCancel').addEventListener('click',drawCancel);
+  document.getElementById('drawOk').addEventListener('click',drawOk);
+}
+function drawBarHide(){
+  if(drawBarEl){ drawBarEl.remove(); drawBarEl=null; }
+  const svg=planSvg(); if(svg) svg.classList.remove('draw-mode');
+}
+function drawRender(){
+  const svg=planSvg(); if(!svg) return;
+  /* удалить старые вершины/превью */
+  svg.querySelectorAll('.draw-vert,.draw-preview,.draw-seg').forEach(el=>el.remove());
+  const pl=planOf(), s=pl.size;
+  if(!drawPts.length) return;
+  /* превью-полигон */
+  const pts=drawPts.slice();
+  /* замкнуть: первая→последняя пунктиром */
+  let d='';
+  pts.forEach((p,i)=>{ d+=(i?'L':'M')+(p[0]*s.w*PSCALE).toFixed(1)+' '+(p[1]*s.h*PSCALE).toFixed(1); });
+  d+=' Z';
+  const pg=document.createElementNS('http://www.w3.org/2000/svg','path');
+  pg.setAttribute('class','draw-preview'); pg.setAttribute('d',d);
+  svg.appendChild(pg);
+  /* вершины */
+  pts.forEach((p,i)=>{
+    const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('class','draw-vert');
+    c.setAttribute('cx',(p[0]*s.w*PSCALE).toFixed(1));
+    c.setAttribute('cy',(p[1]*s.h*PSCALE).toFixed(1));
+    c.setAttribute('data-vi',i);
+    c.setAttribute('r',5);
+    svg.appendChild(c);
+  });
+  /* обновить drawbar */
+  const info=document.getElementById('drawInfo');
+  const okBtn=document.getElementById('drawOk');
+  const undoBtn=document.getElementById('drawUndo');
+  if(info) info.textContent='Вершин: '+pts.length+(pts.length>=3?' ✓':' (нужно 3+)');
+  if(okBtn){ okBtn.disabled=pts.length<3; okBtn.textContent=pts.length>=3?'✓ Готово':'✓ Готово ('+pts.length+'/3)'; }
+  if(undoBtn) undoBtn.disabled=pts.length===0;
+}
+function drawSvgCoords(e){
+  const svg=planSvg(); if(!svg) return null;
+  const r=svg.getBoundingClientRect(); if(!r.width) return null;
+  const vb=String(svg.getAttribute('viewBox')||'0 0 425 408').split(/[\s,]+/);
+  const vbX=+(vb[0]||0), vbY=+(vb[1]||0), vbW=+(vb[2]||425), vbH=+(vb[3]||408);
+  const px=(e.clientX-r.left)/r.width*vbW+vbX;
+  const py=(e.clientY-r.top)/r.height*vbH+vbY;
+  const pl=planOf(), s=pl.size;
+  /* px → нормализованные [0,1] */
+  const nx=Math.max(0,Math.min(1,px/(s.w*PSCALE)));
+  const ny=Math.max(0,Math.min(1,py/(s.h*PSCALE)));
+  return [nx,ny];
+}
+/* клики по SVG в режиме рисования */
+function drawSvgClick(e){
+  if(!drawMode) return;
+  /* вершина под курсором → drag */
+  const g=e.target&&e.target.closest?e.target.closest('.draw-vert'):null;
+  if(g){
+    const vi=+g.getAttribute('data-vi');
+    if(vi>=0&&vi<drawPts.length){
+      drawDrag=vi;
+      g.classList.add('dragging');
+      try{ g.setPointerCapture(e.pointerId); }catch(_){}
+      e.preventDefault();
+      return;
+    }
+  }
+  /* новая вершина */
+  const c=drawSvgCoords(e); if(!c) return;
+  /* снап: если рядом существующая вершина (< 0.02) — не дублируем */
+  for(let i=0;i<drawPts.length;i++){
+    if(Math.abs(drawPts[i][0]-c[0])<0.02&&Math.abs(drawPts[i][1]-c[1])<0.02) return;
+  }
+  drawPts.push(c);
+  drawRender();
+  e.preventDefault();
+}
+/* drag вершины */
+document.addEventListener('pointermove',e=>{
+  if(!drawMode||drawDrag<0) return;
+  const c=drawSvgCoords(e); if(!c) return;
+  drawPts[drawDrag]=c;
+  drawRender();
+  /* обновить класс dragging */
+  const svg=planSvg(); if(!svg) return;
+  svg.querySelectorAll('.draw-vert').forEach(v=>{
+    v.classList.toggle('dragging',+v.getAttribute('data-vi')===drawDrag);
+  });
+});
+function drawDragEnd(){
+  if(drawDrag<0) return;
+  drawDrag=-1;
+  const svg=planSvg(); if(!svg) return;
+  svg.querySelectorAll('.draw-vert').forEach(v=>v.classList.remove('dragging'));
+}
+document.addEventListener('pointerup',e=>{
+  if(!drawMode) return;
+  drawDragEnd();
+});
+document.addEventListener('pointercancel',e=>{
+  if(!drawMode) return;
+  drawDragEnd();
+});
+function drawUndo(){
+  if(!drawPts.length) return;
+  drawPts.pop();
+  drawRender();
+}
+function drawCancel(){
+  drawMode=false; drawPts=[]; drawDrag=-1;
+  drawBarHide();
+  pmShapePick='rect';
+  /* вернуть кнопку «Прямоугольник» активной в модалке */
+  const shp=$('pmShapes');
+  if(shp) shp.querySelectorAll('.shp').forEach(b=>b.classList.toggle('on',b.dataset.shape==='rect'));
+  toast('✏️ Рисование отменено');
+}
+function drawOk(){
+  if(drawPts.length<3) return;
+  /* проверить: полигон не вырожденный */
+  const pl=planOf();
+  const area=Math.abs(shapeAreaN(drawPts.map(p=>[p[0],p[1]])));
+  if(area<0.005){ toast('⚠️ Форма слишком маленькая'); return; }
+  /* сохранить форму */
+  const sh=sanitizeShape({kind:'custom', pts:drawPts.map(p=>[p[0],p[1]])});
+  if(!sh){ toast('⚠️ Не удалось распознать форму'); return; }
+  /* сначала присваиваем — boxInsideShape читает pl.shape.pts */
+  pl.shape=sh;
+  /* проверить объекты: все внутри? */
+  const outside=pl.objs.filter(o=>!boxInsideShape(pl,o));
+  if(outside.length){
+    toast('⚠️ '+outside.length+' объект(ов) вне формы\nПеремести их или убери\n(нажми ✏️ Расставить)');
+    /* не блокируем — форма уже сохранена, объект вне просто подсвечен */
+  }
+  drawMode=false; drawPts=[]; drawDrag=-1;
+  drawBarHide();
+  layApply();
+  save();
+  if(!outside.length)
+    toast('✏️ Форма сохранена\nВершин: '+sh.pts.length+' · Площадь: '+shapeAreaM2(pl).toFixed(1)+' м²');
+}
+/* привязка кликов к SVG: делегируем через существующий обработчик */
+if(planSvg()){
+  planSvg().addEventListener('click',e=>{
+    if(drawMode){ drawSvgClick(e); return; }
+    /* существующая логика клика по объектам — см. ниже */
+  },true);   /* capture — раньше остальных */
+}
+/* Esc → отмена рисования */
+document.addEventListener('keydown',e=>{
+  if(!drawMode) return;
+  if(e.key==='Escape'){ e.preventDefault(); drawCancel(); }
+});
+
 /* фото: читаем в data:URL и кладём в cover — переживает перезагрузку */
 $('pmPhoto').addEventListener('click',()=>$('pmFile').click());
 $('pmFile').addEventListener('change',e=>{
@@ -3486,7 +3692,10 @@ $('layReset').addEventListener('click',()=>{
 });
 window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE,objById,layoutSync,layoutSyncPlans,layoutKey,layoutPx,planSize,defPotPlan,defGardenPlan,layAdd,layDelSel,laySel,layRotate,layResize,OBJ_GAP,fmtU,fmtUSize,unitOf,setUnits,renderList,
   planZoomAt,planZoomReset,planViewApply,planBase,planNum,planZoom:()=>planZoom,planPan:()=>({x:planPanX,y:planPanY}),
-  SHAPES,shapePreset,shapeKind,shapePts,shapeAreaM2,shapePath,shapeContains,boxInsideShape,sanitizeShape};
+  SHAPES,shapePreset,shapeKind,shapePts,shapeAreaM2,shapePath,shapeContains,boxInsideShape,sanitizeShape,
+  setSec,setTab,
+  drawStart,drawCancel,drawOk,drawUndo,
+  drawMode:()=>drawMode, drawPts:()=>drawPts};
 window.GDUNITS={setUnits,renderUnits,renderList,fmtU,fmtU2,fmtUSize,unitOf,S};
 
 document.querySelectorAll('.bedcard').forEach(c=>c.addEventListener('click',()=>openSheet(c.dataset.bedkey)));

@@ -2619,6 +2619,182 @@ t('38.7 «Сбросить план» возвращает прямоуголь�
   return (kind==='rect'&&Math.abs(area-600)<1e-6&&/6 сот/.test(txt))?{ok:1}
     :{ok:0,got:'kind='+kind+' area='+area+' stats='+txt.slice(0,80)};
 });
+/* ============ 39. ПРОИЗВОЛЬНЫЙ ПОЛИГОН (шаг 3.9: рисование формы) ============ */
+t('39.1 Кнопка «✏️ Своя форма» запускает drawMode, drawbar виден',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('pcEdit');
+  click(d.querySelector('#pmShapes .shp[data-shape="custom"]'));
+  const dm=w.eval('GDPLAN.drawMode()');
+  const bar=d.getElementById('drawBar');
+  const modal=d.getElementById('plotModal').classList.contains('on');
+  const pts=w.eval('GDPLAN.drawPts().length');
+  return (dm===true&&bar!==null&&!modal&&pts===0)?{ok:1}
+    :{ok:0,got:'drawMode='+dm+' bar='+(bar?'yes':'no')+' modalOpen='+modal+' pts='+pts};
+});
+t('39.2 Три клика по плану → drawPts.length === 3',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('pcEdit');
+  click(d.querySelector('#pmShapes .shp[data-shape="custom"]'));
+  /* mock getBoundingClientRect: 1:1 с viewBox 425×408 */
+  const svg=d.getElementById('planSvg');
+  svg.getBoundingClientRect=()=>({left:0,top:0,width:425,height:408,right:425,bottom:408});
+  /* клик 1: (0,0) → [0,0] */
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:0,clientY:0}));
+  /* клик 2: (212,204) → [0.5,0.5] */
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:212,clientY:204}));
+  /* клик 3: (425,408) → [1,1] */
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:425,clientY:408}));
+  const pts=w.eval('GDPLAN.drawPts()');
+  const cnt=pts.length;
+  const verts=d.querySelectorAll('.draw-vert').length;
+  return (cnt===3&&verts===3)?{ok:1}
+    :{ok:0,got:'cnt='+cnt+' verts='+verts+' pts='+JSON.stringify(pts)};
+});
+t('39.3 drawUndo убирает последнюю вершину',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('pcEdit');
+  click(d.querySelector('#pmShapes .shp[data-shape="custom"]'));
+  const svg=d.getElementById('planSvg');
+  svg.getBoundingClientRect=()=>({left:0,top:0,width:425,height:408,right:425,bottom:408});
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:0,clientY:0}));
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:212,clientY:204}));
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:425,clientY:408}));
+  click('drawUndo');
+  const cnt=w.eval('GDPLAN.drawPts().length');
+  const info=d.getElementById('drawInfo').textContent;
+  return (cnt===2&&/Вершин: 2/.test(info))?{ok:1}
+    :{ok:0,got:'cnt='+cnt+' info='+info};
+});
+t('39.4 drawOk с 3 вершинами → shape.kind === custom, pts сохранены',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('pcEdit');
+  click(d.querySelector('#pmShapes .shp[data-shape="custom"]'));
+  const svg=d.getElementById('planSvg');
+  svg.getBoundingClientRect=()=>({left:0,top:0,width:425,height:408,right:425,bottom:408});
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:0,clientY:0}));
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:425,clientY:0}));
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:425,clientY:408}));
+  click('drawOk');
+  const kind=w.eval('shapeKind(planOf())');
+  const sh=w.eval('planOf().shape');
+  const dm=w.eval('GDPLAN.drawMode()');
+  const bar=d.getElementById('drawBar');
+  return (kind==='custom'&&sh.pts.length===3&&dm===false&&!bar)?{ok:1}
+    :{ok:0,got:'kind='+kind+' pts='+sh.pts.length+' dm='+dm+' bar='+(bar?'yes':'no')};
+});
+t('39.5 drawCancel → drawMode=false, drawbar скрыт, shape не изменился',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('pcEdit');
+  click(d.querySelector('#pmShapes .shp[data-shape="custom"]'));
+  const svg=d.getElementById('planSvg');
+  svg.getBoundingClientRect=()=>({left:0,top:0,width:425,height:408,right:425,bottom:408});
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:0,clientY:0}));
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:212,clientY:204}));
+  click('drawCancel');
+  const dm=w.eval('GDPLAN.drawMode()');
+  const bar=d.getElementById('drawBar');
+  const kind=w.eval('shapeKind(planOf())');
+  return (dm===false&&!bar&&kind==='rect')?{ok:1}
+    :{ok:0,got:'dm='+dm+' bar='+(bar?'yes':'no')+' kind='+kind};
+});
+t('39.6 Кастомная форма переживает перезапуск',()=>{
+  const {w}=plotBoot();
+  w.eval(`planOf().shape={kind:'custom',pts:[[0,0],[1,0],[1,1],[0.5,0.8],[0,1]]}; Store.save()`);
+  const saved=w.localStorage.getItem('gd_state_v1');
+  const dom2=reboot2(saved), w2=dom2.window;
+  const kind=w2.eval('shapeKind(planOf())');
+  const pts=w2.eval('planOf().shape.pts.length');
+  const area=w2.eval('shapeAreaM2(planOf())');
+  return (kind==='custom'&&pts===5&&area>0)?{ok:1}
+    :{ok:0,got:'kind='+kind+' pts='+pts+' area='+area};
+});
+t('39.7 drawOk с объектом вне полигона → предупреждение',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  /* рисуем треугольник (0,0)→(100,0)→(100,100) в viewBox 425×408
+     → норм (0,0)→(0.235,0)→(0.235,0.245)
+     Грядка №1 (x:1,y:1,w:6,h:2.5) → прав. ниж. угол (7,3.5) → (0.28,0.146) вне */
+  click('pcEdit');
+  click(d.querySelector('#pmShapes .shp[data-shape="custom"]'));
+  const svg=d.getElementById('planSvg');
+  svg.getBoundingClientRect=()=>({left:0,top:0,width:425,height:408,right:425,bottom:408});
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:0,clientY:0}));
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:100,clientY:0}));
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:100,clientY:100}));
+  click('drawOk');
+  const txt=d.getElementById('toast').textContent;
+  const kind=w.eval('shapeKind(planOf())');
+  return (kind==='custom'&&/вне формы|объект/i.test(txt))?{ok:1}
+    :{ok:0,got:'kind='+kind+' toast='+txt.slice(0,120)};
+});
+t('39.8 sanitizeShape принимает {kind:custom, pts:[…]}',()=>{
+  const {w}=plotBoot();
+  const r1=w.eval(`JSON.stringify(sanitizeShape({kind:'custom',pts:[[0,0],[1,0],[1,1]]}))`);
+  const r2=w.eval(`sanitizeShape({kind:'custom',pts:[[0,0],[1,0]]})`);
+  const r3=w.eval(`JSON.stringify(sanitizeShape({kind:'l',pts:[[0,0],[1,0],[1,1]]}))`);
+  const j1=JSON.parse(r1);
+  return (j1&&j1.kind==='custom'&&j1.pts.length===3&&r2===null&&JSON.parse(r3).kind==='l')?{ok:1}
+    :{ok:0,got:'r1='+r1+' r2='+r2+' r3='+r3};
+});
+t('39.9 shapeAreaM2 считает площадь произвольного полигона',()=>{
+  const {w}=plotBoot();
+  /* треугольник: (0,0)→(1,0)→(0.5,1) в нормализованных координатах 25×24м */
+  w.eval("planOf().shape={kind:'custom',pts:[[0,0],[1,0],[0.5,1]]}");
+  const area=w.eval('shapeAreaM2(planOf())');
+  /* площадь = |0*(0-1)+1*(1-0)+0.5*(0-0)|/2 * 25*24 = 0.5 * 600 = 300 */
+  return (Math.abs(area-300)<0.01)?{ok:1}
+    :{ok:0,got:'area='+area+' ждали 300'};
+});
+/* 39.10 — drawOk: форма на весь участок → все объекты внутри, тост «сохранена» */
+t('39.10 drawOk с формой на весь участок → все объекты внутри, тост «сохранена»',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('pcEdit');
+  click(d.querySelector('#pmShapes .shp[data-shape="custom"]'));
+  const svg=d.getElementById('planSvg');
+  svg.getBoundingClientRect=()=>({left:0,top:0,width:425,height:408,right:425,bottom:408});
+  /* 4 клика по углам → полный прямоугльник */
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:0,clientY:0}));
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:425,clientY:0}));
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:425,clientY:408}));
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:0,clientY:408}));
+  click('drawOk');
+  const kind=w.eval('shapeKind(planOf())');
+  const outside=w.eval('planOf().objs.filter(o=>!boxInsideShape(planOf(),o)).length');
+  const txt=d.getElementById('toast').textContent;
+  const dm=w.eval('GDPLAN.drawMode()');
+  return (kind==='custom'&&outside===0&&/сохранена/i.test(txt)&&dm===false)?{ok:1}
+    :{ok:0,got:'kind='+kind+' outside='+outside+' toast='+txt.slice(0,80)+' dm='+dm};
+});
+/* 39.11 — drawOk: баг-фикс pl.shape присваивается ДО boxInsideShape */
+t('39.11 drawOk: boxInsideShape видит новый полигон, а не старый rect',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  /* маленький треугольник в углу: почти все объекты вне */
+  click('pcEdit');
+  click(d.querySelector('#pmShapes .shp[data-shape="custom"]'));
+  const svg=d.getElementById('planSvg');
+  svg.getBoundingClientRect=()=>({left:0,top:0,width:425,height:408,right:425,bottom:408});
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:0,clientY:0}));
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:100,clientY:0}));
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:100,clientY:100}));
+  /* проверяем ДО drawOk: boxInsideShape с новым shape должен быть false */
+  const pts=w.eval('GDPLAN.drawPts()');
+  const sh=w.eval('JSON.stringify(sanitizeShape({kind:"custom",pts:'+JSON.stringify(pts)+'}))');
+  /* временно присвоим и проверим */
+  w.eval('planOf().shape=JSON.parse('+JSON.stringify(sh)+')');
+  const biNew=w.eval('JSON.stringify(boxInsideShape(planOf(),planOf().objs[0]))');
+  /* вернём rect */
+  w.eval("planOf().shape=shapePreset('rect')");
+  const biOld=w.eval('JSON.stringify(boxInsideShape(planOf(),planOf().objs[0]))');
+  /* теперь drawOk — должен показать предупреждение */
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:0,clientY:0}));
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:100,clientY:0}));
+  svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:100,clientY:100}));
+  click('drawOk');
+  const txt=d.getElementById('toast').textContent;
+  const hasWarn=/вне формы|объект/i.test(txt);
+  const kindStill=w.eval('shapeKind(planOf())');
+  return (biNew==='false'&&biOld==='true'&&hasWarn&&kindStill==='custom')?{ok:1}
+    :{ok:0,got:'biNew='+biNew+' biOld='+biOld+' warn='+hasWarn+' kind='+kindStill+' txt='+txt.slice(0,60)};
+});
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);
