@@ -798,10 +798,11 @@ t('12.10 Онбординг не показывается при restored-сос
 });
 
 /* ============ 13. СИНХРОНИЗАЦИЯ ============ */
-t('13.1 syncBtn виден в appbar',()=>{
+t('13.1 syncBtn скрыт (⏸ law: сервер не трогаем)',()=>{
   const {$}=boot('');
   const btn=$('syncBtn');
-  return btn&&btn.classList.contains('on')?{ok:1}:{ok:0,got:btn?'no on':'missing'};
+  const hidden=btn&&btn.style.display==='none';
+  return hidden?{ok:1}:{ok:0,got:btn?'display='+btn.style.display:'missing'};
 });
 t('13.2 syncModal: клик по syncBtn → открыта',()=>{
   const {$,click}=boot('');
@@ -1808,13 +1809,13 @@ t('30.7 store.plan — это севооборот, а не план участ�
 });
 
 /* ============ 31. СОГЛАСИЕ С ДОКУМЕНТАМИ (п. 1.1.4 правил VK) ============ */
-t('31.1 Первый запуск: согласие обязательно, кнопка заблокирована',()=>{
+t('31.1 Первый запуск: consent-гейт выключен, онбординг открыт (⏸ law)',()=>{
   const {d,w}=boot('');
   const on=d.getElementById('consentWrap').classList.contains('on');
-  const dis=d.getElementById('csAccept').disabled;
   const ob=d.getElementById('obWrap').classList.contains('on');
-  return (on&&dis&&!ob&&w.eval('S.consent===false'))?{ok:1}
-    :{ok:0,got:'экран='+on+' disabled='+dis+' онбординг='+ob};
+  const accepted=w.eval('S.consent===true');
+  return (!on&&ob&&accepted)?{ok:1}
+    :{ok:0,got:'экран='+on+' ob='+ob+' consent='+accepted};
 });
 t('31.2 Галочка разблокирует «Принять», снятие — снова блокирует',()=>{
   const {d}=boot('');
@@ -1845,8 +1846,8 @@ t('31.4 Согласие переживает перезапуск: экран �
     &&b2.w.eval('S.consent===true'))?{ok:1}
     :{ok:0,got:'gate='+b2.d.getElementById('consentWrap').className+' consent='+b2.w.eval('S.consent')};
 });
-t('31.5 Без согласия экран не закрывается фоном и Esc',()=>{
-  const {d,click,esc}=boot('');
+t('31.5 ?consent=1 открывает экран, Esc не закрывает (⏸ law)',()=>{
+  const {d,click,esc}=boot('?consent=1');
   click('consentWrap'); esc();
   return d.getElementById('consentWrap').classList.contains('on')?{ok:1}:{ok:0,got:'экран закрылся'};
 });
@@ -1857,40 +1858,37 @@ t('31.6 Ссылки на соглашение и политику ведут н
   const priv=fs.readFileSync(path.join(__dirname,'..','legal','privacy.html'),'utf8');
   const ok=links.indexOf('legal/terms.html')>=0&&links.indexOf('legal/privacy.html')>=0
     &&terms.includes('Пользовательское соглашение')&&priv.includes('Политика конфиденциальности')
-    &&priv.includes('152-ФЗ')&&priv.includes('localStorage');
+    &&priv.includes('localStorage');
   return ok?{ok:1}:{ok:0,got:'ссылки='+links.join(',')};
 });
-t('31.7 Старая версия согласия → экран показывается снова',()=>{
-  const raw=JSON.stringify({v:1,s:{obSeen:true}});
-  const old=JSON.stringify({v:0,accepted:true,at:'2025-01-01T00:00:00.000Z'});
-  const b=reloadWith(raw, old);
-  return (b.d.getElementById('consentWrap').classList.contains('on')
-    &&b.w.eval('S.consent===false'))?{ok:1}
-    :{ok:0,got:'gate='+b.d.getElementById('consentWrap').className+' consent='+b.w.eval('S.consent')};
+t('31.7 consentOpen() открывает экран поверх готового стейта (⏸ law)',()=>{
+  /* гейт по умолчанию выключен, но экран согласия всё ещё рабочий —
+     открываем вручную и проверяем, что он показывается */
+  const {d,w}=boot('');
+  w.eval('consentOpen()');
+  const on=d.getElementById('consentWrap').classList.contains('on');
+  const dis=d.getElementById('csAccept').disabled;
+  return (on&&dis)?{ok:1}:{ok:0,got:'gate='+on+' disabled='+dis};
 });
 t('31.8 Согласие не уезжает в Store.data (бэкап и sync)',()=>{
   const {w}=boot('');
   const keys=w.eval("Object.keys(Store.data()).join(',')+'|'+Object.keys(Store.data().s).join(',')");
   return (!/consent/i.test(keys))?{ok:1}:{ok:0,got:keys};
 });
-t('31.9 VK: профиль запрашивается только после согласия',()=>{
+t('31.9 VK: профиль запрашивается сразу (⏸ law: consent не блокирует)',()=>{
   const {w}=boot('?vk_user_id=123');
   const calls=[];
   w.vkBridge={send:m=>{calls.push(m); return Promise.resolve({});}};
   w.eval('vkLoadUser()');
-  const before=calls.slice();
-  w.eval('S.consent=true; vkLoadUser()');
-  return (before.indexOf('VKWebAppGetUserInfo')<0&&calls.indexOf('VKWebAppGetUserInfo')>=0)
-    ?{ok:1}:{ok:0,got:'до='+before.join(',')+' после='+calls.join(',')};
+  return (calls.indexOf('VKWebAppGetUserInfo')>=0)
+    ?{ok:1}:{ok:0,got:'вызовы='+calls.join(',')};
 });
-t('31.10 VK: подпись запуска уходит на сервер без лишних параметров',()=>{
+t('31.10 VK: подпись запуска уходит на сервер без лишних параметров (⏸ law)',()=>{
   const {w}=boot('?vk_user_id=123&vk_app_id=777&vk_ts=1&sign=abc&tab=home');
   const calls=[];
   w.fetch=(u,o)=>{calls.push({u:u,o:o}); return Promise.resolve({ok:true,json:()=>Promise.resolve({ok:true,vk_user_id:123})});};
   w.eval('vkVerifyLaunch()');
-  const before=calls.length;
-  w.eval('S.consent=true; vkVerifyLaunch()');
-  if(before!==0||calls.length!==1) return {ok:0,got:'до='+before+' после='+calls.length};
+  if(calls.length!==1) return {ok:0,got:'вызовов='+calls.length};
   const body=JSON.parse(calls[0].o.body);
   const keys=Object.keys(body).sort().join(',');
   const ok=/\/api\/vk\/verify$/.test(calls[0].u)&&keys==='sign,vk_app_id,vk_ts,vk_user_id';

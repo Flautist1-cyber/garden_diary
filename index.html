@@ -639,7 +639,7 @@ window.__gdErrs=[];
       <button class="expbtn" id="installBtn" title="Установить приложение" aria-label="Установить приложение" style="position:static">📲</button>
       <button class="expbtn" id="impBtn" title="Импорт бэкапа" aria-label="Импорт бэкапа" style="position:static">📥</button>
       <button class="expbtn" id="expBtn" title="Экспорт данных" aria-label="Экспорт данных" style="position:static">⬇️</button>
-      <button class="expbtn" id="syncBtn" title="Синхронизация с сервером" aria-label="Синхронизация с сервером" style="position:static">☁️</button>
+      <button class="expbtn" id="syncBtn" title="Синхронизация с сервером" aria-label="Синхронизация с сервером" style="position:static;display:none">☁️</button>
       <div class="avatar" id="avatarBtn" role="button" tabindex="0" aria-label="Профиль">МС</div>
     </div>
   </div>
@@ -1450,7 +1450,7 @@ const TODAY={m:5,y:2026,day:13}; /* единая точка 'сегодня' */
    а при смене редакции документов версия поднимается и экран показывается снова */
 const CONSENT_KEY='gd_consent_v1', CONSENT_V=1;
 const S={ tab:'home', plot:0, filter:'all', jMonth:'all', calMonth:5, calYear:2026, calSel:{m:5,y:2026,day:13}, rotSel:'2', shKey:null, sec:'map', streak:6, frozen:false, pet:{xp:64,stage:3}, obSeen:false,
-  consent:false, consentAt:null,
+  consent:true, consentAt:null,  /* ⏸ law: пока accepted по умолчанию — сервер не трогаем */
   plantQ:'', plantFilter:'all', plan2027:{}, editId:null,
   region:'mid', layout:{}, layEdit:false, plans:{}, units:'m' };
 
@@ -1572,7 +1572,7 @@ function consentLoad(){
       return true;
     }
   }catch(e){}
-  S.consent=false; S.consentAt=null;
+  S.consent=true; S.consentAt=null;  /* ⏸ law: пока accepted по умолчанию */
   return false;
 }
 function consentSave(){
@@ -2128,22 +2128,8 @@ function fbBuildText(){
 
 /* ---------- канал 1: бэкенд ---------- */
 function fbSendBackend(txt){
-  return new Promise(resolve=>{
-    const url=(FB.cfg.backendUrl||location.origin)+ '/api/feedback';
-    if(!FB.cfg.backendUrl && location.origin==='null'){ resolve(false); return; } /* file:// */
-    fetch(url,{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({
-        rating:FB.rating,
-        comment:$('fbText').value.trim(),
-        user:$('profName').textContent||'Аноним',
-        platform:VK_CTX.inVK?'vk':'browser',
-        vk_user_id:VK_CTX.userID||null,
-        ts:Date.now()
-      })
-    }).then(r=>resolve(r.ok)).catch(()=>resolve(false));
-  });
+  /* ⏸ law: серверный канал выключен — данные не уходят на сервер */
+  return Promise.resolve(false);
 }
 
 /* ---------- канал 2: VK messages.send ---------- */
@@ -2262,7 +2248,7 @@ function vkApplyConfig(cfg){
    (секрет приложения нельзя держать в статическом клиенте). Если бэкенда
    нет или он не настроен — тихо остаёмся в локальном режиме. */
 function vkVerifyLaunch(){
-  if(!VK_CTX.inVK || S.consent!==true) return Promise.resolve(false);
+  if(!VK_CTX.inVK) return Promise.resolve(false);  /* ⏸ law: consent-гейт убран, пока проверяем в VK */
   const p={};
   VK_CTX.q.forEach((v,k)=>{ if(k==='sign'||/^vk_/.test(k)) p[k]=v; });
   if(!p.sign || typeof fetch!=='function') return Promise.resolve(false);
@@ -2279,7 +2265,7 @@ function vkVerifyLaunch(){
 /* имя и аватар из ВК — персональные данные, поэтому только после согласия */
 function vkLoadUser(){
   const b=window.vkBridge;
-  if(!b||!S.consent) return;
+  if(!b) return;  /* ⏸ law: согласие не требуется — профиль грузим всегда */
   vkVerifyLaunch();
   try{ b.send('VKWebAppGetUserInfo',{}).then(setVKUser).catch(()=>{}); }catch(e){}
 }
@@ -4458,15 +4444,16 @@ const consentOk=consentLoad();
 parseEntryMonths();
 renderHome(); renderJournal(); renderCal(); renderRot(); renderPet(); renderJMonths(); renderHero(); renderHeroCap(); syncHeroPet(); renderPlants();
 layApply(); layMode(); vkBoot();
-$('expBtn').classList.add('on'); $('impBtn').classList.add('on'); $('syncBtn').classList.add('on');
+$('expBtn').classList.add('on'); $('impBtn').classList.add('on');
+/* ⏸ law: sync-кнопка скрыта — сервер не трогаем до подтверждения */
 /* первый запуск: онбординг (в preview не показываем — ?ob=1 принудительно) */
 const Q=new URLSearchParams(location.search);
 applyHeroTime(Q.get('time')||null); /* ?time=day|eve|night — для демо и QA */
 catInit(); catWire(); /* 🐱 кот-домовой: старт и реакции */
 if(Q.get('ob')==='1') obOpen();
-else if(consentOk && !S.obSeen && !restored && location.protocol!=='file:') obOpen();
-/* экран согласия обязателен до начала работы; ?consent=1 — принудительно для скриншота */
-if(Q.get('consent')==='1' || !consentOk) consentOpen();
+else if(!S.obSeen && !restored && location.protocol!=='file:') obOpen();
+/* ⏸ law: consent-gate выключен; экран только через ?consent=1 для скриншота */
+if(Q.get('consent')==='1') consentOpen();
 if(Q.get('tab')&&TITLES[Q.get('tab')]) setTab(Q.get('tab'));
 if(Q.get('sec')==='rot'&&Q.get('tab')!=='plot'){ setTab('plot'); setSec('rot'); }
 else if(Q.get('sec')==='rot'){ setSec('rot'); }

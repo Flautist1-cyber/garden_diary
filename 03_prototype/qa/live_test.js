@@ -19,15 +19,16 @@ const shot=async n=>{ if(SHOTS) await p.locator('.phone').screenshot({path:path.
 const cls=s=>p.$eval(s,e=>e.className).catch(()=>'null');
 const txt=s=>p.$eval(s,e=>e.textContent.trim()).catch(()=>'');
 
-/* ---- 1. холодный старт по http: consent → онбординг → рабочий экран ---- */
+/* ---- 1. холодный старт по http: ⏸ law гейт выключен → сразу онбординг ---- */
 await p.goto(URL,{waitUntil:'load'}); await p.waitForTimeout(500);
-await t('L1 Холодный старт: consent-экран виден, кнопка disabled',async()=>{
-  const c=await cls('#consentWrap'), dis=await p.$eval('#csAccept',e=>e.disabled);
-  return (c.includes('on')&&dis)?1:'consent='+c+' disabled='+dis;});
-await p.check('#csCheck'); await p.click('#csAccept'); await p.waitForTimeout(500);
-await t('L2 «Принять иcontinue» → consent закрыт, obWrap виден',async()=>{
+await t('L1 Холодный старт: consent-гейт выключен, obWrap виден',async()=>{
   const c=await cls('#consentWrap'), o=await cls('#obWrap');
   return (!c.includes('on')&&o.includes('on'))?1:'consent='+c+' ob='+o;});
+await t('L1b consent-экран всё ещё открывается через ?consent=1',async()=>{
+  await p.goto(URL+'?consent=1',{waitUntil:'load'}); await p.waitForTimeout(400);
+  const c=await cls('#consentWrap');
+  await p.goto(URL,{waitUntil:'load'}); await p.waitForTimeout(300);
+  return c.includes('on')?1:'consent='+c;});
 await t('L3 Кнопка «Пропустить» закрывает онбординг, obSeen=true',async()=>{
   await p.click('#obSkip'); await p.waitForTimeout(400);
   const o=await cls('#obWrap'); const st=await p.evaluate(()=>JSON.parse(localStorage.getItem('gd_state_v1')||'{}').s||{});
