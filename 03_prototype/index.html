@@ -124,6 +124,24 @@ window.__gdErrs=[];
   .plotdesc[contenteditable="true"]{outline:2px dashed var(--green,#50a03c); border-radius:6px; padding:2px 6px; cursor:text; min-height:1.4em}
   .pcname[contenteditable="true"]:empty::before{content:'Название…'; opacity:.5}
   .plotdesc[contenteditable="true"]:empty::before{content:'Добавь описание…'; opacity:.5}
+  /* 🎓 тур по приложению: spotlight + облачко (ведёт за руку) */
+  .tourwrap{position:absolute; inset:0; z-index:97; display:none; pointer-events:none}
+  .tourwrap.on{display:block}
+  .tourspot{position:absolute; border-radius:14px; box-shadow:0 0 0 200vmax rgba(12,20,11,.62);
+    transition:left .3s ease, top .3s ease, width .3s ease, height .3s ease}
+  .tourcard{position:absolute; z-index:98; left:50%; transform:translateX(-50%); pointer-events:auto;
+    width:calc(100% - 36px); max-width:330px; background:#fffdf8; border:1px solid var(--line);
+    border-radius:16px; padding:12px 14px; box-shadow:0 12px 32px rgba(0,0,0,.28);
+    transition:top .3s ease, bottom .3s ease}
+  .tourok{display:flex; align-items:center; gap:8px; margin-bottom:4px}
+  .tourok b{flex:1; font-size:14px}
+  .touric{font-size:18px}
+  #tourText{font-size:12.5px; line-height:1.45; color:var(--ink2); margin:0 0 2px}
+  .tourdots{display:flex; gap:5px; margin:8px 0 10px}
+  .tourdots i{width:6px; height:6px; border-radius:50%; background:#d8dccf; display:block; transition:all .2s}
+  .tourdots i.on{background:var(--green,#50a03c); width:16px; border-radius:4px}
+  .tourrow{display:flex; gap:8px; justify-content:flex-end}
+  .tourrow .sbtn{font-size:12px; padding:7px 14px}
   @media (min-width:560px){ .navgrid{grid-template-columns:repeat(6,1fr)} }
   .goal{display:flex; justify-content:space-between; font-size:13px}
   .goal b{color:var(--green-d)}
@@ -1179,6 +1197,24 @@ window.__gdErrs=[];
     </div>
   </div>
 
+  <!-- ---------- 🎓 тур по приложению: ведёт за руку по разделам ---------- -->
+  <div class="tourwrap" id="tourWrap" aria-hidden="true">
+    <div class="tourspot" id="tourSpot"></div>
+    <div class="tourcard" id="tourCard" role="dialog" aria-modal="false" aria-labelledby="tourTitle" aria-describedby="tourText">
+      <div class="tourok">
+        <span class="touric" id="tourIc" aria-hidden="true">🏡</span>
+        <b id="tourTitle">Главная</b>
+        <button class="carnav" id="tourX" aria-label="Закрыть тур">✕</button>
+      </div>
+      <p id="tourText"></p>
+      <div class="tourdots" id="tourDots"></div>
+      <div class="tourrow">
+        <button class="sbtn" id="tourPrev" style="visibility:hidden">← Назад</button>
+        <button class="sbtn main" id="tourNext">Дальше →</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ---------- модалки: задача и запись дневника ---------- -->
   <div class="mwrap" id="taskModal">
     <div class="mcard" role="dialog" aria-modal="true" aria-labelledby="taskHead">
@@ -1276,6 +1312,7 @@ window.__gdErrs=[];
         <button class="carnav" id="profAvaEdit" title="Загрузить фото" aria-label="Загрузить фото аватара">📷</button>
         <input type="file" id="profAvaFile" accept="image/*" hidden>
       </div>
+      <button class="sbtn" id="profTourBtn" style="width:100%;margin:2px 0 8px">🎓 Тур по приложению</button>
       <!-- 👤 статистика и рекорды (п.2 ТЗ) -->
       <div class="statgrid" id="pfGrid"></div>
       <div class="ss" style="font-weight:800;margin-top:14px">🌿 Любимые культуры</div>
@@ -1528,7 +1565,7 @@ const CONSENT_KEY='gd_consent_v1', CONSENT_V=1;
 const S={ tab:'home', plot:0, filter:'all', jMonth:'all', calMonth:5, calYear:2026, calSel:{m:5,y:2026,day:13}, rotSel:'2', shKey:null, sec:'map', streak:6, frozen:false, pet:{xp:64,stage:3}, obSeen:false,
   consent:true, consentAt:null,  /* ⏸ law: пока accepted по умолчанию — сервер не трогаем */
   plantQ:'', plantFilter:'all', plan2027:{}, editId:null,
-  region:'mid', layout:{}, layEdit:false, plans:{}, units:'m', avatar:null };
+  region:'mid', layout:{}, layEdit:false, plans:{}, units:'m', avatar:null, tourSeen:false };
 
 /* =====================================================
    РЕГИОНАЛЬНЫЙ КАЛЕНДАРЬ РАБОТ
@@ -1634,8 +1671,9 @@ function obOpen(){ obI=0; obRender(); $('obWrap').classList.add('on'); }
 function obClose(){ $('obWrap').classList.remove('on'); S.obSeen=true; save(); }
 $('obNext').addEventListener('click',()=>{
   if(obI<OB_STEPS.length-1){ obI++; obRender(); return; }
-  /* последний шаг — CTA: закрыть онбординг → вкладка «Участок» → модалка параметров */
-  obClose(); setTab('plot'); openPlotModal();
+  /* последний шаг — CTA: закрыть онбординг → вкладка «Участок» → модалка параметров.
+     tourCta: после закрытия модалки запустится тур (если ещё не виден) */
+  tourCta=true; obClose(); setTab('plot'); openPlotModal();
   toast('🌱 Создай свой первый участок\nЗаполни название, описание и параметры');
 });
 $('obSkip').addEventListener('click',obClose);
@@ -2016,6 +2054,57 @@ $('pcDesc').addEventListener('click',function(){
     if(e.key==='Escape'){ e.preventDefault(); inlineEnd(false); }
   });
 });
+
+/* ---------- 🎓 тур по приложению (ведёт за руку) ----------
+   Spotlight вырезает темноту box-shadow'ом вокруг цели, облачко
+   позиционируется под/над целью. Тап по вкладкам во время тура
+   работает (wrap'у даёт pointer-events только карточка). */
+const TOUR_STEPS=[
+  {s:'home', ic:'🏡', t:'Главная', sel:'#navGrid',
+   p:'Задачи на сегодня — сверху. Ниже — плитки: мои участки, домашний огород, комнатные, календарь, справочник и дневник. Открываешь утром — сразу видно, что нужно сделать.'},
+  {s:'plot', ic:'🗺️', t:'Твой участок', sel:'#pcName',
+   p:'Тапни по названию — правится прямо здесь, без меню: имя и описание. ✏️ справа — параметры и фото. Ниже — план участка: грядки, перетаскивание, зум и форма.'},
+  {s:'journal', ic:'📔', t:'Дневник', sel:'#s-journal',
+   p:'Записывай, что заметила: фото, теги, заметки. «Первая кисть», «полила по влажной» — и потом всё это найдётся через поиск.'},
+  {s:'plants', ic:'🌿', t:'Растения и сорта', sel:'#s-plants',
+   p:'Твои сорта со статусами и заметками + подсказки по уходу: полив, подкормка, обрезка. Свой сорт добавляется за пару тапов.'},
+  {s:'cal', ic:'📅', t:'Календарь', sel:'#s-cal',
+   p:'Задачи и работы по месяцам. Тапни на день — увидишь, что запланировано. Кнопка ⦿ вернёт к сегодняшнему дню.'},
+  {s:'home', ic:'👩‍🌾', t:'Твой кабинет', sel:'#avatarBtn',
+   p:'Аватар (📷 — своё фото), рекорды сезона, любимые культуры, приватность. Отсюда же тур можно запустить заново — кнопка «🎓 Тур по приложению». '}
+];
+let tourI=0, tourCta=false, tourPos=null;
+function tourRender(){
+  const st=TOUR_STEPS[tourI];
+  $('tourIc').textContent=st.ic; $('tourTitle').textContent=st.t; $('tourText').textContent=st.p;
+  $('tourDots').innerHTML=TOUR_STEPS.map((_,i)=>'<i class="'+(i===tourI?'on':'')+'"></i>').join('');
+  $('tourPrev').style.visibility=tourI?'visible':'hidden';
+  $('tourNext').textContent=tourI===TOUR_STEPS.length-1?'Погнали 🌱':'Дальше →';
+  if(st.s&&S.tab!==st.s) setTab(st.s);
+  const el=document.querySelector(st.sel);
+  const place=()=>{
+    const ph=document.querySelector('.phone');
+    const box=ph?ph.getBoundingClientRect():{left:0,top:0,width:innerWidth,height:innerHeight};
+    const r=el?el.getBoundingClientRect():box;
+    const pad=6, spot=$('tourSpot'), card=$('tourCard');
+    spot.style.left=(r.left-box.left-pad)+'px';
+    spot.style.top=(r.top-box.top-pad)+'px';
+    spot.style.width=(r.width+pad*2)+'px';
+    spot.style.height=(r.height+pad*2)+'px';
+    const below=(r.top-box.top)<box.height*0.55;
+    if(below){ card.style.top=Math.max(14,Math.min(box.height-170,(r.bottom-box.top)+14))+'px'; card.style.bottom='auto'; }
+    else{ card.style.bottom=Math.max(14,box.height-(r.top-box.top)+14)+'px'; card.style.top='auto'; }
+  };
+  tourPos=place; place(); setTimeout(place,380);   /* второй проход — после скролла вкладки */
+}
+function tourOpen(){ tourI=0; tourRender(); $('tourWrap').classList.add('on'); $('tourWrap').setAttribute('aria-hidden','false'); }
+function tourClose(){ $('tourWrap').classList.remove('on'); $('tourWrap').setAttribute('aria-hidden','true'); tourPos=null; S.tourSeen=true; save(); }
+$('tourNext').addEventListener('click',()=>{ if(tourI<TOUR_STEPS.length-1){ tourI++; tourRender(); } else tourClose(); });
+$('tourPrev').addEventListener('click',()=>{ if(tourI>0){ tourI--; tourRender(); } });
+$('tourX').addEventListener('click',tourClose);
+$('profTourBtn').addEventListener('click',()=>{ closeProfile(); tourOpen(); });
+$('main').addEventListener('scroll',()=>{ if(tourPos&&$('tourWrap').classList.contains('on')) requestAnimationFrame(tourPos); },{passive:true});
+window.addEventListener('resize',()=>{ if(tourPos&&$('tourWrap').classList.contains('on')) tourPos(); });
 function openPlotModal(){
   const p=PLOTS[S.plot];
   $('pmName').value=p.name;
@@ -2038,7 +2127,11 @@ function openPlotModal(){
   $('pmShapes').querySelectorAll('.shp').forEach(b=>b.classList.toggle('on',b.dataset.shape===pmShapePick));
   $('plotModal').classList.add('on');
 }
-function closePlotModal(){ $('plotModal').classList.remove('on'); }
+function closePlotModal(){
+  $('plotModal').classList.remove('on');
+  /* 🎓 первый участок создан (через CTA онбординга) → тур за руку */
+  if(tourCta&&!S.tourSeen){ tourCta=false; tourOpen(); }
+}
 let pmShapePick='rect';
 function savePlotModal(){
   const p=PLOTS[S.plot];
@@ -4054,7 +4147,7 @@ const Store={
       plans:S.plans,
       s:{plot:S.plot,filter:S.filter,jMonth:S.jMonth,calMonth:S.calMonth,calYear:S.calYear,calSel:S.calSel,
          rotSel:S.rotSel,sec:S.sec,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,units:S.units,
-         plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout,avatar:S.avatar}};
+         plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout,avatar:S.avatar,tourSeen:S.tourSeen}};
   },
   save(){
     const data=this.data();
@@ -4352,7 +4445,8 @@ $('pfPrivacy').addEventListener('click',e=>{
 /* ---------- Escape закрывает модалки ---------- */
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape') return;
-  if($('taskModal').classList.contains('on')) closeTaskModal();
+  if($('tourWrap').classList.contains('on')) tourClose();   /* тур — первым */
+  else if($('taskModal').classList.contains('on')) closeTaskModal();
   else if($('entryModal').classList.contains('on')) closeEntryModal();
   else if($('syncModal').classList.contains('on')) closeSyncModal();
   else if($('planModal').classList.contains('on')) closePlanModal();
@@ -4900,6 +4994,7 @@ applyHeroTime(Q.get('time')||null); /* ?time=day|eve|night — для демо �
 catInit(); catWire(); /* 🐱 кот-домовой: старт и реакции */
 if(Q.get('ob')==='1') obOpen();
 else if(!S.obSeen && !restored && location.protocol!=='file:') obOpen();
+if(Q.get('tour')==='1') tourOpen();   /* 🎓 ?tour=1 — принудительный запуск (демо/QA) */
 /* ⏸ law: consent-gate выключен; экран только через ?consent=1 для скриншота */
 if(Q.get('consent')==='1') consentOpen();
 if(Q.get('tab')&&TITLES[Q.get('tab')]) setTab(Q.get('tab'));

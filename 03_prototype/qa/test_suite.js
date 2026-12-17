@@ -2964,6 +2964,100 @@ t('40.14 Инлайн: описание переживает перезапус�
   return desc==='Переживёт рестарт'?{ok:1}:{ok:0,got:'desc='+desc};
 });
 
+/* ============ 41. 🎓 тур по приложению (за руку) ============ */
+
+t('41.1 ?tour=1 → тур открыт, шаг 1 «Главная», табы home',()=>{
+  const {d,w,$}=boot('?tour=1');
+  const on=$('tourWrap').classList.contains('on');
+  const title=$('tourTitle').textContent;
+  const tab=w.eval('S.tab');
+  return (on&&title==='Главная'&&tab==='home')?{ok:1}:{ok:0,got:'on='+on+' title='+title+' tab='+tab};
+});
+
+t('41.2 tourNext → шаг 2 «Твой участок», тап переключил на plot',()=>{
+  const {w,$,click}=boot('?tour=1');
+  click('tourNext');
+  const title=$('tourTitle').textContent;
+  const tab=w.eval('S.tab');
+  return (title==='Твой участок'&&tab==='plot')?{ok:1}:{ok:0,got:'title='+title+' tab='+tab};
+});
+
+t('41.3 tourPrev → возврат на шаг 1 (таб home)',()=>{
+  const {w,$,click}=boot('?tour=1');
+  click('tourNext'); click('tourPrev');
+  const title=$('tourTitle').textContent;
+  const tab=w.eval('S.tab');
+  return (title==='Главная'&&tab==='home')?{ok:1}:{ok:0,got:'title='+title+' tab='+tab};
+});
+
+t('41.4 tourX → тур закрыт, S.tourSeen=true',()=>{
+  const {w,$,click}=boot('?tour=1');
+  click('tourX');
+  const on=$('tourWrap').classList.contains('on');
+  const seen=w.eval('S.tourSeen');
+  return (!on&&seen===true)?{ok:1}:{ok:0,got:'on='+on+' seen='+seen};
+});
+
+t('41.5 Кнопка «Тур по приложению» в кабинете → открывает тур',()=>{
+  const {d,w,$,click}=boot();
+  const btn=$('profTourBtn');
+  if(!btn) return {ok:0,got:'кнопки нет'};
+  click('profTourBtn');
+  const on=$('tourWrap').classList.contains('on');
+  const title=$('tourTitle').textContent;
+  return (on&&title==='Главная')?{ok:1}:{ok:0,got:'on='+on+' title='+title};
+});
+
+t('41.6 tourSeen переживает перезапуск (Store)',()=>{
+  const {w}=boot('?tour=1');
+  w.eval('S.tourSeen=true; Store.save()');
+  const saved=w.localStorage.getItem('gd_state_v1');
+  const w2=boot.reboot2?boot.reboot2(saved).window:null;
+  if(!w2){ /* fallback: читаем напрямую */
+    const raw=JSON.parse(saved);
+    return raw.s&&raw.s.tourSeen===true?{ok:1}:{ok:0,got:'raw='+JSON.stringify(raw.s&&raw.s.tourSeen)};
+  }
+  const seen=w2.eval('S.tourSeen');
+  return seen===true?{ok:1}:{ok:0,got:'seen='+seen};
+});
+
+t('41.7 Точки шагов: 6 точек, активная — первая',()=>{
+  const {d,$}=boot('?tour=1');
+  const dots=$('tourDots').querySelectorAll('i');
+  const active=$('tourDots').querySelectorAll('i.on');
+  return (dots.length===6&&active.length===1)?{ok:1}:{ok:0,got:'dots='+dots.length+' on='+active.length};
+});
+
+t('41.8 Цепочка CTA: obNext×5 → plotModal → pmClose → тур сам открылся',()=>{
+  const {w,$,click}=boot();
+  w.eval('S.tourSeen=false');
+  w.eval('obOpen()');
+  for(let i=0;i<4;i++) click('obNext');           /* шаги 1→5 */
+  click('obNext');                                  /* CTA → plotModal */
+  const modalOn=$('plotModal').classList.contains('on');
+  click('pmClose');                                 /* закрыть → тур */
+  const tourOn=$('tourWrap').classList.contains('on');
+  const seen=w.eval('S.tourSeen');
+  return (modalOn&&tourOn)?{ok:1}:{ok:0,got:'modal='+modalOn+' tour='+tourOn+' seen='+seen};
+});
+
+t('41.9 Escape закрывает тур (первым в цепочке)',()=>{
+  const {w,$,click,esc}=boot('?tour=1');
+  esc();
+  const on=$('tourWrap').classList.contains('on');
+  return (!on)?{ok:1}:{ok:0,got:'on='+on};
+});
+
+t('41.10 Последний шаг: кнопка «Всё klar 🌱» и закрытие',()=>{
+  const {w,$,click}=boot('?tour=1');
+  for(let i=0;i<5;i++) click('tourNext');           /* 6 шагов: 5×next */
+  const label=$('tourNext').textContent;
+  click('tourNext');                                 /* «Всё klar» → close */
+  const on=$('tourWrap').classList.contains('on');
+  const seen=w.eval('S.tourSeen');
+  return (!on&&seen===true)?{ok:1}:{ok:0,got:'label='+label+' on='+on};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);

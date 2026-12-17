@@ -210,6 +210,9 @@ await t('L17b CTA-клик → obWrap закрыт, plotModal открыт',asyn
 await shot('17_cta');
 await p.click('#pmClose'); await p.waitForTimeout(400);
 await t('L18 Инлайн: клик по #pcName → contenteditable=true',async()=>{
+  /* убедимся что вкладка plot активна */
+  await p.evaluate(()=>setTab('plot'));
+  await p.waitForTimeout(300);
   await p.click('#pcName'); await p.waitForTimeout(300);
   const ce=await p.$eval('#pcName',e=>e.getAttribute('contenteditable'));
   return ce==='true'?1:'ce='+ce;});
@@ -221,7 +224,8 @@ await t('L18b Инлайн: правка + Enter → имя сохранено, 
   return (ce==='false'&&name==='Живой сад')?1:'ce='+ce+' name='+name;});
 await shot('18_inline_name');
 await t('L19 Инлайн: описание + Enter → сохранено и пережило reload',async()=>{
-  await p.evaluate(()=>{ document.getElementById('pcDesc').style.display=''; });
+  await p.evaluate(()=>{ setTab('plot'); document.getElementById('pcDesc').style.display=''; });
+  await p.waitForTimeout(300);
   await p.click('#pcDesc'); await p.waitForTimeout(300);
   await p.evaluate(()=>{ document.getElementById('pcDesc').textContent='Живое описание'; });
   await p.keyboard.press('Enter'); await p.waitForTimeout(600);
@@ -250,6 +254,34 @@ for(const [s,bar] of [['journal','Дневник'],['plants','Растения �
   await t('L15 Tab '+s+' → экран активен, bar="'+bar+'"',()=> (a&&tt===bar)?1:'active='+a+' bar='+tt);
   await shot('06_'+s);
 }
+
+/* ---- 8. 🎓 тур по приложению ---- */
+await t('L21 ?tour=1 → тур виден, spotlight существует',async()=>{
+  await p.reload({waitUntil:'load'}); await p.waitForTimeout(600);
+  await p.evaluate(()=>{ S.tourSeen=false; save(); tourOpen(); });
+  await p.waitForTimeout(500);
+  const on=await p.$eval('#tourWrap',e=>e.classList.contains('on'));
+  const spot=await p.$('#tourSpot');
+  const title=await p.$eval('#tourTitle',e=>e.textContent);
+  return (on&&spot&&title==='Главная')?1:'on='+on+' spot='+!!spot+' title='+title;});
+await shot('21_tour_step1');
+await t('L22 tourNext×2 → шаг 3 «Дневник», тап на journal',async()=>{
+  await p.click('#tourNext'); await p.waitForTimeout(400);
+  await p.click('#tourNext'); await p.waitForTimeout(400);
+  const title=await p.$eval('#tourTitle',e=>e.textContent);
+  const tab=await p.evaluate(()=>S.tab);
+  return (title==='Дневник'&&tab==='journal')?1:'title='+title+' tab='+tab;});
+await t('L23 tourX → закрыт, tourSeen=true',async()=>{
+  await p.click('#tourX'); await p.waitForTimeout(300);
+  const on=await p.$eval('#tourWrap',e=>e.classList.contains('on'));
+  const seen=await p.evaluate(()=>S.tourSeen);
+  return (!on&&seen===true)?1:'on='+on+' seen='+seen;});
+await t('L24 Кнопка «🎓 Тур по приложению» в кабинете есть',async()=>{
+  const btn=await p.$('#profTourBtn');
+  if(!btn) return 'нет кнопки';
+  const txt=await p.$eval('#profTourBtn',e=>e.textContent);
+  return txt.includes('Тур')?1:'txt='+txt;});
+
 /* ---- 7. ошибки консоли за весь прогон ---- */
 await t('L16 За прогон нет pageerror',()=> errs.length===0?1:errs.join(' | '));
 await b.close();
