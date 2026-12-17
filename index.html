@@ -113,9 +113,17 @@ window.__gdErrs=[];
   .navtile .nic{font-size:24px; line-height:1}
   .navtile .nsub{font-size:9.5px; font-weight:600; color:var(--ink2)}
   .navtile.hot{background:linear-gradient(165deg,#f1f8ea,#fff); border-color:#cfe3c3}
+  /* CTA на последнем шаге онбординга */
+  .obrow .sbtn.cta{background:var(--green-d,#2c5c2b); color:#fff; border-color:var(--green-d,#2c5c2b); font-size:13px; animation:ctaPulse 1.6s ease-in-out infinite}
+  @keyframes ctaPulse{0%,100%{box-shadow:0 0 0 0 rgba(44,92,43,.3)}50%{box-shadow:0 0 0 6px rgba(44,92,43,0)}}
   .navtile:active{transform:scale(.97)}
   .navtile:hover{border-color:var(--green); box-shadow:0 3px 10px rgba(44,92,43,.13)}
   .navtile:focus-visible{outline:2px solid var(--green); outline-offset:2px}
+  /* ✏️ инлайн-редактор названия и описания участка (п.3) */
+  .pcname[contenteditable="true"]{outline:2px solid rgba(255,255,255,.6); border-radius:6px; padding:0 4px; cursor:text}
+  .plotdesc[contenteditable="true"]{outline:2px dashed var(--green,#50a03c); border-radius:6px; padding:2px 6px; cursor:text; min-height:1.4em}
+  .pcname[contenteditable="true"]:empty::before{content:'Название…'; opacity:.5}
+  .plotdesc[contenteditable="true"]:empty::before{content:'Добавь описание…'; opacity:.5}
   @media (min-width:560px){ .navgrid{grid-template-columns:repeat(6,1fr)} }
   .goal{display:flex; justify-content:space-between; font-size:13px}
   .goal b{color:var(--green-d)}
@@ -567,6 +575,21 @@ window.__gdErrs=[];
   .shaperow .shp{border:1px solid var(--line); background:#fff; border-radius:10px; padding:7px 9px;
                  font-family:inherit; font-size:11.5px; font-weight:700; color:var(--ink2); cursor:pointer}
   .shaperow .shp.on{border-color:var(--green-d); color:var(--green-d); background:var(--green-l,#eef6e8)}
+  /* ✏️ шаг 3.9: произвольный полигон — рисование формы мышью/пальцем */
+  .drawbar{display:flex; align-items:center; gap:6px; margin:6px 0 8px; padding:8px 10px;
+           border:1px dashed var(--green-d); border-radius:14px; background:var(--green-l,#eef6e8)}
+  .drawbar .db-info{font-size:11.5px; font-weight:700; color:var(--green-d); margin-right:auto}
+  .drawbar .db-btn{border:1px solid var(--line); background:#fff; border-radius:8px;
+                   padding:5px 10px; font-family:inherit; font-size:11.5px; font-weight:700;
+                   color:var(--ink2); cursor:pointer}
+  .drawbar .db-btn.ok{border-color:var(--green-d); color:#fff; background:var(--green-d)}
+  .drawbar .db-btn:disabled{opacity:.4; cursor:default}
+  .plan svg.draw-mode{cursor:crosshair}
+  .plan svg.draw-mode .draw-vert{fill:var(--green-d); stroke:#fff; stroke-width:1.5; r:5; cursor:grab}
+  .plan svg.draw-mode .draw-vert.dragging{cursor:grabbing; r:6.5}
+  .plan svg.draw-mode .draw-preview{fill:rgba(80,160,60,.12); stroke:var(--green-d); stroke-width:1.5;
+                                    stroke-dasharray:6 3; pointer-events:none}
+  .plan svg.draw-mode .draw-seg{stroke:var(--green-d); stroke-width:1.5; pointer-events:none}
   /* ➕ палитра объектов и удаление (шаг 3.3) */
   .laypal{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; padding:10px; border:1px dashed var(--line); border-radius:14px; background:#fbfdf8}
   .laypal .lp{border:1px solid var(--line); background:#fff; border-radius:10px; padding:6px 9px; font-size:12px; font-weight:700; color:var(--ink); cursor:pointer}
@@ -618,6 +641,37 @@ window.__gdErrs=[];
   .workcal .whint{font-size:10.5px; color:var(--ink2); margin-top:8px; line-height:1.4}
   #wcRegions{flex-wrap:wrap; overflow:visible; padding-bottom:2px; margin-top:8px}
 
+  /* =====================================================
+     🏅 МОЯ КАРТОЧКА — фичи для пользователя (P0)
+     ===================================================== */
+  /* карточка достижений */
+  .achcard{background:linear-gradient(135deg,#eaf3e6,#fff);border:1px solid var(--line);
+    border-radius:16px;padding:16px;margin-top:8px;text-align:center}
+  .ach-emoji{font-size:48px;margin-bottom:4px;line-height:1}
+  .ach-title{font-size:15px;font-weight:800;color:var(--green-d)}
+  .ach-sub{font-size:12px;color:var(--ink2);margin-top:4px}
+  .ach-stats{display:flex;justify-content:center;gap:16px;margin-top:10px}
+  .ach-stat{text-align:center}
+  .ach-stat b{display:block;font-size:18px;color:var(--green-d)}
+  .ach-stat span{font-size:10px;color:var(--ink2)}
+  .ach-bar{height:6px;background:var(--line);border-radius:3px;margin-top:10px;overflow:hidden}
+  .ach-fill{height:100%;background:linear-gradient(90deg,#7cb342,#3d7a3a);border-radius:3px;transition:width .3s}
+  .ach-next{font-size:11px;color:var(--ink2);margin-top:4px}
+  /* стадии питомца */
+  .petstages{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
+  .pstage{flex:1;min-width:44px;text-align:center;padding:8px 4px;border-radius:10px;
+    border:1px solid var(--line);background:#fff;font-size:10.5px;opacity:.45;transition:opacity .3s,border-color .3s,background .3s}
+  .pstage.done{opacity:1;border-color:var(--green-d);background:var(--green-l)}
+  .pstage.cur{border-color:var(--green-d);box-shadow:0 0 0 2px rgba(44,92,43,.15);opacity:1}
+  .pstage .ps-emo{font-size:20px;line-height:1.2}
+  .pstage .ps-name{font-weight:700;color:var(--green-d);margin-top:2px}
+  .pstage .ps-need{color:var(--ink2);margin-top:1px;font-size:9.5px}
+  /* секция «Мой сад» */
+  .syncbar{margin-top:14px}
+  .syncbar .note{margin-top:6px}
+  .syncbar .mbtns{margin-top:8px}
+  /* скрыть syncBtn из шапки */
+  #syncBtn{display:none!important}
   /* ---------- VK Mini App / iframe: без рамки телефона ---------- */
   html.vk body, html.embed body{padding:0; display:block; background:var(--cream)}
   html.vk .phone, html.embed .phone{width:100%; height:100vh; height:100dvh; max-width:100%; border-radius:0; box-shadow:none}
@@ -865,10 +919,10 @@ window.__gdErrs=[];
       <div class="plotcover">
         <div class="pcimg" id="pcImg" data-art="summer"></div>
         <div class="pcveil"></div>
-        <div class="pcname" id="pcName">🏡 Дача «Липки»</div>
+        <div class="pcname" id="pcName" contenteditable="false" spellcheck="false" role="textbox" aria-label="Название участка">🏡 Дача «Липки»</div>
         <button class="pcedit" id="pcEdit" aria-label="Редактировать участок" title="Название, описание, параметры">✏️</button>
       </div>
-      <p class="plotdesc" id="pcDesc"></p>
+      <p class="plotdesc" id="pcDesc" contenteditable="false" spellcheck="false" role="textbox" aria-label="Описание участка"></p>
       <div class="metarow" id="pcMeta"></div>
       <div class="segs">
         <button class="seg on" data-sec="map">🗺️ Участок</button>
@@ -1057,6 +1111,7 @@ window.__gdErrs=[];
       <button class="sbtn main" id="shPlan">План на 2027</button>
       <button class="sbtn" id="shPhoto">📷 Фото</button>
       <button class="sbtn" id="shHistBtn">🕓 История</button>
+      <button class="sbtn" id="shShare">📤 Поделиться</button>
     </div>
   </div>
 
@@ -1084,6 +1139,7 @@ window.__gdErrs=[];
         <button type="button" class="shp on" data-shape="rect">▭ Прямоугольник</button>
         <button type="button" class="shp" data-shape="l">⌐ Г-образный</button>
         <button type="button" class="shp" data-shape="trap">◺ Трапеция</button>
+        <button type="button" class="shp" data-shape="custom">✏️ Своя форма</button>
       </div>
       <div class="mrow" style="margin-top:8px"><input id="pmWater" type="text" maxlength="18"><input id="pmPlanted" type="text" maxlength="18"></div>
       <div class="mrow" style="margin-top:12px"><button class="sbtn main" id="pmSave">Сохранить</button></div>
@@ -1217,6 +1273,8 @@ window.__gdErrs=[];
       <div class="row" style="margin:12px 0 4px">
         <div class="avatar" id="profAva" style="width:46px;height:46px;font-size:17px">МС</div>
         <div class="grow"><b id="profName">Мария Садководова</b><div class="ss" id="profSub">демо-профиль · 3 участка</div></div>
+        <button class="carnav" id="profAvaEdit" title="Загрузить фото" aria-label="Загрузить фото аватара">📷</button>
+        <input type="file" id="profAvaFile" accept="image/*" hidden>
       </div>
       <!-- 👤 статистика и рекорды (п.2 ТЗ) -->
       <div class="statgrid" id="pfGrid"></div>
@@ -1224,6 +1282,24 @@ window.__gdErrs=[];
       <div class="mchips" id="pfFav"></div>
       <div class="ss" style="font-weight:800;margin-top:14px">🏆 Рекорды сезона</div>
       <div class="statgrid" id="pfRec"></div>
+      <!-- 🏅 карточка достижений -->
+      <div class="ss" style="font-weight:800;margin-top:14px">🏅 Моя карточка</div>
+      <div id="achCard" class="achcard"></div>
+      <button class="sbtn main" id="achShare" style="width:100%;margin-top:8px">📤 Поделиться достижением</button>
+      <button class="sbtn" id="achCopy" style="width:100%;margin-top:6px">📋 Скопировать текст</button>
+      <!-- 🏆 стадии питомца -->
+      <div class="ss" style="font-weight:800;margin-top:14px">🏆 Стадии питомца</div>
+      <div class="petstages" id="pfStages"></div>
+      <!-- 🌱 секция «Мой сад» — сохранение/открытие -->
+      <div class="syncbar">
+        <div class="ss" style="font-weight:800">🌱 Мой сад</div>
+        <div class="note" id="pfSyncNote">Данные сохраняются на телефоне автоматически. Можно перенести на другой телефон или сделать резервную копию.</div>
+        <div class="mbtns">
+          <button class="sbtn" id="pfSave">💾 Сохранить</button>
+          <button class="sbtn" id="pfOpen">📂 Открыть</button>
+        </div>
+      </div>
+      <!-- 🔒 приватность -->
       <div class="ss" style="font-weight:800;margin-top:14px">🔒 Приватность</div>
       <div class="mchips" id="pfPrivacy">
         <span class="chip on" data-pv="friends">👥 Друзья ВК</span>
@@ -1452,7 +1528,7 @@ const CONSENT_KEY='gd_consent_v1', CONSENT_V=1;
 const S={ tab:'home', plot:0, filter:'all', jMonth:'all', calMonth:5, calYear:2026, calSel:{m:5,y:2026,day:13}, rotSel:'2', shKey:null, sec:'map', streak:6, frozen:false, pet:{xp:64,stage:3}, obSeen:false,
   consent:true, consentAt:null,  /* ⏸ law: пока accepted по умолчанию — сервер не трогаем */
   plantQ:'', plantFilter:'all', plan2027:{}, editId:null,
-  region:'mid', layout:{}, layEdit:false, plans:{}, units:'m' };
+  region:'mid', layout:{}, layEdit:false, plans:{}, units:'m', avatar:null };
 
 /* =====================================================
    РЕГИОНАЛЬНЫЙ КАЛЕНДАРЬ РАБОТ
@@ -1550,11 +1626,18 @@ function obRender(){
   const s=OB_STEPS[obI];
   $('obIc').textContent=s.ic; $('obTitle').textContent=s.t; $('obText').textContent=s.p;
   $('obDots').innerHTML=OB_STEPS.map((_,i)=>'<i class="'+(i===obI?'on':'')+'"></i>').join('');
-  $('obNext').textContent=obI===OB_STEPS.length-1?'Погнали 🌱':'Дальше';
+  const last=obI===OB_STEPS.length-1;
+  $('obNext').textContent=last?'🌱 Создать участок':'Дальше';
+  $('obNext').classList.toggle('cta',last);
 }
 function obOpen(){ obI=0; obRender(); $('obWrap').classList.add('on'); }
 function obClose(){ $('obWrap').classList.remove('on'); S.obSeen=true; save(); }
-$('obNext').addEventListener('click',()=>{ if(obI<OB_STEPS.length-1){ obI++; obRender(); } else obClose(); });
+$('obNext').addEventListener('click',()=>{
+  if(obI<OB_STEPS.length-1){ obI++; obRender(); return; }
+  /* последний шаг — CTA: закрыть онбординг → вкладка «Участок» → модалка параметров */
+  obClose(); setTab('plot'); openPlotModal();
+  toast('🌱 Создай свой первый участок\nЗаполни название, описание и параметры');
+});
 $('obSkip').addEventListener('click',obClose);
 $('obWrap').addEventListener('click',e=>{ if(e.target===$('obWrap')) obClose(); });
 
@@ -1884,7 +1967,55 @@ function renderPlotCover(){
   $('pcMeta').innerHTML='<span class="mt"><b>Площадь</b> '+plotArea()+'</span>'+   /* п.14: size из плана → area */
     '<span class="mt"><b>Размер</b> '+fmtUSize(pl.size.w,pl.size.h)+'</span>'+     /* в текущих единицах */
     Object.keys(m).map(k=>'<span class="mt"><b>'+META_LABEL[k]+'</b> '+m[k]+'</span>').join('');
+  /* ✏️ инлайн: пустое описание — показываем для редактирования */
+  if(!p.desc){ d.textContent=''; d.style.display=''; d.classList.add('inline-editable'); }
 }
+/* ---------- ✏️ инлайн-редактор: название и описание прямо на экране (п.3) ---------- */
+let inlineEdit=null;   /* 'name' | 'desc' | null */
+function inlineStart(field){
+  if(inlineEdit) return;
+  inlineEdit=field;
+  const el=field==='name'?$('pcName'):$('pcDesc');
+  el.setAttribute('contenteditable','true');
+  el.focus();
+  /*selectAll*/ try{ const r=document.createRange(); r.selectNodeContents(el); const s=window.getSelection(); s.removeAllRanges(); s.addRange(r); }catch(e){}
+}
+function inlineEnd(saveIt){
+  if(!inlineEdit) return;
+  const field=inlineEdit; inlineEdit=null;
+  const el=field==='name'?$('pcName'):$('pcDesc');
+  el.setAttribute('contenteditable','false');
+  if(!saveIt){ renderPlotCover(); return; }
+  const p=PLOTS[S.plot]; if(!p) return;
+  const val=el.textContent.trim();
+  if(field==='name'){
+    if(val){ p.name=val; $('plotSwitch').textContent=p.name+' ▾'; syncPlotChips(); save(); toast('✏️ Название обновлено'); }
+    else { renderPlotCover(); }
+  } else {
+    p.desc=val; renderPlotCover(); save();
+    if(val) toast('✏️ Описание обновлено');
+  }
+}
+/* клик по названию/описанию → inlineStart */
+$('pcName').addEventListener('click',function(e){
+  if(e.target.closest('.pcedit')) return;
+  if(inlineEdit!=='name') inlineStart('name');
+});
+$('pcDesc').addEventListener('click',function(){
+  if(inlineEdit!=='desc') inlineStart('desc');
+});
+/* blur / Enter → сохранить, Escape → отменить */
+['pcName','pcDesc'].forEach(id=>{
+  const el=$(id);
+  el.addEventListener('blur',()=>inlineEnd(true));
+  el.addEventListener('keydown',e=>{
+    /* Enter/Escape вызывают inlineEnd напрямую — не зависим от blur
+       (jsdom не фокусит contenteditable, blur там не приходит) */
+    if(e.key==='Enter'&&id==='pcName'){ e.preventDefault(); inlineEnd(true); }
+    if(e.key==='Enter'&&id==='pcDesc'&&!e.shiftKey){ e.preventDefault(); inlineEnd(true); }
+    if(e.key==='Escape'){ e.preventDefault(); inlineEnd(false); }
+  });
+});
 function openPlotModal(){
   const p=PLOTS[S.plot];
   $('pmName').value=p.name;
@@ -1963,9 +2094,199 @@ $('plotModal').addEventListener('click',e=>{ if(e.target===$('plotModal')) close
 $('pmSave').addEventListener('click',savePlotModal);
 $('pmShapes').addEventListener('click',e=>{
   const b=e.target&&e.target.closest?e.target.closest('.shp'):null; if(!b) return;
-  pmShapePick=b.dataset.shape||'rect';
-  $('pmShapes').querySelectorAll('.shp').forEach(x=>x.classList.toggle('on',x===b));
+  const kind=b.dataset.shape||'rect';
+  if(kind==='custom'){
+    drawStart();
+  } else {
+    pmShapePick=kind;
+    $('pmShapes').querySelectorAll('.shp').forEach(x=>x.classList.toggle('on',x===b));
+  }
 });
+/* ---------- ✏️ шаг 3.9: произвольный полигон ----------
+   Рисование формы участка по вершинам: клик = новая вершина,
+   drag вершины = перемещение, «Отменить» = убрать последнюю,
+   «Готово» = принять, «Отмена» = вернуться к预设. */
+let drawMode=false, drawPts=[], drawDrag=-1, drawBarEl=null;
+function drawStart(){
+  drawMode=true; drawPts=[]; drawDrag=-1;
+  pmShapePick='custom';
+  /* скрыть модалку параметров, показать drawbar на плане */
+  closePlotModal();
+  /* переключиться на вкладку map */
+  if(S.sec!=='map') setSec('map');
+  renderPlan();
+  drawBarBuild();
+  planSvg().classList.add('draw-mode');
+  drawRender();
+  toast('✏️ Режим рисования\nКликай по плану — ставь вершины\n3+ вершины → кнопка «Готово»');
+}
+function drawBarBuild(){
+  if(drawBarEl) return;
+  drawBarEl=document.createElement('div');
+  drawBarEl.className='drawbar'; drawBarEl.id='drawBar';
+  drawBarEl.innerHTML=
+    '<span class="db-info" id="drawInfo">Вершин: 0</span>'+
+    '<button class="db-btn" id="drawUndo">↩ Отменить</button>'+
+    '<button class="db-btn" id="drawCancel">✕ Отмена</button>'+
+    '<button class="db-btn ok" id="drawOk" disabled>✓ Готово (3+)</button>';
+  const layBar=document.getElementById('layBar');
+  layBar.parentNode.insertBefore(drawBarEl,layBar.nextSibling);
+  document.getElementById('drawUndo').addEventListener('click',drawUndo);
+  document.getElementById('drawCancel').addEventListener('click',drawCancel);
+  document.getElementById('drawOk').addEventListener('click',drawOk);
+}
+function drawBarHide(){
+  if(drawBarEl){ drawBarEl.remove(); drawBarEl=null; }
+  const svg=planSvg(); if(svg) svg.classList.remove('draw-mode');
+}
+function drawRender(){
+  const svg=planSvg(); if(!svg) return;
+  /* удалить старые вершины/превью */
+  svg.querySelectorAll('.draw-vert,.draw-preview,.draw-seg').forEach(el=>el.remove());
+  const pl=planOf(), s=pl.size;
+  if(!drawPts.length) return;
+  /* превью-полигон */
+  const pts=drawPts.slice();
+  /* замкнуть: первая→последняя пунктиром */
+  let d='';
+  pts.forEach((p,i)=>{ d+=(i?'L':'M')+(p[0]*s.w*PSCALE).toFixed(1)+' '+(p[1]*s.h*PSCALE).toFixed(1); });
+  d+=' Z';
+  const pg=document.createElementNS('http://www.w3.org/2000/svg','path');
+  pg.setAttribute('class','draw-preview'); pg.setAttribute('d',d);
+  svg.appendChild(pg);
+  /* вершины */
+  pts.forEach((p,i)=>{
+    const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('class','draw-vert');
+    c.setAttribute('cx',(p[0]*s.w*PSCALE).toFixed(1));
+    c.setAttribute('cy',(p[1]*s.h*PSCALE).toFixed(1));
+    c.setAttribute('data-vi',i);
+    c.setAttribute('r',5);
+    svg.appendChild(c);
+  });
+  /* обновить drawbar */
+  const info=document.getElementById('drawInfo');
+  const okBtn=document.getElementById('drawOk');
+  const undoBtn=document.getElementById('drawUndo');
+  if(info) info.textContent='Вершин: '+pts.length+(pts.length>=3?' ✓':' (нужно 3+)');
+  if(okBtn){ okBtn.disabled=pts.length<3; okBtn.textContent=pts.length>=3?'✓ Готово':'✓ Готово ('+pts.length+'/3)'; }
+  if(undoBtn) undoBtn.disabled=pts.length===0;
+}
+function drawSvgCoords(e){
+  const svg=planSvg(); if(!svg) return null;
+  const r=svg.getBoundingClientRect(); if(!r.width) return null;
+  const vb=String(svg.getAttribute('viewBox')||'0 0 425 408').split(/[\s,]+/);
+  const vbX=+(vb[0]||0), vbY=+(vb[1]||0), vbW=+(vb[2]||425), vbH=+(vb[3]||408);
+  const px=(e.clientX-r.left)/r.width*vbW+vbX;
+  const py=(e.clientY-r.top)/r.height*vbH+vbY;
+  const pl=planOf(), s=pl.size;
+  /* px → нормализованные [0,1] */
+  const nx=Math.max(0,Math.min(1,px/(s.w*PSCALE)));
+  const ny=Math.max(0,Math.min(1,py/(s.h*PSCALE)));
+  return [nx,ny];
+}
+/* клики по SVG в режиме рисования */
+function drawSvgClick(e){
+  if(!drawMode) return;
+  /* вершина под курсором → drag */
+  const g=e.target&&e.target.closest?e.target.closest('.draw-vert'):null;
+  if(g){
+    const vi=+g.getAttribute('data-vi');
+    if(vi>=0&&vi<drawPts.length){
+      drawDrag=vi;
+      g.classList.add('dragging');
+      try{ g.setPointerCapture(e.pointerId); }catch(_){}
+      e.preventDefault();
+      return;
+    }
+  }
+  /* новая вершина */
+  const c=drawSvgCoords(e); if(!c) return;
+  /* снап: если рядом существующая вершина (< 0.02) — не дублируем */
+  for(let i=0;i<drawPts.length;i++){
+    if(Math.abs(drawPts[i][0]-c[0])<0.02&&Math.abs(drawPts[i][1]-c[1])<0.02) return;
+  }
+  drawPts.push(c);
+  drawRender();
+  e.preventDefault();
+}
+/* drag вершины */
+document.addEventListener('pointermove',e=>{
+  if(!drawMode||drawDrag<0) return;
+  const c=drawSvgCoords(e); if(!c) return;
+  drawPts[drawDrag]=c;
+  drawRender();
+  /* обновить класс dragging */
+  const svg=planSvg(); if(!svg) return;
+  svg.querySelectorAll('.draw-vert').forEach(v=>{
+    v.classList.toggle('dragging',+v.getAttribute('data-vi')===drawDrag);
+  });
+});
+function drawDragEnd(){
+  if(drawDrag<0) return;
+  drawDrag=-1;
+  const svg=planSvg(); if(!svg) return;
+  svg.querySelectorAll('.draw-vert').forEach(v=>v.classList.remove('dragging'));
+}
+document.addEventListener('pointerup',e=>{
+  if(!drawMode) return;
+  drawDragEnd();
+});
+document.addEventListener('pointercancel',e=>{
+  if(!drawMode) return;
+  drawDragEnd();
+});
+function drawUndo(){
+  if(!drawPts.length) return;
+  drawPts.pop();
+  drawRender();
+}
+function drawCancel(){
+  drawMode=false; drawPts=[]; drawDrag=-1;
+  drawBarHide();
+  pmShapePick='rect';
+  /* вернуть кнопку «Прямоугольник» активной в модалке */
+  const shp=$('pmShapes');
+  if(shp) shp.querySelectorAll('.shp').forEach(b=>b.classList.toggle('on',b.dataset.shape==='rect'));
+  toast('✏️ Рисование отменено');
+}
+function drawOk(){
+  if(drawPts.length<3) return;
+  /* проверить: полигон не вырожденный */
+  const pl=planOf();
+  const area=Math.abs(shapeAreaN(drawPts.map(p=>[p[0],p[1]])));
+  if(area<0.005){ toast('⚠️ Форма слишком маленькая'); return; }
+  /* сохранить форму */
+  const sh=sanitizeShape({kind:'custom', pts:drawPts.map(p=>[p[0],p[1]])});
+  if(!sh){ toast('⚠️ Не удалось распознать форму'); return; }
+  /* сначала присваиваем — boxInsideShape читает pl.shape.pts */
+  pl.shape=sh;
+  /* проверить объекты: все внутри? */
+  const outside=pl.objs.filter(o=>!boxInsideShape(pl,o));
+  if(outside.length){
+    toast('⚠️ '+outside.length+' объект(ов) вне формы\nПеремести их или убери\n(нажми ✏️ Расставить)');
+    /* не блокируем — форма уже сохранена, объект вне просто подсвечен */
+  }
+  drawMode=false; drawPts=[]; drawDrag=-1;
+  drawBarHide();
+  layApply();
+  save();
+  if(!outside.length)
+    toast('✏️ Форма сохранена\nВершин: '+sh.pts.length+' · Площадь: '+shapeAreaM2(pl).toFixed(1)+' м²');
+}
+/* привязка кликов к SVG: делегируем через существующий обработчик */
+if(planSvg()){
+  planSvg().addEventListener('click',e=>{
+    if(drawMode){ drawSvgClick(e); return; }
+    /* существующая логика клика по объектам — см. ниже */
+  },true);   /* capture — раньше остальных */
+}
+/* Esc → отмена рисования */
+document.addEventListener('keydown',e=>{
+  if(!drawMode) return;
+  if(e.key==='Escape'){ e.preventDefault(); drawCancel(); }
+});
+
 /* фото: читаем в data:URL и кладём в cover — переживает перезагрузку */
 $('pmPhoto').addEventListener('click',()=>$('pmFile').click());
 $('pmFile').addEventListener('change',e=>{
@@ -2022,6 +2343,28 @@ function setVKUser(u){
 }
 function openProfile(){ $('profileModal').classList.add('on'); }
 function closeProfile(){ $('profileModal').classList.remove('on'); }
+/* ---------- 📷 аватар: своё фото поверх ВК-аватара (п.2 ТЗ) ---------- */
+function applyAvatar(){
+  const a=S.avatar;
+  const ava=$('profAva'), btn=$('avatarBtn');
+  if(!ava||!btn) return;
+  if(a){
+    ava.textContent=''; btn.textContent='';
+    ava.style.backgroundImage='url('+a+')'; btn.style.backgroundImage='url('+a+')';
+    ava.style.backgroundSize=btn.style.backgroundSize='cover';
+  }
+  /* если нет своего — инетциалы рисует setVKUser / renderProfile */
+}
+$('profAvaEdit').addEventListener('click',()=>$('profAvaFile').click());
+$('profAvaFile').addEventListener('change',e=>{
+  const f=e.target.files&&e.target.files[0]; if(!f) return;
+  readFileCompress(f).then(data=>{
+    if(!data){ toast('⚠️ Фото не читается'); return; }
+    S.avatar=data; applyAvatar(); save();
+    toast('📷 Аватар обновлён');
+  });
+  e.target.value='';
+});
 $('avatarBtn').addEventListener('click',()=>{
   openProfile();
   toast('👩‍🌾 Мария Садководова\nпрофиль открыт');
@@ -2050,6 +2393,93 @@ function shareApp(){
   shareFallback(p);
 }
 $('profShare').addEventListener('click',shareApp);
+
+/* ---------- 🏅 Карточка достижений + стадии питомца ---------- */
+function renderAchCard(){
+  const st=PET.stage(), cur=PET.stages[st], nxt=PET.stages[st+1]||null;
+  const prev=st>0?PET.stages[st-1].need:0;
+  const nextN=nxt?nxt.need:PET.stages[PET.stages.length-1].need;
+  const prog=nxt?Math.min(100,Math.max(6,Math.round((S.streak-prev)/(nextN-prev)*100))):100;
+  const name=$('profName').textContent||'Садовод';
+  const done=TASKS.filter(t=>t.done).length;
+  const el=$('achCard'); if(!el) return;
+  el.innerHTML=
+    '<div class="ach-emoji">'+cur.emo+'</div>'
+    +'<div class="ach-title">'+name+'</div>'
+    +'<div class="ach-sub">'+cur.name+' · '+S.streak+' '+plural(S.streak,'день','дня','дней')+' ухода</div>'
+    +'<div class="ach-stats">'
+      +'<div class="ach-stat"><b>'+PLOTS.length+'</b><span>участков</span></div>'
+      +'<div class="ach-stat"><b>'+done+'</b><span>задач ✅</span></div>'
+      +'<div class="ach-stat"><b>'+ENTRIES.length+'</b><span>записей 📔</span></div>'
+      +'<div class="ach-stat"><b>'+VARIETIES.length+'</b><span>сортов 🌱</span></div>'
+    +'</div>'
+    +(nxt
+      ?'<div class="ach-bar"><div class="ach-fill" style="width:'+prog+'%"></div></div>'
+        +'<div class="ach-next">До «'+nxt.name+'»: '+(nextN-S.streak)+' '+plural(nextN-S.streak,'день','дня','дней')+'</div>'
+      :'<div class="ach-next" style="margin-top:8px">🎉 Полный сад — все стадии пройдены!</div>');
+}
+function renderPetStages(){
+  const el=$('pfStages'); if(!el) return;
+  const st=PET.stage();
+  el.innerHTML=PET.stages.map((s,i)=>{
+    const done=i<st, cur=i===st;
+    return '<div class="pstage'+(done?' done':'')+(cur?' cur':'')+'">'
+      +'<div class="ps-emo">'+(done||cur?s.emo:'🔒')+'</div>'
+      +'<div class="ps-name">'+s.name+'</div>'
+      +'<div class="ps-need">'+s.need+' '+plural(s.need,'день','дня','дней')+'</div>'
+    +'</div>';
+  }).join('');
+}
+/* ---------- 📤 Текст достижений ---------- */
+function achBuildText(){
+  const st=PET.stage(), cur=PET.stages[st], nxt=PET.stages[st+1]||null;
+  const name=$('profName').textContent||'Садовод';
+  const done=TASKS.filter(t=>t.done).length;
+  return '🌱 '+name+' · Дневник садовода\n'
+    +'Стадия: '+cur.emo+' '+cur.name+'\n'
+    +'Серия: '+S.streak+' '+plural(S.streak,'день','дня','дней')+' ухода\n'
+    +'✅ '+done+' '+plural(done,'задача','задачи','задач')+' · 📔 '+ENTRIES.length+' '+plural(ENTRIES.length,'запись','записи','записей')+'\n'
+    +'🌿 '+VARIETIES.length+' '+plural(VARIETIES.length,'сорт','сорта','сортов')+' · 📐 '+PLOTS.length+' '+plural(PLOTS.length,'участок','участка','участков')+'\n'
+    +(nxt?'До «'+nxt.name+'»: '+(nxt.need-S.streak)+' '+plural(nxt.need-S.streak,'день','дня','дней')+'\n':'🎉 Полный сад!\n')
+    +'#дневниксадовода';
+}
+$('achShare').addEventListener('click',()=>{
+  const txt=achBuildText();
+  const url=(location.origin&&location.origin!=='null')?location.origin+location.pathname:'https://vk.com/app0';
+  shareFallback({title:'Дневник садовода',text:txt,url:url});
+});
+$('achCopy').addEventListener('click',()=>{
+  const txt=achBuildText();
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(()=>toast('📋 Скопировано')).catch(()=>toast('📋 '+txt.substring(0,60)+'…'));
+  } else { toast('📋 '+txt.substring(0,60)+'…'); }
+});
+/* ---------- 💾 Мой сад: сохранить/открыть ---------- */
+$('pfSave').addEventListener('click',()=>{
+  const payload={ app:'dnevnik-saovoda', schema:2, version:1, exported:new Date().toISOString(),
+    plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden',desc:p.desc||'',cover:p.cover||'',size:p.size||null})),
+    plans:S.plans,
+    tasks:TASKS.map(t=>({id:t.id,title:t.title,sub:t.sub,done:t.done,where:t.where,place:t.place,day:t.day,month:t.month,year:t.year,status:t.status})),
+    entries:ENTRIES, plants:VARIETIES, plan:S.plan2027, beds:BED_DATA, rotation:ROT, journal:ENTRIES.length, streak:S.streak, frozen:S.frozen,
+    s:{plot:S.plot,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout,units:S.units},
+    pet:{stage:PET.stages[PET.stage()].name, need:PET.stages[PET.stage()].need} };
+  const json=JSON.stringify(payload,null,2);
+  if(typeof URL!=='undefined'&&URL.createObjectURL){
+    const blob=new Blob([json],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download='мой-сад.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),3000);
+  } else {
+    /* jsdom / fallback */
+    const a=document.createElement('a');
+    a.href='data:application/json;charset=utf-8,'+encodeURIComponent(json);
+    a.download='мой-сад.json';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  toast('💾 Файл сохранён\n«мой-сад.json» в загрузках');
+});
+$('pfOpen').addEventListener('click',()=>$('impFile').click());
 
 /* =====================================================
    ОБРАТНАЯ СВЯЗЬ
@@ -3349,7 +3779,10 @@ $('layReset').addEventListener('click',()=>{
 });
 window.GDPLAN={planOf,renderPlan,objSvg,objBox,planFits,defPlan,sanitizePlans,OBJ_KINDS,DEFAULT_OBJS,PSCALE,objById,layoutSync,layoutSyncPlans,layoutKey,layoutPx,planSize,defPotPlan,defGardenPlan,layAdd,layDelSel,laySel,layRotate,layResize,OBJ_GAP,fmtU,fmtUSize,unitOf,setUnits,renderList,
   planZoomAt,planZoomReset,planViewApply,planBase,planNum,planZoom:()=>planZoom,planPan:()=>({x:planPanX,y:planPanY}),
-  SHAPES,shapePreset,shapeKind,shapePts,shapeAreaM2,shapePath,shapeContains,boxInsideShape,sanitizeShape};
+  SHAPES,shapePreset,shapeKind,shapePts,shapeAreaM2,shapePath,shapeContains,boxInsideShape,sanitizeShape,
+  setSec,setTab,
+  drawStart,drawCancel,drawOk,drawUndo,
+  drawMode:()=>drawMode, drawPts:()=>drawPts};
 window.GDUNITS={setUnits,renderUnits,renderList,fmtU,fmtU2,fmtUSize,unitOf,S};
 
 document.querySelectorAll('.bedcard').forEach(c=>c.addEventListener('click',()=>openSheet(c.dataset.bedkey)));
@@ -3357,6 +3790,19 @@ $('shClose').addEventListener('click',closeSheet);
 $('backdrop').addEventListener('click',closeSheet);
 $('shPhoto').addEventListener('click',()=>{ const d=BED_DATA[S.shKey]; toast('📷 '+(d?d.title:'Грядка')+': 24 фото\nархив по годам'); });
 $('shHistBtn').addEventListener('click',()=>{ $('shHist').scrollIntoView({behavior:'smooth'}); toast('🕓 История грядки ниже'); });
+$('shShare').addEventListener('click',()=>{
+  const d=BED_DATA[S.shKey]; if(!d) return;
+  const txt='🌱 '+d.title+'\n'
+    +d.sub+'\n'
+    +'Сейчас: '+d.current+'\n'
+    +'📊 История:\n'
+    +d.hist.map(r=>'  '+r[0]+': '+r[1]+' ('+r[2]+')').join('\n')
+    +'\n'
+    +d.note
+    +'\n\n#дневниксадовода #грядка';
+  const url=(location.origin&&location.origin!=='null')?location.origin+location.pathname:'https://vk.com/app0';
+  shareFallback({title:d.title,text:txt,url:url});
+});
 $('shPlan').addEventListener('click',()=>{
   closeSheet(); setTab('plot'); setSec('rot');
   const bed=ROT.beds.find(b=>b.key===S.shKey||b.title.replace('Грядка ','')===S.shKey
@@ -3608,7 +4054,7 @@ const Store={
       plans:S.plans,
       s:{plot:S.plot,filter:S.filter,jMonth:S.jMonth,calMonth:S.calMonth,calYear:S.calYear,calSel:S.calSel,
          rotSel:S.rotSel,sec:S.sec,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,units:S.units,
-         plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout}};
+         plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout,avatar:S.avatar}};
   },
   save(){
     const data=this.data();
@@ -3875,6 +4321,7 @@ function favCrops(){
 const statCell=(ic,label,val)=>'<div class="stat"><i>'+ic+'</i><b>'+val+'</b><span>'+label+'</span></div>';
 function renderProfile(){
   const g=$('pfGrid'); if(!g) return;
+  applyAvatar();   /* 📷 своё фото аватара поверх инициалов/ВК */
   g.innerHTML=statCell('✅','выполнено задач',cntOf(()=>TASKS.filter(t=>t.done)))
     + statCell('📔','записей в дневнике',cntOf(()=>ENTRIES))
     + statCell('🌱','сортов в справочнике',cntOf(()=>VARIETIES))
@@ -3888,9 +4335,9 @@ function renderProfile(){
   if(sub) sub.textContent='демо-профиль · '+PLOTS.length+' '+plural(PLOTS.length,'участок','участка','участков');
 }
 /* шторка открывается классом .on — пересчитываем при каждом открытии */
-if($('profileModal')) new MutationObserver(()=>{ if($('profileModal').classList.contains('on')) renderProfile(); })
+if($('profileModal')) new MutationObserver(()=>{ if($('profileModal').classList.contains('on')){ renderProfile(); renderAchCard(); renderPetStages(); } })
   .observe($('profileModal'),{attributes:true,attributeFilter:['class']});
-renderProfile();
+renderProfile(); renderAchCard(); renderPetStages();
 $('pfPrivacy').addEventListener('click',e=>{
   const c=e.target.closest('.chip'); if(!c) return;
   $('pfPrivacy').querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===c));
@@ -4439,6 +4886,7 @@ window.GDCAT={CAT,CAT_BOX,CAT_FLOW,CAT_LINES,catSpeak,catSet,catInit,catStep,cat
    ПЕРВЫЙ ЗАПУСК (+ ?tab= / ?bed= для скриншотов и deep-link)
    ===================================================== */
 const restored=Store.load();
+if(S.avatar) applyAvatar();   /* 📷 аватар: своё фото после загрузки Store */
 if(S.units) renderUnits();   /* 📏 шаг 3.6: после load() — подсветить сохранённые единицы */
 const consentOk=consentLoad();
 parseEntryMonths();
