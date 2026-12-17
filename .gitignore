@@ -12,3 +12,7 @@
 ._*
 03_prototype/qa/node_modules
 03_prototype/qa/phase2/
+
+# release-артефакты (собираются из index.html)
+03_prototype/03_prototype_release.zip
+03_prototype/03_prototype_release/

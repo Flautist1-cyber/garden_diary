@@ -618,6 +618,37 @@ window.__gdErrs=[];
   .workcal .whint{font-size:10.5px; color:var(--ink2); margin-top:8px; line-height:1.4}
   #wcRegions{flex-wrap:wrap; overflow:visible; padding-bottom:2px; margin-top:8px}
 
+  /* =====================================================
+     🏅 МОЯ КАРТОЧКА — фичи для пользователя (P0)
+     ===================================================== */
+  /* карточка достижений */
+  .achcard{background:linear-gradient(135deg,#eaf3e6,#fff);border:1px solid var(--line);
+    border-radius:16px;padding:16px;margin-top:8px;text-align:center}
+  .ach-emoji{font-size:48px;margin-bottom:4px;line-height:1}
+  .ach-title{font-size:15px;font-weight:800;color:var(--green-d)}
+  .ach-sub{font-size:12px;color:var(--ink2);margin-top:4px}
+  .ach-stats{display:flex;justify-content:center;gap:16px;margin-top:10px}
+  .ach-stat{text-align:center}
+  .ach-stat b{display:block;font-size:18px;color:var(--green-d)}
+  .ach-stat span{font-size:10px;color:var(--ink2)}
+  .ach-bar{height:6px;background:var(--line);border-radius:3px;margin-top:10px;overflow:hidden}
+  .ach-fill{height:100%;background:linear-gradient(90deg,#7cb342,#3d7a3a);border-radius:3px;transition:width .3s}
+  .ach-next{font-size:11px;color:var(--ink2);margin-top:4px}
+  /* стадии питомца */
+  .petstages{display:flex;gap:4px;margin-top:8px;flex-wrap:wrap}
+  .pstage{flex:1;min-width:44px;text-align:center;padding:8px 4px;border-radius:10px;
+    border:1px solid var(--line);background:#fff;font-size:10.5px;opacity:.45;transition:opacity .3s,border-color .3s,background .3s}
+  .pstage.done{opacity:1;border-color:var(--green-d);background:var(--green-l)}
+  .pstage.cur{border-color:var(--green-d);box-shadow:0 0 0 2px rgba(44,92,43,.15);opacity:1}
+  .pstage .ps-emo{font-size:20px;line-height:1.2}
+  .pstage .ps-name{font-weight:700;color:var(--green-d);margin-top:2px}
+  .pstage .ps-need{color:var(--ink2);margin-top:1px;font-size:9.5px}
+  /* секция «Мой сад» */
+  .syncbar{margin-top:14px}
+  .syncbar .note{margin-top:6px}
+  .syncbar .mbtns{margin-top:8px}
+  /* скрыть syncBtn из шапки */
+  #syncBtn{display:none!important}
   /* ---------- VK Mini App / iframe: без рамки телефона ---------- */
   html.vk body, html.embed body{padding:0; display:block; background:var(--cream)}
   html.vk .phone, html.embed .phone{width:100%; height:100vh; height:100dvh; max-width:100%; border-radius:0; box-shadow:none}
@@ -1057,6 +1088,7 @@ window.__gdErrs=[];
       <button class="sbtn main" id="shPlan">План на 2027</button>
       <button class="sbtn" id="shPhoto">📷 Фото</button>
       <button class="sbtn" id="shHistBtn">🕓 История</button>
+      <button class="sbtn" id="shShare">📤 Поделиться</button>
     </div>
   </div>
 
@@ -1224,6 +1256,24 @@ window.__gdErrs=[];
       <div class="mchips" id="pfFav"></div>
       <div class="ss" style="font-weight:800;margin-top:14px">🏆 Рекорды сезона</div>
       <div class="statgrid" id="pfRec"></div>
+      <!-- 🏅 карточка достижений -->
+      <div class="ss" style="font-weight:800;margin-top:14px">🏅 Моя карточка</div>
+      <div id="achCard" class="achcard"></div>
+      <button class="sbtn main" id="achShare" style="width:100%;margin-top:8px">📤 Поделиться достижением</button>
+      <button class="sbtn" id="achCopy" style="width:100%;margin-top:6px">📋 Скопировать текст</button>
+      <!-- 🏆 стадии питомца -->
+      <div class="ss" style="font-weight:800;margin-top:14px">🏆 Стадии питомца</div>
+      <div class="petstages" id="pfStages"></div>
+      <!-- 🌱 секция «Мой сад» — сохранение/открытие -->
+      <div class="syncbar">
+        <div class="ss" style="font-weight:800">🌱 Мой сад</div>
+        <div class="note" id="pfSyncNote">Данные сохраняются на телефоне автоматически. Можно перенести на другой телефон или сделать резервную копию.</div>
+        <div class="mbtns">
+          <button class="sbtn" id="pfSave">💾 Сохранить</button>
+          <button class="sbtn" id="pfOpen">📂 Открыть</button>
+        </div>
+      </div>
+      <!-- 🔒 приватность -->
       <div class="ss" style="font-weight:800;margin-top:14px">🔒 Приватность</div>
       <div class="mchips" id="pfPrivacy">
         <span class="chip on" data-pv="friends">👥 Друзья ВК</span>
@@ -2050,6 +2100,93 @@ function shareApp(){
   shareFallback(p);
 }
 $('profShare').addEventListener('click',shareApp);
+
+/* ---------- 🏅 Карточка достижений + стадии питомца ---------- */
+function renderAchCard(){
+  const st=PET.stage(), cur=PET.stages[st], nxt=PET.stages[st+1]||null;
+  const prev=st>0?PET.stages[st-1].need:0;
+  const nextN=nxt?nxt.need:PET.stages[PET.stages.length-1].need;
+  const prog=nxt?Math.min(100,Math.max(6,Math.round((S.streak-prev)/(nextN-prev)*100))):100;
+  const name=$('profName').textContent||'Садовод';
+  const done=TASKS.filter(t=>t.done).length;
+  const el=$('achCard'); if(!el) return;
+  el.innerHTML=
+    '<div class="ach-emoji">'+cur.emo+'</div>'
+    +'<div class="ach-title">'+name+'</div>'
+    +'<div class="ach-sub">'+cur.name+' · '+S.streak+' '+plural(S.streak,'день','дня','дней')+' ухода</div>'
+    +'<div class="ach-stats">'
+      +'<div class="ach-stat"><b>'+PLOTS.length+'</b><span>участков</span></div>'
+      +'<div class="ach-stat"><b>'+done+'</b><span>задач ✅</span></div>'
+      +'<div class="ach-stat"><b>'+ENTRIES.length+'</b><span>записей 📔</span></div>'
+      +'<div class="ach-stat"><b>'+VARIETIES.length+'</b><span>сортов 🌱</span></div>'
+    +'</div>'
+    +(nxt
+      ?'<div class="ach-bar"><div class="ach-fill" style="width:'+prog+'%"></div></div>'
+        +'<div class="ach-next">До «'+nxt.name+'»: '+(nextN-S.streak)+' '+plural(nextN-S.streak,'день','дня','дней')+'</div>'
+      :'<div class="ach-next" style="margin-top:8px">🎉 Полный сад — все стадии пройдены!</div>');
+}
+function renderPetStages(){
+  const el=$('pfStages'); if(!el) return;
+  const st=PET.stage();
+  el.innerHTML=PET.stages.map((s,i)=>{
+    const done=i<st, cur=i===st;
+    return '<div class="pstage'+(done?' done':'')+(cur?' cur':'')+'">'
+      +'<div class="ps-emo">'+(done||cur?s.emo:'🔒')+'</div>'
+      +'<div class="ps-name">'+s.name+'</div>'
+      +'<div class="ps-need">'+s.need+' '+plural(s.need,'день','дня','дней')+'</div>'
+    +'</div>';
+  }).join('');
+}
+/* ---------- 📤 Текст достижений ---------- */
+function achBuildText(){
+  const st=PET.stage(), cur=PET.stages[st], nxt=PET.stages[st+1]||null;
+  const name=$('profName').textContent||'Садовод';
+  const done=TASKS.filter(t=>t.done).length;
+  return '🌱 '+name+' · Дневник садовода\n'
+    +'Стадия: '+cur.emo+' '+cur.name+'\n'
+    +'Серия: '+S.streak+' '+plural(S.streak,'день','дня','дней')+' ухода\n'
+    +'✅ '+done+' '+plural(done,'задача','задачи','задач')+' · 📔 '+ENTRIES.length+' '+plural(ENTRIES.length,'запись','записи','записей')+'\n'
+    +'🌿 '+VARIETIES.length+' '+plural(VARIETIES.length,'сорт','сорта','сортов')+' · 📐 '+PLOTS.length+' '+plural(PLOTS.length,'участок','участка','участков')+'\n'
+    +(nxt?'До «'+nxt.name+'»: '+(nxt.need-S.streak)+' '+plural(nxt.need-S.streak,'день','дня','дней')+'\n':'🎉 Полный сад!\n')
+    +'#дневниксадовода';
+}
+$('achShare').addEventListener('click',()=>{
+  const txt=achBuildText();
+  const url=(location.origin&&location.origin!=='null')?location.origin+location.pathname:'https://vk.com/app0';
+  shareFallback({title:'Дневник садовода',text:txt,url:url});
+});
+$('achCopy').addEventListener('click',()=>{
+  const txt=achBuildText();
+  if(navigator.clipboard&&navigator.clipboard.writeText){
+    navigator.clipboard.writeText(txt).then(()=>toast('📋 Скопировано')).catch(()=>toast('📋 '+txt.substring(0,60)+'…'));
+  } else { toast('📋 '+txt.substring(0,60)+'…'); }
+});
+/* ---------- 💾 Мой сад: сохранить/открыть ---------- */
+$('pfSave').addEventListener('click',()=>{
+  const payload={ app:'dnevnik-saovoda', schema:2, version:1, exported:new Date().toISOString(),
+    plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden',desc:p.desc||'',cover:p.cover||'',size:p.size||null})),
+    plans:S.plans,
+    tasks:TASKS.map(t=>({id:t.id,title:t.title,sub:t.sub,done:t.done,where:t.where,place:t.place,day:t.day,month:t.month,year:t.year,status:t.status})),
+    entries:ENTRIES, plants:VARIETIES, plan:S.plan2027, beds:BED_DATA, rotation:ROT, journal:ENTRIES.length, streak:S.streak, frozen:S.frozen,
+    s:{plot:S.plot,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout,units:S.units},
+    pet:{stage:PET.stages[PET.stage()].name, need:PET.stages[PET.stage()].need} };
+  const json=JSON.stringify(payload,null,2);
+  if(typeof URL!=='undefined'&&URL.createObjectURL){
+    const blob=new Blob([json],{type:'application/json'});
+    const url=URL.createObjectURL(blob);
+    const a=document.createElement('a'); a.href=url; a.download='мой-сад.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(url),3000);
+  } else {
+    /* jsdom / fallback */
+    const a=document.createElement('a');
+    a.href='data:application/json;charset=utf-8,'+encodeURIComponent(json);
+    a.download='мой-сад.json';
+    document.body.appendChild(a); a.click(); a.remove();
+  }
+  toast('💾 Файл сохранён\n«мой-сад.json» в загрузках');
+});
+$('pfOpen').addEventListener('click',()=>$('impFile').click());
 
 /* =====================================================
    ОБРАТНАЯ СВЯЗЬ
@@ -3357,6 +3494,19 @@ $('shClose').addEventListener('click',closeSheet);
 $('backdrop').addEventListener('click',closeSheet);
 $('shPhoto').addEventListener('click',()=>{ const d=BED_DATA[S.shKey]; toast('📷 '+(d?d.title:'Грядка')+': 24 фото\nархив по годам'); });
 $('shHistBtn').addEventListener('click',()=>{ $('shHist').scrollIntoView({behavior:'smooth'}); toast('🕓 История грядки ниже'); });
+$('shShare').addEventListener('click',()=>{
+  const d=BED_DATA[S.shKey]; if(!d) return;
+  const txt='🌱 '+d.title+'\n'
+    +d.sub+'\n'
+    +'Сейчас: '+d.current+'\n'
+    +'📊 История:\n'
+    +d.hist.map(r=>'  '+r[0]+': '+r[1]+' ('+r[2]+')').join('\n')
+    +'\n'
+    +d.note
+    +'\n\n#дневниксадовода #грядка';
+  const url=(location.origin&&location.origin!=='null')?location.origin+location.pathname:'https://vk.com/app0';
+  shareFallback({title:d.title,text:txt,url:url});
+});
 $('shPlan').addEventListener('click',()=>{
   closeSheet(); setTab('plot'); setSec('rot');
   const bed=ROT.beds.find(b=>b.key===S.shKey||b.title.replace('Грядка ','')===S.shKey
@@ -3888,9 +4038,9 @@ function renderProfile(){
   if(sub) sub.textContent='демо-профиль · '+PLOTS.length+' '+plural(PLOTS.length,'участок','участка','участков');
 }
 /* шторка открывается классом .on — пересчитываем при каждом открытии */
-if($('profileModal')) new MutationObserver(()=>{ if($('profileModal').classList.contains('on')) renderProfile(); })
+if($('profileModal')) new MutationObserver(()=>{ if($('profileModal').classList.contains('on')){ renderProfile(); renderAchCard(); renderPetStages(); } })
   .observe($('profileModal'),{attributes:true,attributeFilter:['class']});
-renderProfile();
+renderProfile(); renderAchCard(); renderPetStages();
 $('pfPrivacy').addEventListener('click',e=>{
   const c=e.target.closest('.chip'); if(!c) return;
   $('pfPrivacy').querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===c));

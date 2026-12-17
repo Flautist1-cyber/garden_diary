@@ -44,9 +44,9 @@ await t('L4 Reload: consent и онбординг НЕ вернулись',async
 await t('L5 Reload: данные пережили перезапуск',async()=>{
   const a=await p.evaluate(()=>({tasks:document.querySelectorAll('#todayTasks .task').length,beds:document.querySelectorAll('.bedcard').length}));
   return (a.tasks===before.tasks&&a.beds===before.beds)?1:'было '+JSON.stringify(before)+' стало '+JSON.stringify(a);});
-await t('L6 localStorage: gd_state_v1 + gd_consent_v1',async()=>{
+await t('L6 localStorage: gd_state_v1 (consent-gate ⏸ выключен)',async()=>{
   const k=await p.evaluate(()=>Object.keys(localStorage).sort().join(','));
-  return k.includes('gd_state_v1')&&k.includes('gd_consent_v1')?1:k;});
+  return k.includes('gd_state_v1')?1:k;});
 
 /* ---- 3. вкладка «Участок»: план, режим расстановки ---- */
 await p.click('.tab[data-s="plot"]'); await p.waitForTimeout(500);
@@ -122,7 +122,7 @@ await t('L10e 📐 Размер: + ш у bed1 → ширина +0.5, цифра 
   const sz0=await p.evaluate(()=>document.getElementById('laySizeRow').style.display);
   await p.click('#layWplus'); await p.waitForTimeout(300);
   const r=await p.evaluate(()=>{const o=GDPLAN.objById('o-bed1');return [o.w,o.h,document.getElementById('laySizeTxt').textContent].join('|');});
-  return (sz0!=='none'&&r==='6.5|2.5|6,5 × 2,5 м')?1:'row='+sz0+' r='+r;});
+  return (sz0!=='none'&&r==='6.5|2.5|6,5 м × 2,5 м')?1:'row='+sz0+' r='+r;});
 await t('L11 Коллизия: перенос поверх соседа → тост «нельзя»',async()=>{
   /* bed1 (2,1) тянем к центру bed2 (4,5.25): bed1 накроет bed2 → отказ */
   const res=await p.evaluate(async()=>{
