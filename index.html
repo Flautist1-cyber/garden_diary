@@ -39,7 +39,7 @@ window.__gdErrs=[];
   :root{
     --green:#3d7a3a; --green-d:#2c5c2b; --green-l:#eaf3e6;
     --terra:#c96f3b; --cream:#f6f6f1; --card:#ffffff;
-    --ink:#22301f; --ink2:#6b7a68; --line:#e3e6dd;
+    --ink:#22301f; --ink2:#5f6e5c; --line:#e3e6dd;
     --sol:#c94f4a; --cuc:#e08a2e; --fab:#7cb342; --ama:#4f86c6; --ast:#9c6ade; --oth:#58a08c;
     --radius:16px;
     /* безопасные зоны: в iframe ВКонтакте их сообщает VK Bridge */
@@ -56,8 +56,9 @@ window.__gdErrs=[];
           display:flex; align-items:flex-end; justify-content:space-between; padding:0 18px 10px}
   .appbar h1{font-size:21px; font-weight:800; letter-spacing:-.3px}
   .appbar .sub{font-size:12px; color:var(--ink2); margin-top:1px}
-  .avatar{width:38px; height:38px; border-radius:50%; background:linear-gradient(135deg,#7cb342,#3d7a3a); color:#fff;
-          display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px; cursor:pointer}
+  .avatar{width:42px; height:42px; border-radius:50%; background:linear-gradient(135deg,#7cb342,#3d7a3a); color:#fff;
+          display:flex; align-items:center; justify-content:center; font-weight:700; font-size:15px; cursor:pointer; position:relative}
+  .avatar::after{content:''; position:absolute; inset:-3px}
   main{position:absolute; top:96px; bottom:82px; left:0; right:0; overflow-y:auto; scrollbar-width:none}
   main::-webkit-scrollbar{display:none}
   .screen{display:none; padding:4px 16px 26px}
@@ -66,8 +67,8 @@ window.__gdErrs=[];
   .tabbar{position:absolute; bottom:0; left:0; right:0; height:82px; background:#fffdf8; border-top:1px solid var(--line);
           display:flex; z-index:50; padding-bottom:14px}
   .tab{flex:1; border:0; background:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
-       font-size:10px; color:var(--ink2); cursor:pointer; font-family:inherit}
-  .tab .ic{font-size:20px; line-height:1; filter:grayscale(1); opacity:.62}
+       font-size:11.5px; color:var(--ink2); cursor:pointer; font-family:inherit}
+  .tab .ic{font-size:20px; line-height:1; filter:grayscale(1); opacity:.78}
   .tab.on{color:var(--green-d); font-weight:700}
   .tab.on .ic{filter:none; opacity:1}
   /* ---------- общие блоки ---------- */
@@ -75,7 +76,7 @@ window.__gdErrs=[];
   .row{display:flex; align-items:center; gap:10px}
   .grow{flex:1}
   .chip{display:inline-flex; align-items:center; gap:5px; border:1px solid var(--line); background:#fff; border-radius:999px;
-        padding:5px 11px; font-size:12px; color:var(--ink2); cursor:pointer; white-space:nowrap}
+        padding:7px 12px; font-size:12px; color:var(--ink2); cursor:pointer; white-space:nowrap; min-height:34px}
   .chip.on{background:var(--green-d); border-color:var(--green-d); color:#fff; font-weight:600}
   .chips{display:flex; gap:7px; overflow-x:auto; scrollbar-width:none; padding:2px 0 10px}
   .chips::-webkit-scrollbar{display:none}
@@ -92,7 +93,7 @@ window.__gdErrs=[];
   .alert{background:#fdf3e3; border:1px solid #f0dcb8; border-radius:var(--radius); padding:11px 13px; font-size:13px; margin-bottom:11px}
   .task{display:flex; gap:11px; align-items:flex-start; padding:11px 2px; border-bottom:1px solid var(--line)}
   .task:last-child{border-bottom:0}
-  .cb{width:22px; height:22px; border-radius:8px; border:2px solid #b9c4b4; background:#fff; cursor:pointer; flex:0 0 auto;
+  .cb{width:22px; height:22px; border-radius:8px; border:2px solid #7a8c74; background:#fff; cursor:pointer; flex:0 0 auto;
       display:flex; align-items:center; justify-content:center; font-size:13px; color:#fff; margin-top:1px}
   .task.done .cb{background:var(--green); border-color:var(--green)}
   .task.done .tt{color:var(--ink2); text-decoration:line-through}
@@ -323,7 +324,7 @@ window.__gdErrs=[];
   .hist td{padding:7px 4px; border-bottom:1px solid var(--line)}
   .hist td:first-child{color:var(--ink2); width:46px}
   .sbtn{flex:1; border:1px solid var(--line); background:#fff; border-radius:12px; padding:10px 6px; font-size:12.5px; font-weight:700;
-        cursor:pointer; font-family:inherit}
+        cursor:pointer; font-family:inherit; min-height:44px}
   .sbtn.main{background:var(--green-d); color:#fff; border-color:var(--green-d)}
   .note{background:var(--green-l); border-radius:12px; padding:9px 12px; font-size:12px; color:var(--green-d); margin-top:10px}
   /* ---------- дневник ---------- */
@@ -354,7 +355,8 @@ window.__gdErrs=[];
   /* ---------- календарь ---------- */
   .calhead{display:flex; justify-content:space-between; align-items:center; margin-bottom:10px}
   .calhead b{font-size:16px}
-  .carnav{border:1px solid var(--line); background:#fff; border-radius:10px; width:32px; height:32px; cursor:pointer; font-size:14px}
+  .carnav{border:1px solid var(--line); background:#fff; border-radius:10px; width:38px; height:38px; cursor:pointer; font-size:14px; position:relative; flex:0 0 auto}
+  .carnav::after{content:''; position:absolute; inset:-3px}
   .week,.days{display:grid; grid-template-columns:repeat(7,1fr); gap:4px}
   .week div{text-align:center; font-size:10.5px; color:var(--ink2); font-weight:700; padding-bottom:6px}
   .day{position:relative; aspect-ratio:1; border-radius:11px; background:#fff; border:1px solid var(--line); cursor:pointer;
@@ -436,19 +438,27 @@ window.__gdErrs=[];
   .csfine{font-size:10.5px; color:var(--ink2); line-height:1.4; margin:9px 0 0}
   /* ---------- экспорт ---------- */
   .expbtn{position:absolute; top:104px; right:14px; z-index:45; border:1px solid var(--line); background:#fffdf8;
-          border-radius:11px; width:34px; height:34px; font-size:15px; cursor:pointer; display:none; align-items:center; justify-content:center}
+          border-radius:11px; width:44px; height:44px; font-size:17px; cursor:pointer; display:none; align-items:center; justify-content:center}
   .expbtn.on{display:inline-flex}
   .expbtn:hover{border-color:var(--green-d)}
+  /* переключатель участка в шапке главной */
+  .ppitem{width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid var(--line);
+          background:#fff; border-radius:12px; padding:11px 13px; margin-top:8px; font:inherit; font-size:14px; font-weight:700;
+          color:var(--ink); cursor:pointer; text-align:left; min-height:48px; font-family:inherit}
+  .ppitem.on{border-color:var(--green-d); background:var(--green-l)}
+  .ppitem small{display:block; font-size:11.5px; font-weight:600; color:var(--ink2); margin-top:2px}
   /* ---------- тост ---------- */
   .toast{position:absolute; left:50%; bottom:96px; transform:translate(-50%,16px); background:#22301f; color:#f2f6ee;
          font-size:13px; font-weight:600; border-radius:12px; padding:10px 16px; z-index:90; opacity:0; pointer-events:none;
          transition:.25s; max-width:86%; text-align:center; white-space:pre-line}
   .toast.show{opacity:1; transform:translate(-50%,0)}
   .toast.act{pointer-events:auto; cursor:pointer; background:#2c5c2b; padding-right:14px}
-  .toast.act::after{content:'↩'; margin-left:8px; font-weight:800; opacity:.9}
+  .toast.act::after{content:attr(data-act); margin-left:8px; font-weight:800; opacity:.9}
+  .toast.act[data-act=""]::after{content:'↩'}
   /* ---------- доступность ---------- */
   :focus-visible{outline:2px solid var(--green); outline-offset:2px; border-radius:6px}
   .cb{position:relative}
+  .cb::after{content:''; position:absolute; inset:-11px}
   .cb:focus-visible{outline-offset:1px}
   .sr{position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap}
   /* ---------- план на 2027 (севооборот) ---------- */
@@ -484,13 +494,20 @@ window.__gdErrs=[];
   .mwrap{position:absolute; inset:0; z-index:85; background:rgba(20,26,18,.48); display:none; align-items:flex-end; justify-content:center}
   .mwrap.on{display:flex}
   .mcard{background:#fffdf8; border-radius:22px 22px 0 0; width:100%; padding:14px 16px 24px; max-height:84%; overflow-y:auto}
+  /* главная кнопка модалки всегда видна: липнет к низу прокручиваемой карточки */
+  #plotModal .mcard{padding-bottom:0}
+  #plotModal .pmfoot{position:sticky; bottom:0; z-index:2; background:#fffdf8; margin-top:10px;
+    padding:10px 0 18px; border-top:1px solid var(--line)}
   .mcard h3{font-size:16px; font-weight:800; margin:0}
-  .mcard label{display:block; font-size:10.5px; font-weight:800; color:var(--ink2); text-transform:uppercase; letter-spacing:.5px; margin:10px 0 0}
-  .mcard input[type=text],.mcard input[type=date],.mcard input[type=time],.mcard textarea{width:100%; border:1px solid var(--line); border-radius:11px;
-          padding:9px 11px; font:inherit; font-size:13.5px; margin-top:5px; background:#fff; color:var(--ink)}
+  .mcard label{display:block; font-size:11px; font-weight:800; color:var(--ink2); text-transform:uppercase; letter-spacing:.5px; margin:10px 0 0}
+  .mcard input[type=text],.mcard input[type=date],.mcard input[type=time],.mcard input[type=number],.mcard textarea{width:100%; border:1px solid var(--line); border-radius:11px;
+          padding:10px 11px; font:inherit; font-size:16px; margin-top:5px; background:#fff; color:var(--ink)}
   .mcard textarea{min-height:88px; resize:vertical; line-height:1.45}
   .mrow{display:flex; gap:9px}
   .mrow input{flex:1; min-width:0}
+  .fld{flex:1; min-width:0}
+  .fld span{display:block; font-size:11px; font-weight:700; color:var(--ink2); margin-bottom:4px}
+  .fld input{margin-top:0!important}
   /* 🖼 обложка участка (п.3 ТЗ): своё фото или тематическая иллюстрация */
   .plotcover{position:relative; border-radius:var(--radius); overflow:hidden; margin-bottom:9px; aspect-ratio:16/9; box-shadow:0 2px 8px rgba(34,48,31,.1)}
   .pcimg{position:absolute; inset:0; background-size:cover; background-position:center}
@@ -547,8 +564,8 @@ window.__gdErrs=[];
   .carebar .crow span{color:var(--ink2); margin-left:auto; text-align:right}
   .plotbadge{display:inline-block; margin-top:6px; font-size:11px; font-weight:700; color:var(--green-d);
     background:#eef3e8; border-radius:8px; padding:3px 8px}
-  .mcard select{width:100%; border:1px solid var(--line); border-radius:11px; padding:9px 11px; font:inherit;
-    font-size:13.5px; margin-top:5px; background:#fff; color:var(--ink)}
+  .mcard select{width:100%; border:1px solid var(--line); border-radius:11px; padding:10px 11px; font:inherit;
+    font-size:16px; margin-top:5px; background:#fff; color:var(--ink)}
   /* 🌾 План работ по сезонам (п.4 ТЗ) */
   .sstabs{display:flex; gap:6px; margin-bottom:10px}
   .sstab{flex:1; border:1px solid var(--line); background:#fff; border-radius:11px; padding:8px 2px;
@@ -579,7 +596,7 @@ window.__gdErrs=[];
   .fb-hist div{padding:3px 0; display:flex; gap:6px; align-items:baseline}
   /* ---------- расстановка объектов участка (drag&drop) ---------- */
   .laybar{display:flex; gap:8px; margin:2px 0 10px}
-  .laybar .sbtn{flex:1; padding:8px 10px; font-size:12px}
+  .laybar .sbtn{flex:1; padding:10px 10px; font-size:12px; min-height:44px}
   /* 🔍 зум плана (шаг 3.7): − / 100% (сброс) / ＋ */
   .zoombar{display:flex; align-items:center; gap:6px; margin-top:8px}
   .zoombar .zb{border:1px solid var(--line); background:#fff; border-radius:9px; padding:5px 10px;
@@ -590,8 +607,8 @@ window.__gdErrs=[];
   .plan svg.zoomed:active{cursor:grabbing}
   /* 📐 шаг 3.8: форма участка — пресеты (прямоугольник / Г / трапеция) */
   .shaperow{display:flex; gap:6px; margin-top:5px; flex-wrap:wrap}
-  .shaperow .shp{border:1px solid var(--line); background:#fff; border-radius:10px; padding:7px 9px;
-                 font-family:inherit; font-size:11.5px; font-weight:700; color:var(--ink2); cursor:pointer}
+  .shaperow .shp{border:1px solid var(--line); background:#fff; border-radius:10px; padding:9px 10px;
+                 font-family:inherit; font-size:11.5px; font-weight:700; color:var(--ink2); cursor:pointer; min-height:40px}
   .shaperow .shp.on{border-color:var(--green-d); color:var(--green-d); background:var(--green-l,#eef6e8)}
   /* ✏️ шаг 3.9: произвольный полигон — рисование формы мышью/пальцем */
   .drawbar{display:flex; align-items:center; gap:6px; margin:6px 0 8px; padding:8px 10px;
@@ -709,8 +726,6 @@ window.__gdErrs=[];
     <div><h1 id="barTitle">Главная</h1><div class="sub" id="barSub">суббота, 13 июня</div></div>
     <div class="row" style="gap:8px">
       <button class="expbtn" id="installBtn" title="Установить приложение" aria-label="Установить приложение" style="position:static">📲</button>
-      <button class="expbtn" id="impBtn" title="Импорт бэкапа" aria-label="Импорт бэкапа" style="position:static">📥</button>
-      <button class="expbtn" id="expBtn" title="Экспорт данных" aria-label="Экспорт данных" style="position:static">⬇️</button>
       <button class="expbtn" id="syncBtn" title="Синхронизация с сервером" aria-label="Синхронизация с сервером" style="position:static;display:none">☁️</button>
       <div class="avatar" id="avatarBtn" role="button" tabindex="0" aria-label="Профиль">МС</div>
     </div>
@@ -893,7 +908,7 @@ window.__gdErrs=[];
         <div class="cat-bubble" id="catBubble"></div>
       </div>
       <div class="plotbar">
-        <div class="plotname" id="plotSwitch">🏡 Дача «Липки» ▾</div>
+        <div class="plotname" id="plotSwitch" role="button" tabindex="0" aria-haspopup="dialog" aria-label="Выбрать участок">🏡 Дача «Липки» ▾</div>
         <div class="weather">21° ⛅ · зона 4</div>
       </div>
       <div class="alert">⚠️ <b>Возможны заморозки до 15 июня</b> — прикрой рассаду на грядках у плетня.</div>
@@ -926,7 +941,7 @@ window.__gdErrs=[];
         <button class="qbtn alt" data-act="water"><span class="ic">💧</span>Полив</button>
       </div>
       <div class="sec">Цель месяца</div>
-      <div class="card goal"><span>Подкормить томаты дважды за июнь</span><b id="goalVal">1 / 2</b></div>
+      <div class="card goal"><span id="goalText">Подкормить томаты дважды за июнь</span><b id="goalVal">1 / 2</b></div>
       <div class="sec">На неделе</div>
       <div class="card" id="weekTasks"></div>
     </section>
@@ -1147,11 +1162,15 @@ window.__gdErrs=[];
         <button class="sbtn" id="pmPhoto">📷 Своё фото</button>
         <button class="sbtn" id="pmPhotoDel">🎨 Иллюстрация</button>
       </div>
+      <div class="note" style="margin-top:6px">Обложка сохранится вместе с остальными изменениями.</div>
       <input type="file" id="pmFile" accept="image/*" hidden>
       <label>Параметры</label>
       <div class="mrow" style="margin-top:5px"><input id="pmSoil" type="text" maxlength="18"><input id="pmSun" type="text" maxlength="18"></div>
-      <label>Размер участка (м)</label>
-      <div class="mrow" style="margin-top:5px"><input id="pmSizeW" type="number" min="1" max="200" step="0.5" placeholder="ширина, м"><input id="pmSizeH" type="number" min="1" max="200" step="0.5" placeholder="длина, м"></div>
+      <label>Размер участка</label>
+      <div class="mrow" style="margin-top:5px">
+        <div class="fld"><span>Ширина, м</span><input id="pmSizeW" type="number" min="1" max="200" step="0.5" placeholder="напр. 25" inputmode="decimal"></div>
+        <div class="fld"><span>Длина, м</span><input id="pmSizeH" type="number" min="1" max="200" step="0.5" placeholder="напр. 24" inputmode="decimal"></div>
+      </div>
       <label>Форма участка</label>
       <div class="shaperow" id="pmShapes" role="group" aria-label="Форма участка">
         <button type="button" class="shp on" data-shape="rect">▭ Прямоугольник</button>
@@ -1160,7 +1179,7 @@ window.__gdErrs=[];
         <button type="button" class="shp" data-shape="custom">✏️ Своя форма</button>
       </div>
       <div class="mrow" style="margin-top:8px"><input id="pmWater" type="text" maxlength="18"><input id="pmPlanted" type="text" maxlength="18"></div>
-      <div class="mrow" style="margin-top:12px"><button class="sbtn main" id="pmSave">Сохранить</button></div>
+      <div class="mrow pmfoot"><button class="sbtn main" id="pmSave">Сохранить</button></div>
     </div>
   </div>
 
@@ -1212,6 +1231,14 @@ window.__gdErrs=[];
         <button class="sbtn" id="tourPrev" style="visibility:hidden">← Назад</button>
         <button class="sbtn main" id="tourNext">Дальше →</button>
       </div>
+    </div>
+  </div>
+
+  <!-- ---------- выбор участка (шторка из шапки главной) ---------- -->
+  <div class="mwrap" id="plotPick">
+    <div class="mcard" role="dialog" aria-modal="true" aria-labelledby="ppHead">
+      <div class="row" style="justify-content:space-between"><h3 id="ppHead">Выбрать участок</h3><button class="carnav" id="ppClose" aria-label="Закрыть">✕</button></div>
+      <div id="ppList" style="margin-top:10px"></div>
     </div>
   </div>
 
@@ -1315,8 +1342,9 @@ window.__gdErrs=[];
       <button class="sbtn" id="profTourBtn" style="width:100%;margin:2px 0 8px">🎓 Тур по приложению</button>
       <!-- 👤 статистика и рекорды (п.2 ТЗ) -->
       <div class="statgrid" id="pfGrid"></div>
-      <div class="ss" style="font-weight:800;margin-top:14px">🌿 Любимые культуры</div>
+      <div class="ss" id="pfFavHead" style="font-weight:800;margin-top:14px">🌿 Частые культуры</div>
       <div class="mchips" id="pfFav"></div>
+      <div class="note" style="margin-top:4px">По сортам из справочника.</div>
       <div class="ss" style="font-weight:800;margin-top:14px">🏆 Рекорды сезона</div>
       <div class="statgrid" id="pfRec"></div>
       <!-- 🏅 карточка достижений -->
@@ -1327,26 +1355,17 @@ window.__gdErrs=[];
       <!-- 🏆 стадии питомца -->
       <div class="ss" style="font-weight:800;margin-top:14px">🏆 Стадии питомца</div>
       <div class="petstages" id="pfStages"></div>
-      <!-- 🌱 секция «Мой сад» — сохранение/открытие -->
-      <div class="syncbar">
-        <div class="ss" style="font-weight:800">🌱 Мой сад</div>
-        <div class="note" id="pfSyncNote">Данные сохраняются на телефоне автоматически. Можно перенести на другой телефон или сделать резервную копию.</div>
+      <!-- 💾 данные и резервная копия -->
+      <div class="syncbar" id="dataBox">
+        <div class="ss" style="font-weight:800">💾 Данные и резервная копия</div>
+        <div class="note" id="pfSyncNote">Данные хранятся на этом устройстве. Скачай файл, чтобы перенести сад на другой телефон или сохранить копию.</div>
         <div class="mbtns">
-          <button class="sbtn" id="pfSave">💾 Сохранить</button>
-          <button class="sbtn" id="pfOpen">📂 Открыть</button>
+          <button class="sbtn" id="expBtn">⬇️ Скачать копию</button>
+          <button class="sbtn" id="impBtn">📥 Восстановить</button>
         </div>
       </div>
-      <!-- 🔒 приватность -->
-      <div class="ss" style="font-weight:800;margin-top:14px">🔒 Приватность</div>
-      <div class="mchips" id="pfPrivacy">
-        <span class="chip on" data-pv="friends">👥 Друзья ВК</span>
-        <span class="chip" data-pv="private">🔒 Только я</span>
-      </div>
-      <div class="note" id="pfNote" style="margin-top:8px">Профиль видят друзья ВКонтакте: имя, аватар, участки и рекорды. Записи дневника остаются при вас.</div>
       <button class="sbtn main" id="profShare" style="width:100%;margin-top:12px">📤 Поделиться приложением</button>
       <button class="sbtn" id="profFeedback" style="width:100%;margin-top:8px">💬 Обратная связь</button>
-      <div class="note" id="profNote" style="margin-top:10px">В приложении ВКонтакте имя и аватар подтянутся автоматически —
-      и кнопка «Поделиться» откроет окно отправки друзьям.</div>
       <div style="margin-top:12px">
         <div class="ss" style="font-weight:800">🐱 Кот-домовой</div>
         <div class="mchips" id="catModeChips">
@@ -1459,6 +1478,8 @@ const TASKS=[
   {id:'t-cal-27a',title:'Обрезка малины',                        sub:'новая', done:false, where:'cal', day:27, month:5, year:2026, status:'новая'},
   {id:'t-cal-27b',title:'Сбор раннего картофеля',                  sub:'новая', done:false, where:'cal', day:27, month:5, year:2026, status:'новая'}
 ];
+/* цель месяца — явные задачи и число, без regex по названиям */
+const MONTH_GOAL={title:'Подкормить томаты дважды за июнь', need:2, ids:['t-cal-4','t-cal-18']};
 /* единый сток задач: где показана — home/week/cal, но в календаре день всегда показывает ВСЕ задачи дня */
 TASKS.forEach(t=>{ t._sub0=t.sub; });
 function tasksForDay(day,m,y){ return TASKS.filter(t=>t.day===day&&(!m||t.month===m)&&(!y||t.year===y)); }
@@ -1655,7 +1676,7 @@ const OB_STEPS=[
   {ic:'🏡', t:'Твой огород — под рукой', p:'Задачи на сегодня, грядки, фотографии и записи — всё в одном месте. Открываешь утром и сразу видишь, что нужно сделать.'},
   {ic:'✅', t:'Сделала — отметила', p:'Отметила задачу на главной — галочка появилась и в календаре. Не нужно дублировать вручную, всё синхронизируется само.'},
   {ic:'🔄', t:'Знает, что сажать', p:'Приложение помнит, что росло на каждой грядке, и подсказывает, что посадить дальше, чтобы почва не уставала. Один тап — и план готов.'},
-  {ic:'🖼', t:'Участок с обложкой', p:'Фото или иллюстрация, описание и параметры: почва, сторона света, полив. А в кабинете — рекорды сезона и настройки приватности.'},
+  {ic:'🖼', t:'Участок с обложкой', p:'Фото или иллюстрация, описание и параметры: почва, сторона света, полив. А в кабинете — рекорды сезона и резервная копия данных.'},
   {ic:'🌿', t:'Растёт вместе с тобой', p:'Закрывай задачи и поливы — и на главной растёт твоё растение: от маленького ростка до полного куста с урожаем. Тихая радость каждого дня.'}
 ];
 let obI=0;
@@ -1664,17 +1685,17 @@ function obRender(){
   $('obIc').textContent=s.ic; $('obTitle').textContent=s.t; $('obText').textContent=s.p;
   $('obDots').innerHTML=OB_STEPS.map((_,i)=>'<i class="'+(i===obI?'on':'')+'"></i>').join('');
   const last=obI===OB_STEPS.length-1;
-  $('obNext').textContent=last?'🌱 Создать участок':'Дальше';
+  $('obNext').textContent=last?'🌱 Настроить участок':'Дальше';
   $('obNext').classList.toggle('cta',last);
 }
 function obOpen(){ obI=0; obRender(); $('obWrap').classList.add('on'); }
-function obClose(){ $('obWrap').classList.remove('on'); S.obSeen=true; save(); }
+function obClose(){ $('obWrap').classList.remove('on'); S.obSeen=true; save(); Store.flush(); }
 $('obNext').addEventListener('click',()=>{
   if(obI<OB_STEPS.length-1){ obI++; obRender(); return; }
   /* последний шаг — CTA: закрыть онбординг → вкладка «Участок» → модалка параметров.
-     tourCta: после закрытия модалки запустится тур (если ещё не виден) */
+     tourCta: после закрытия модалки предложим тур кнопкой в тосте, но не запустим сам */
   tourCta=true; obClose(); setTab('plot'); openPlotModal();
-  toast('🌱 Создай свой первый участок\nЗаполни название, описание и параметры');
+  toast('🌱 Настрой свой участок\nЗаполни название, описание и параметры');
 });
 $('obSkip').addEventListener('click',obClose);
 $('obWrap').addEventListener('click',e=>{ if(e.target===$('obWrap')) obClose(); });
@@ -1759,12 +1780,15 @@ const MONshort=['янв','фев','мар','апр','май','июн','июл','
    ===================================================== */
 function toast(msg){
   const t=$('toast'); t.textContent=msg; t.classList.remove('act'); t.classList.add('show');
+  t.dataset.act='';
   toast._undo=null;
   clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove('show'),1900);
 }
-/* тост с действием: тап по нему = отмена (удалил задачу/запись — вернул) */
-function toastAct(msg,fn){
+/* тост с действием: тап по нему = отмена (удалил задачу/запись — вернул)
+   или другое действие (например, открыть тур); icon — значок справа */
+function toastAct(msg,fn,icon){
   const t=$('toast'); t.textContent=msg; t.classList.add('show','act');
+  t.dataset.act=icon||'↩';
   toast._undo=fn;
   clearTimeout(toast._t);
   toast._t=setTimeout(()=>{ t.classList.remove('show','act'); toast._undo=null; },5200);
@@ -1870,8 +1894,9 @@ function renderHome(){
   $('todayTasks').innerHTML=today.map(taskRow).join('');
   const week=TASKS.filter(t=>t.where==='week');
   $('weekTasks').innerHTML=week.map(taskRow).join('')||'<div class="ts" style="padding:8px 2px">Задач на неделе нет 🌿</div>';
-  const goalDone=TASKS.filter(t=>/подкорм/i.test(t.title)&&/томат/i.test(t.title)&&t.done).length;
-  $('goalVal').textContent=Math.min(goalDone,2)+' / 2';
+  const goalDone=MONTH_GOAL.ids.filter(id=>{ const t=TASKS.find(x=>x.id===id); return t&&t.done; }).length;
+  if($('goalText')) $('goalText').textContent=MONTH_GOAL.title;
+  $('goalVal').textContent=Math.min(goalDone,MONTH_GOAL.need)+' / '+MONTH_GOAL.need;
   document.querySelectorAll('#todayTasks .cb,#weekTasks .cb').forEach(cb=>{
     cb.addEventListener('click',()=>toggleTask(cb.closest('.task').dataset.id));
   });
@@ -1880,12 +1905,30 @@ function renderHome(){
     el.addEventListener('click',()=>openTaskModal(el.dataset.edit));
   });
 }
+/* 💧 полив — не только опыт питомцу, но и локальная запись в дневник
+   (тег water: её видно по фильтру «Полив»; одна запись на участок в день) */
+function logWater(){
+  const p=PLOTS[S.plot];
+  const pname=String(p.name||'Участок').replace(/^\S+\s*/,'')||p.name;
+  const today=ENTRIES.find(e=>e.water&&e.water.day===TODAY.day&&e.water.month===TODAY.m&&e.water.year===TODAY.y&&e.water.plot===S.plot);
+  if(today){
+    today.water.n=(today.water.n||1)+1;
+    today.text='Полив отмечен: '+pname+' · '+today.water.n+'-й раз за день.';
+  } else {
+    ENTRIES.unshift({when:TODAY.day+' '+MONgen[TODAY.m]+' · '+pname,
+      text:'Полив отмечен: '+pname+'. Запись из быстрых действий.',
+      tags:['water'], photos:[],
+      month:TODAY.m, day:TODAY.day, year:TODAY.y,
+      water:{day:TODAY.day, month:TODAY.m, year:TODAY.y, plot:S.plot, n:1}});
+  }
+  renderJMonths(); renderJournal();
+}
 /* быстрые действия */
 document.querySelectorAll('.qbtn').forEach(b=>b.addEventListener('click',()=>{
   const a=b.dataset.act;
   if(a==='note') openEntryModal(false);
   if(a==='photo') openEntryModal(true);
-  if(a==='water'){ petAddXp('полив'); save(); }
+  if(a==='water'){ logWater(); petAddXp('полив'); save(); }
 }));
 /* переключение участка (шапка главной ↔ чипы на «Участке») */
 function plotSub(){ const p=PLOTS[S.plot]; return p.area; }
@@ -1922,6 +1965,18 @@ function setUnits(u){
   toast('📏 Единицы: '+(v==='m'?'метры':v==='ft'?'футы':v==='sm'?'сантиметры':v)
     +(v==='m'?'':v==='ft'?' (ft)':v==='sm'?' (см)':'')+'\nхранение и вычисления — в метрах');
 }
+/* активный чип в горизонтальной ленте — подкручиваем в центр,
+   иначе при входе с плитки он остаётся за экраном (UX-12) */
+function scrollChipOn(box){
+  if(!box) return;
+  const on=box.querySelector('.chip.on'); if(!on) return;
+  const target=Math.max(0, Math.min(Math.max(0, box.scrollWidth-box.clientWidth),
+    on.offsetLeft-(box.clientWidth-on.offsetWidth)/2));
+  if(typeof box.scrollTo==='function'){
+    try{ box.scrollTo({left:target, behavior:'smooth'}); return; }catch(e){}
+  }
+  box.scrollLeft=target;
+}
 function syncPlotChips(){
   const box=document.querySelector('#s-plot > .chips');
   /* участков могло добавиться (домашний огород, комнатные) — чипы рисуем из PLOTS */
@@ -1930,6 +1985,7 @@ function syncPlotChips(){
     box.querySelectorAll('.chip').forEach((ch,i)=>ch.addEventListener('click',()=>applyPlot(i)));
   }
   if(box) [...box.children].forEach((ch,i)=>ch.classList.toggle('on',i===S.plot));
+  scrollChipOn(box);
   syncNavCounters();
 }
 function applyPlot(i,silent){
@@ -1943,7 +1999,22 @@ function applyPlot(i,silent){
   save();
   if(!silent) toast('Участок: '+p.name.replace(/^\S+\s*/,''));
 }
-$('plotSwitch').addEventListener('click',()=>applyPlot((S.plot+1)%PLOTS.length));
+/* выбор участка — шторка со списком, а не перебор по кругу (UX-4) */
+function openPlotPick(){
+  const list=$('ppList'); if(!list) return;
+  list.innerHTML=PLOTS.map((p,i)=>{
+    const ic=(p.type==='home')?'🍅':(p.type==='houseplant')?'🪴':(i===0?'🏡':'🌿');
+    return '<button type="button" class="ppitem'+(i===S.plot?' on':'')+'" data-pi="'+i+'" aria-pressed="'+(i===S.plot)+'">'
+      +'<span>'+ic+' '+esc(p.name)+(i===S.plot?' ✓':'')+'<small>'+esc(p.area||'')+'</small></span></button>';
+  }).join('');
+  list.querySelectorAll('.ppitem').forEach(b=>b.addEventListener('click',()=>{ applyPlot(+b.dataset.pi); closePlotPick(); }));
+  $('plotPick').classList.add('on');
+}
+function closePlotPick(){ $('plotPick').classList.remove('on'); }
+$('plotSwitch').addEventListener('click',openPlotPick);
+$('plotSwitch').addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openPlotPick(); } });
+$('ppClose').addEventListener('click',closePlotPick);
+$('plotPick').addEventListener('click',e=>{ if(e.target===$('plotPick')) closePlotPick(); });
 
 /* =====================================================
    СЕТКА РАЗДЕЛОВ (п.7) + ТИПЫ УЧАСТКОВ (п.5)
@@ -2061,17 +2132,17 @@ $('pcDesc').addEventListener('click',function(){
    работает (wrap'у даёт pointer-events только карточка). */
 const TOUR_STEPS=[
   {s:'home', ic:'🏡', t:'Главная', sel:'#navGrid',
-   p:'Задачи на сегодня — сверху. Ниже — плитки: мои участки, домашний огород, комнатные, календарь, справочник и дневник. Открываешь утром — сразу видно, что нужно сделать.'},
+   p:'Плитки ведут в разделы: мои участки, домашний огород, комнатные, план работ, каталог и дневник. Под ними — задачи на сегодня и быстрые действия: запись, фото и полив.'},
   {s:'plot', ic:'🗺️', t:'Твой участок', sel:'#pcName',
    p:'Тапни по названию — правится прямо здесь, без меню: имя и описание. ✏️ справа — параметры и фото. Ниже — план участка: грядки, перетаскивание, зум и форма.'},
   {s:'journal', ic:'📔', t:'Дневник', sel:'#s-journal',
-   p:'Записывай, что заметила: фото, теги, заметки. «Первая кисть», «полила по влажной» — и потом всё это найдётся через поиск.'},
+   p:'Записывай, что заметила: фото, теги, заметки. «Первая кисть», «полила по влажной» — записи листаются по месяцам и фильтрам.'},
   {s:'plants', ic:'🌿', t:'Растения и сорта', sel:'#s-plants',
    p:'Твои сорта со статусами и заметками + подсказки по уходу: полив, подкормка, обрезка. Свой сорт добавляется за пару тапов.'},
   {s:'cal', ic:'📅', t:'Календарь', sel:'#s-cal',
    p:'Задачи и работы по месяцам. Тапни на день — увидишь, что запланировано. Кнопка ⦿ вернёт к сегодняшнему дню.'},
   {s:'home', ic:'👩‍🌾', t:'Твой кабинет', sel:'#avatarBtn',
-   p:'Аватар (📷 — своё фото), рекорды сезона, любимые культуры, приватность. Отсюда же тур можно запустить заново — кнопка «🎓 Тур по приложению». '}
+   p:'Аватар (📷 — своё фото), рекорды сезона, частые культуры и резервная копия данных. Отсюда же тур можно запустить заново — кнопка «🎓 Тур по приложению».'}
 ];
 let tourI=0, tourCta=false, tourPos=null;
 function tourRender(){
@@ -2098,41 +2169,57 @@ function tourRender(){
   tourPos=place; place(); setTimeout(place,380);   /* второй проход — после скролла вкладки */
 }
 function tourOpen(){ tourI=0; tourRender(); $('tourWrap').classList.add('on'); $('tourWrap').setAttribute('aria-hidden','false'); }
-function tourClose(){ $('tourWrap').classList.remove('on'); $('tourWrap').setAttribute('aria-hidden','true'); tourPos=null; S.tourSeen=true; save(); }
+function tourClose(){ $('tourWrap').classList.remove('on'); $('tourWrap').setAttribute('aria-hidden','true'); tourPos=null; S.tourSeen=true; save(); Store.flush(); }
 $('tourNext').addEventListener('click',()=>{ if(tourI<TOUR_STEPS.length-1){ tourI++; tourRender(); } else tourClose(); });
 $('tourPrev').addEventListener('click',()=>{ if(tourI>0){ tourI--; tourRender(); } });
 $('tourX').addEventListener('click',tourClose);
 $('profTourBtn').addEventListener('click',()=>{ closeProfile(); tourOpen(); });
 $('main').addEventListener('scroll',()=>{ if(tourPos&&$('tourWrap').classList.contains('on')) requestAnimationFrame(tourPos); },{passive:true});
 window.addEventListener('resize',()=>{ if(tourPos&&$('tourWrap').classList.contains('on')) tourPos(); });
-function openPlotModal(){
+let pmShapePick='rect', pmCoverPick=null, pmDraft=null;
+function pmReadDraft(){
+  const meta={};
+  META_FIELDS.forEach(f=>{ meta[f[0]]=$(f[1]).value; });
+  return {name:$('pmName').value, desc:$('pmDesc').value, meta:meta,
+          sizeW:$('pmSizeW').value, sizeH:$('pmSizeH').value,
+          shape:pmShapePick, cover:pmCoverPick};
+}
+function openPlotModal(draft){
   const p=PLOTS[S.plot];
-  $('pmName').value=p.name;
-  $('pmDesc').value=p.desc||'';
+  draft=draft||null;
+  $('pmName').value=draft?draft.name:p.name;
+  $('pmDesc').value=draft?draft.desc:(p.desc||'');
+  /* обложка копится в pmCoverPick и применяется по «Сохранить» */
+  pmCoverPick=draft&&draft.cover?String(draft.cover):String(p.cover||'summer');
   $('pmArts').innerHTML=PC_ARTS.map(a=>'<span class="ath" data-art="'+a[0]+'" role="button" tabindex="0" aria-label="'+a[1]+'"></span>').join('');
-  const cur=String(p.cover||'').indexOf('data:')===0?null:String(p.cover||'summer');
+  const cur=pmCoverPick.indexOf('data:')===0?null:pmCoverPick;
   $('pmArts').querySelectorAll('.ath').forEach(t=>{
     t.classList.toggle('on',t.dataset.art===cur);
     t.addEventListener('click',()=>{
       $('pmArts').querySelectorAll('.ath').forEach(x=>x.classList.toggle('on',x===t));
-      PLOTS[S.plot].cover=t.dataset.art;
-      renderPlotCover();
+      pmCoverPick=t.dataset.art;
     });
   });
-  META_FIELDS.forEach(f=>{ const el=$(f[1]); el.value=(p.meta||{})[f[0]]||''; el.placeholder=f[2]; });
+  META_FIELDS.forEach(f=>{
+    const el=$(f[1]);
+    el.value=draft?(draft.meta[f[0]]||''):((p.meta||{})[f[0]]||'');
+    el.placeholder=f[2];
+  });
   /* 📐 шаг 3.6: форма участка — текущие размеры плана в метрах */
   const pl=planOf();
-  $('pmSizeW').value=pl.size.w; $('pmSizeH').value=pl.size.h;
-  pmShapePick=shapeKind(pl);
+  $('pmSizeW').value=draft?draft.sizeW:pl.size.w;
+  $('pmSizeH').value=draft?draft.sizeH:pl.size.h;
+  pmShapePick=draft?draft.shape:shapeKind(pl);
   $('pmShapes').querySelectorAll('.shp').forEach(b=>b.classList.toggle('on',b.dataset.shape===pmShapePick));
   $('plotModal').classList.add('on');
 }
 function closePlotModal(){
   $('plotModal').classList.remove('on');
-  /* 🎓 первый участок создан (через CTA онбординга) → тур за руку */
-  if(tourCta&&!S.tourSeen){ tourCta=false; tourOpen(); }
+  if(!drawMode){ pmDraft=null; pmCoverPick=null; }
+  Store.flush();
+  /* 🎓 после CTA онбординга предлагаем тур кнопкой в тосте, но не запускаем сами */
+  if(tourCta&&!S.tourSeen){ tourCta=false; toastAct('🎓 Тур по приложению — тапни, чтобы открыть',tourOpen,'🎓'); }
 }
-let pmShapePick='rect';
 function savePlotModal(){
   const p=PLOTS[S.plot];
   /* 📐 шаг 3.6: размер участка (метры). Пустые поля → без изменений.
@@ -2151,7 +2238,7 @@ function savePlotModal(){
   const pl0=planOf();
   const newSize={w:nw||pl0.size.w,h:nh||pl0.size.h};
   const wantKind=pmShapePick||'rect', shapeNow=shapeKind(pl0);
-  const wantShape=shapePreset(wantKind);
+  const wantShape=wantKind==='custom'?{kind:'custom', pts:shapePts(pl0).map(q=>q.slice())}:shapePreset(wantKind);
   const probe={size:newSize, objs:pl0.objs, shape:wantShape};
   const overflow=pl0.objs.filter(o=>!boxInsideShape(probe,objBox(o)));
   if(overflow.length){
@@ -2164,6 +2251,7 @@ function savePlotModal(){
   const m={};
   META_FIELDS.forEach(f=>{ const v=$(f[1]).value.trim(); if(v) m[f[0]]=v; });
   p.meta=m;
+  if(pmCoverPick) p.cover=pmCoverPick;
   const shapeChanged=wantKind!==shapeNow;
   if(nw||shapeChanged){
     const pl=planOf();
@@ -2175,13 +2263,14 @@ function savePlotModal(){
   }
   $('plotSwitch').textContent=p.name+' ▾';
   syncPlotChips(); renderPlotCover();
+  pmDraft=null; pmCoverPick=null;
   save(); closePlotModal();
   const pl2=planOf();
   toast(sized?'✏️ Участок обновлён\n'+fmtUSize(pl2.size.w,pl2.size.h)
-    :shapeChanged?'✏️ Форма участка: '+SHAPES[wantKind].t
+    :shapeChanged?'✏️ Форма участка: '+(SHAPES[wantKind]?SHAPES[wantKind].t:'Своя форма')
     :'✏️ Участок обновлён');
 }
-$('pcEdit').addEventListener('click',openPlotModal);
+$('pcEdit').addEventListener('click',()=>openPlotModal());
 $('pmClose').addEventListener('click',closePlotModal);
 $('plotModal').addEventListener('click',e=>{ if(e.target===$('plotModal')) closePlotModal(); });
 $('pmSave').addEventListener('click',savePlotModal);
@@ -2189,7 +2278,11 @@ $('pmShapes').addEventListener('click',e=>{
   const b=e.target&&e.target.closest?e.target.closest('.shp'):null; if(!b) return;
   const kind=b.dataset.shape||'rect';
   if(kind==='custom'){
+    /* не теряем введённые имя/описание/размер: запоминаем черновик и
+       возвращаем его в модалку после рисования (ОК или Отмена) */
+    const draft=pmReadDraft();
     drawStart();
+    pmDraft=draft;
   } else {
     pmShapePick=kind;
     $('pmShapes').querySelectorAll('.shp').forEach(x=>x.classList.toggle('on',x===b));
@@ -2342,6 +2435,7 @@ function drawCancel(){
   const shp=$('pmShapes');
   if(shp) shp.querySelectorAll('.shp').forEach(b=>b.classList.toggle('on',b.dataset.shape==='rect'));
   toast('✏️ Рисование отменено');
+  if(pmDraft){ const d=Object.assign({},pmDraft,{shape:shapeKind(planOf())}); pmDraft=null; openPlotModal(d); }
 }
 function drawOk(){
   if(drawPts.length<3) return;
@@ -2364,6 +2458,7 @@ function drawOk(){
   drawBarHide();
   layApply();
   save();
+  if(pmDraft){ const d=Object.assign({},pmDraft,{shape:'custom'}); pmDraft=null; openPlotModal(d); }
   if(!outside.length)
     toast('✏️ Форма сохранена\nВершин: '+sh.pts.length+' · Площадь: '+shapeAreaM2(pl).toFixed(1)+' м²');
 }
@@ -2386,18 +2481,18 @@ $('pmFile').addEventListener('change',e=>{
   const f=e.target.files&&e.target.files[0]; if(!f) return;
   const fr=new FileReader();
   fr.onload=()=>{
-    PLOTS[S.plot].cover=String(fr.result);
+    pmCoverPick=String(fr.result);
     $('pmArts').querySelectorAll('.ath').forEach(x=>x.classList.remove('on'));
-    renderPlotCover(); toast('📷 Обложка обновлена');
+    toast('📷 Фото выбрано · нажми «Сохранить»');
   };
   fr.onerror=()=>toast('⚠️ Фото не читается');
   fr.readAsDataURL(f);
   e.target.value='';
 });
 $('pmPhotoDel').addEventListener('click',()=>{
-  PLOTS[S.plot].cover='summer';
+  pmCoverPick='summer';
   $('pmArts').querySelectorAll('.ath').forEach(x=>x.classList.toggle('on',x.dataset.art==='summer'));
-  renderPlotCover(); toast('🎨 Вернули иллюстрацию');
+  toast('🎨 Иллюстрация выбрана · нажми «Сохранить»');
 });
 
 /* =====================================================
@@ -2435,7 +2530,7 @@ function setVKUser(u){
   }
 }
 function openProfile(){ $('profileModal').classList.add('on'); }
-function closeProfile(){ $('profileModal').classList.remove('on'); }
+function closeProfile(){ $('profileModal').classList.remove('on'); Store.flush(); }
 /* ---------- 📷 аватар: своё фото поверх ВК-аватара (п.2 ТЗ) ---------- */
 function applyAvatar(){
   const a=S.avatar;
@@ -2547,32 +2642,6 @@ $('achCopy').addEventListener('click',()=>{
     navigator.clipboard.writeText(txt).then(()=>toast('📋 Скопировано')).catch(()=>toast('📋 '+txt.substring(0,60)+'…'));
   } else { toast('📋 '+txt.substring(0,60)+'…'); }
 });
-/* ---------- 💾 Мой сад: сохранить/открыть ---------- */
-$('pfSave').addEventListener('click',()=>{
-  const payload={ app:'dnevnik-saovoda', schema:2, version:1, exported:new Date().toISOString(),
-    plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden',desc:p.desc||'',cover:p.cover||'',size:p.size||null})),
-    plans:S.plans,
-    tasks:TASKS.map(t=>({id:t.id,title:t.title,sub:t.sub,done:t.done,where:t.where,place:t.place,day:t.day,month:t.month,year:t.year,status:t.status})),
-    entries:ENTRIES, plants:VARIETIES, plan:S.plan2027, beds:BED_DATA, rotation:ROT, journal:ENTRIES.length, streak:S.streak, frozen:S.frozen,
-    s:{plot:S.plot,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout,units:S.units},
-    pet:{stage:PET.stages[PET.stage()].name, need:PET.stages[PET.stage()].need} };
-  const json=JSON.stringify(payload,null,2);
-  if(typeof URL!=='undefined'&&URL.createObjectURL){
-    const blob=new Blob([json],{type:'application/json'});
-    const url=URL.createObjectURL(blob);
-    const a=document.createElement('a'); a.href=url; a.download='мой-сад.json';
-    document.body.appendChild(a); a.click(); a.remove();
-    setTimeout(()=>URL.revokeObjectURL(url),3000);
-  } else {
-    /* jsdom / fallback */
-    const a=document.createElement('a');
-    a.href='data:application/json;charset=utf-8,'+encodeURIComponent(json);
-    a.download='мой-сад.json';
-    document.body.appendChild(a); a.click(); a.remove();
-  }
-  toast('💾 Файл сохранён\n«мой-сад.json» в загрузках');
-});
-$('pfOpen').addEventListener('click',()=>$('impFile').click());
 
 /* =====================================================
    ОБРАТНАЯ СВЯЗЬ
@@ -4097,7 +4166,7 @@ const PET={
 function petAddXp(why){
   S.streak += 1;                     /* каждый уход — день серии */
   renderPet();
-  toast((why==='полив'?'💧 Полив · ':'🌱 Уход засчитан · ')+'серия '+S.streak+' дн.');
+  toast((why==='полив'?'💧 Полив в дневнике · ':'🌱 Уход засчитан · ')+'серия '+S.streak+' дн.');
 }
 function petSubXp(why){
   S.streak = Math.max(0, S.streak - 1); /* снятие галочки — откат серии */
@@ -4203,11 +4272,20 @@ const Store={
     S.layout=sanitizeLayout(S.layout);
     S.layEdit=false;
     return true;
+  },
+  /* немедленный сброс отложенного save() — при закрытии модалок/онбординга
+     и уходе со страницы, чтобы последнее действие не потерялось (UX-14).
+     Если ничего не запланировано — не пишем (иначе pagehide сохранит
+     состояние до онбординга, и он не покажется при следующем входе). */
+  flush(){
+    if(!this._t) return true;
+    clearTimeout(this._t); this._t=null;
+    return this.save();
   }
 };
 function save(){
   if(Store._t) clearTimeout(Store._t);
-  Store._t=setTimeout(()=>Store.save(),250);
+  Store._t=setTimeout(()=>{ Store._t=null; Store.save(); },250);
 }
 /* file:// и приватный режим: localStorage бросает SecurityError на ДОСТУПЕ —
    ловим на границе, приложение без персистентности всё равно работает */
@@ -4226,6 +4304,7 @@ function renderJMonths(){
     S.jMonth = ch.dataset.m==='all'?'all':+ch.dataset.m;
     renderJMonths(); renderJournal(); save();
   }));
+  scrollChipOn(box);
 }
 
 /* ---------- фото: файл → сжатый dataURL (canvas ≤900px, jpeg 0.72) ---------- */
@@ -4288,7 +4367,7 @@ function openTaskModal(id){
   $('taskModal').classList.add('on');
   $('taskTitle').focus();
 }
-function closeTaskModal(){ $('taskModal').classList.remove('on'); }
+function closeTaskModal(){ $('taskModal').classList.remove('on'); Store.flush(); }
 document.querySelectorAll('#taskPlace .chip').forEach(ch=>ch.addEventListener('click',()=>{
   document.querySelectorAll('#taskPlace .chip').forEach(x=>x.classList.toggle('on',x===ch));
 }));
@@ -4359,7 +4438,7 @@ function openEntryModal(withPhoto){
   $('entryModal').classList.add('on');
   if(withPhoto) $('entryFiles').click();
 }
-function closeEntryModal(){ $('entryModal').classList.remove('on'); }
+function closeEntryModal(){ $('entryModal').classList.remove('on'); Store.flush(); }
 document.querySelectorAll('#entryPlace .chip').forEach(ch=>ch.addEventListener('click',()=>{
   document.querySelectorAll('#entryPlace .chip').forEach(x=>x.classList.toggle('on',x===ch));
 }));
@@ -4405,11 +4484,16 @@ $('jNew').addEventListener('click',()=>openEntryModal(false));
    ===================================================== */
 const cntOf=f=>{ try{ return f().length; }catch(e){ return 0; } };
 function favCrops(){
-  const cnt={};
-  const bump=w=>{ w=String(w||'').trim().split(/[ /(,]/)[0]; if(w.length>2) cnt[w]=(cnt[w]||0)+1; };
-  try{ VARIETIES.forEach(v=>bump(typeof v==='string'?v:(v.name||v.title))); }catch(e){}
-  try{ TASKS.forEach(t=>bump(t.title)); }catch(e){}
-  return Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a]).slice(0,4);
+  /* только реальные культуры из справочника (не «Подкормка»/«Полив» из задач) */
+  const out=[];
+  try{
+    VARIETIES.forEach(v=>{
+      const name=String(typeof v==='string'?v:(v.name||v.title||'')).trim();
+      const word=name.split(/[ «"(,]/)[0];
+      if(word.length>2&&out.indexOf(word)<0) out.push(word);
+    });
+  }catch(e){}
+  return out.length?out.slice(0,4):['Томат','Огурец'];
 }
 const statCell=(ic,label,val)=>'<div class="stat"><i>'+ic+'</i><b>'+val+'</b><span>'+label+'</span></div>';
 function renderProfile(){
@@ -4431,16 +4515,6 @@ function renderProfile(){
 if($('profileModal')) new MutationObserver(()=>{ if($('profileModal').classList.contains('on')){ renderProfile(); renderAchCard(); renderPetStages(); } })
   .observe($('profileModal'),{attributes:true,attributeFilter:['class']});
 renderProfile(); renderAchCard(); renderPetStages();
-$('pfPrivacy').addEventListener('click',e=>{
-  const c=e.target.closest('.chip'); if(!c) return;
-  $('pfPrivacy').querySelectorAll('.chip').forEach(x=>x.classList.toggle('on',x===c));
-  const friends=c.dataset.pv==='friends';
-  S.privacy=c.dataset.pv; save();
-  $('pfNote').textContent=friends
-    ? 'Профиль видят друзья ВКонтакте: имя, аватар, участки и рекорды. Записи дневника остаются при вас.'
-    : 'Профиль не показывается никому, кроме вас. Ссылка на приложение работает в обоих режимах.';
-  toast(friends?'👥 Профиль открыт друзьям':'🔒 Профиль только для вас');
-});
 
 /* ---------- Escape закрывает модалки ---------- */
 document.addEventListener('keydown',e=>{
@@ -4452,6 +4526,7 @@ document.addEventListener('keydown',e=>{
   else if($('planModal').classList.contains('on')) closePlanModal();
   else if($('plantModal').classList.contains('on')) closePlantModal();
   else if($('plotModal').classList.contains('on')) closePlotModal();
+  else if($('plotPick').classList.contains('on')) closePlotPick();
   else if($('profileModal').classList.contains('on')) closeProfile();
   else if($('obWrap')&&$('obWrap').classList.contains('on')) obClose();
 });
@@ -4507,7 +4582,7 @@ $('impFile').addEventListener('change',e=>{
     try{
       applyBackup(JSON.parse(fr.result));
       toast('📥 Бэкап загружен\n'+TASKS.length+' задач · '+ENTRIES.length+' записей');
-    }catch(err){ toast('⚠️ Не удалось разобрать файл\nнужен JSON из «⬇️ Экспорт»'); }
+    }catch(err){ toast('⚠️ Не удалось разобрать файл\nнужен JSON из «⬇️ Скачать копию»'); }
   };
   fr.onerror=()=>toast('⚠️ Файл не читается');
   fr.readAsText(f);
@@ -4986,8 +5061,10 @@ const consentOk=consentLoad();
 parseEntryMonths();
 renderHome(); renderJournal(); renderCal(); renderRot(); renderPet(); renderJMonths(); renderHero(); renderHeroCap(); syncHeroPet(); renderPlants();
 layApply(); layMode(); vkBoot();
-$('expBtn').classList.add('on'); $('impBtn').classList.add('on');
 /* ⏸ law: sync-кнопка скрыта — сервер не трогаем до подтверждения */
+/* UX-14: сброс отложенного save() при уходе со страницы */
+window.addEventListener('pagehide',()=>Store.flush());
+document.addEventListener('visibilitychange',()=>{ if(document.hidden) Store.flush(); });
 /* первый запуск: онбординг (в preview не показываем — ?ob=1 принудительно) */
 const Q=new URLSearchParams(location.search);
 applyHeroTime(Q.get('time')||null); /* ?time=day|eve|night — для демо и QA */
