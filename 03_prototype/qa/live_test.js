@@ -197,12 +197,12 @@ await t('L14 Повторный тап по той же грядке снова 
 await p.click('#shClose'); await p.waitForTimeout(300);
 
 /* ---- 5b. волна 1: CTA-онбординг, инлайн-редактор, аватар ---- */
-await t('L17 CTA: последний шаг онбординга → «🌱 Создать участок» + класс cta',async()=>{
+await t('L17 CTA: последний шаг онбординга → «🌱 Настроить участок» + класс cta',async()=>{
   await p.evaluate(()=>obOpen()); await p.waitForTimeout(300);
   for(let i=0;i<4;i++){ await p.click('#obNext'); await p.waitForTimeout(150); }
   const label=await txt('#obNext');
   const hasCta=await p.$eval('#obNext',e=>e.classList.contains('cta'));
-  return (label==='🌱 Создать участок'&&hasCta)?1:'label='+label+' cta='+hasCta;});
+  return (label==='🌱 Настроить участок'&&hasCta)?1:'label='+label+' cta='+hasCta;});
 await t('L17b CTA-клик → obWrap закрыт, plotModal открыт',async()=>{
   await p.click('#obNext'); await p.waitForTimeout(600);
   const o=await cls('#obWrap'), m=await cls('#plotModal');

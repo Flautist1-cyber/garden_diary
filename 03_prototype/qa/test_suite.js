@@ -515,11 +515,17 @@ t('6.9 Чипы участка → шапка главной синхронна'
   const head=d.getElementById('plotSwitch').textContent;
   return (chip.includes('Теплица')&&head.includes('Теплица'))?{ok:1}:{ok:0,got:chip+' / '+head};
 });
-t('6.10 plotSwitch циклит 3 участка',()=>{
+t('6.10 plotSwitch открывает список участков, выбор переключает',()=>{
   const {d,click}=boot('');
-  const names=[];
-  for(let i=0;i<3;i++){ click('plotSwitch'); names.push(d.getElementById('plotSwitch').textContent); }
-  return (names[0].includes('Теплица')&&names[1].includes('родителей')&&names[2].includes('Липки'))?{ok:1}:{ok:0,got:names.join(' | ')};
+  click('plotSwitch');
+  const picker=d.getElementById('plotPick').classList.contains('on');
+  const items=d.querySelectorAll('#ppList .ppitem').length;
+  const on=d.querySelector('#ppList .ppitem.on');
+  click(d.querySelectorAll('#ppList .ppitem')[1]);
+  const head=d.getElementById('plotSwitch').textContent;
+  const closed=!d.getElementById('plotPick').classList.contains('on');
+  return (picker&&items===3&&on&&on.dataset.pi==='0'&&head.includes('Теплица')&&closed)?{ok:1}
+    :{ok:0,got:'picker='+picker+' items='+items+' on='+(on&&on.dataset.pi)+' head='+head+' closed='+closed};
 });
 
 /* ============ 7. СЕВООБОРОТ ============ */
@@ -656,9 +662,14 @@ t('9.5 ESC закрывает онбординг',()=>{
 });
 
 /* ============ 10. ЭКСПОРТ / PWA ============ */
-t('10.1 expBtn виден',()=>{
-  const {d}=boot('');
-  return d.getElementById('expBtn').classList.contains('on')?{ok:1}:{ok:0,got:'hidden'};
+t('10.1 expBtn/impBtn — в профиле, в шапке только установка и аватар',()=>{
+  const {d,click,$}=boot('');
+  const inHeader=!!d.querySelector('.appbar #expBtn')||!!d.querySelector('.appbar #impBtn');
+  click('avatarBtn');
+  const box=$('dataBox');
+  const inProfile=!!box&&box.contains($('expBtn'))&&box.contains($('impBtn'));
+  const label=/Скачать копию/.test($('expBtn').textContent)&&/Восстановить/.test($('impBtn').textContent);
+  return (!inHeader&&inProfile&&label)?{ok:1}:{ok:0,got:'header='+inHeader+' profile='+inProfile+' label='+label};
 });
 t('10.2 Экспорт → download + тост',()=>{
   const {d,click}=boot('');
@@ -1444,24 +1455,26 @@ t('25.2 Метрики и рекорды заполнены числами',()=>
   const rec=$('pfRec').children.length;
   return (+doneTxt>0&&rec===4)?{ok:1}:{ok:0,got:'задач='+doneTxt+' рекордов='+rec};
 });
-t('25.3 Любимые культуры заполнены',()=>{
+t('25.3 «Частые культуры» — только настоящие культуры из сортов',()=>{
   const {d,$}=boot('');
   const n=$('pfFav').children.length;
-  return n>=2?{ok:1}:{ok:0,got:'культур='+n};
+  const head=$('pfFavHead').textContent;
+  const txt=$('pfFav').textContent;
+  const clean=n>=2&&/Частые культуры/.test(head)&&!/Подкормк|Полив/.test(txt)&&/Томат/.test(txt);
+  return clean?{ok:1}:{ok:0,got:'культур='+n+' заголовок='+head+' текст='+txt};
 });
 t('25.4 Подзаголовок считает участки из PLOTS',()=>{
   const {d,$}=boot('');
   const txt=$('profSub').textContent;
   return /3/.test(txt)&&/участк/.test(txt)?{ok:1}:{ok:0,got:txt};
 });
-t('25.5 Приватность переключается и меняет пояснение',()=>{
+t('25.5 Мёртвый VK-блок приватности убран из профиля (⏸ law)',()=>{
   const {d,click,$}=boot('');
-  click($('pfPrivacy').querySelector('.chip[data-pv="private"]'));
-  const a=$('pfNote').textContent.slice(0,26);
-  click($('pfPrivacy').querySelector('.chip[data-pv="friends"]'));
-  const b=$('pfNote').textContent.slice(0,26);
-  const on=$('pfPrivacy').querySelector('.chip.on').dataset.pv;
-  return (a!==b&&on==='friends')?{ok:1}:{ok:0,got:a+' | '+b+' | on='+on};
+  click('avatarBtn');
+  const txt=d.getElementById('profileModal').textContent;
+  const gone=!$('pfPrivacy')&&!$('pfNote')&&!$('profNote');
+  const noVk=/Друзья ВК|Только я|Профиль видят друзья|приватност/i.test(txt);
+  return (gone&&!noVk)?{ok:1}:{ok:0,got:'gone='+gone+' vk='+noVk};
 });
 t('25.6 Новый участок сразу виден в кабинете',()=>{
   const {d,click,$,w}=boot('');
@@ -2798,7 +2811,7 @@ t('39.11 drawOk: boxInsideShape видит новый полигон, а не с
 /* ============ 40. ВОЛНА 1: CTA-онбординг, аватар, инлайн-редактор ============ */
 
 /* ---------- 40.1 CTA на последнем шаге ---------- */
-t('40.1 CTA: последний шаг → текст кнопки «Создать участок» + класс cta',()=>{
+t('40.1 CTA: последний шаг → текст кнопки «Настроить участок» + класс cta',()=>{
   const {d,w,click,$}=boot();
   /* открываем онбординг */
   w.eval('obI=0; obRender(); $("obWrap").classList.add("on")');
@@ -2807,7 +2820,7 @@ t('40.1 CTA: последний шаг → текст кнопки «Созда�
   for(let i=0;i<5;i++) click('obNext');
   const last=$('obNext').textContent;
   const hasCta=$('obNext').classList.contains('cta');
-  return (first==='Дальше'&&last==='🌱 Создать участок'&&hasCta)?{ok:1}
+  return (first==='Дальше'&&last==='🌱 Настроить участок'&&hasCta)?{ok:1}
     :{ok:0,got:'first='+first+' last='+last+' cta='+hasCta};
 });
 
@@ -3028,17 +3041,21 @@ t('41.7 Точки шагов: 6 точек, активная — первая',
   return (dots.length===6&&active.length===1)?{ok:1}:{ok:0,got:'dots='+dots.length+' on='+active.length};
 });
 
-t('41.8 Цепочка CTA: obNext×5 → plotModal → pmClose → тур сам открылся',()=>{
-  const {w,$,click}=boot();
+t('41.8 Цепочка CTA: после pmClose тур сам не стартует, а предлагается тостом',()=>{
+  const {d,w,$,click}=boot();
   w.eval('S.tourSeen=false');
   w.eval('obOpen()');
   for(let i=0;i<4;i++) click('obNext');           /* шаги 1→5 */
   click('obNext');                                  /* CTA → plotModal */
   const modalOn=$('plotModal').classList.contains('on');
-  click('pmClose');                                 /* закрыть → тур */
+  click('pmClose');                                 /* закрыть → тост с предложением */
   const tourOn=$('tourWrap').classList.contains('on');
+  const offered=$('toast').classList.contains('act')&&/Тур/.test($('toast').textContent);
+  click('toast');
+  const tourAfter=$('tourWrap').classList.contains('on');
   const seen=w.eval('S.tourSeen');
-  return (modalOn&&tourOn)?{ok:1}:{ok:0,got:'modal='+modalOn+' tour='+tourOn+' seen='+seen};
+  return (modalOn&&!tourOn&&offered&&tourAfter)?{ok:1}
+    :{ok:0,got:'modal='+modalOn+' tour='+tourOn+' offered='+offered+' after='+tourAfter+' seen='+seen};
 });
 
 t('41.9 Escape закрывает тур (первым в цепочке)',()=>{
@@ -3056,6 +3073,141 @@ t('41.10 Последний шаг: кнопка «Всё klar 🌱» и зак�
   const on=$('tourWrap').classList.contains('on');
   const seen=w.eval('S.tourSeen');
   return (!on&&seen===true)?{ok:1}:{ok:0,got:'label='+label+' on='+on};
+});
+
+/* ============ 42. UX-ВОЛНА A: смысл, честность, надёжность ============ */
+
+t('42.1 «Полив» пишет локальную запись в дневник и не плодит дубли',()=>{
+  const {d,w,click}=boot('');
+  const n0=w.eval('ENTRIES.length');
+  click(d.querySelector('.qbtn[data-act="water"]'));
+  const n1=w.eval('ENTRIES.length');
+  const tag=w.eval("ENTRIES[0].tags.includes('water')&&ENTRIES[0].month===5&&ENTRIES[0].water.n===1");
+  click(d.querySelector('.qbtn[data-act="water"]'));
+  const n2=w.eval('ENTRIES.length');
+  const nCount=w.eval('ENTRIES[0].water.n');
+  const toastTxt=d.getElementById('toast').textContent;
+  return (n1===n0+1&&tag&&n2===n1&&nCount===2&&/дневник/i.test(toastTxt)&&/серия/.test(toastTxt))?{ok:1}
+    :{ok:0,got:'n='+n0+'→'+n1+'→'+n2+' tag='+tag+' count='+nCount+' toast='+toastTxt};
+});
+
+t('42.2 Цель месяца — явные id задач, а не regex по названию',()=>{
+  const {d,w}=boot('');
+  w.eval("TASKS.find(t=>t.id==='t-cal-4').title='Переименована'");
+  w.eval('renderHome()');
+  const v=d.getElementById('goalVal').textContent;
+  return (/1 \/ 2/.test(v)&&w.eval('MONTH_GOAL.ids.join(",")')==='t-cal-4,t-cal-18')?{ok:1}:{ok:0,got:v};
+});
+
+t('42.3 Модалка участка: подписи «Ширина, м / Длина, м», number стилизован',()=>{
+  const {d,click}=boot('');
+  click(d.querySelector('.tab[data-s="plot"]')); click('pcEdit');
+  const spans=[...d.querySelectorAll('#plotModal .fld span')].map(x=>x.textContent);
+  const type=d.getElementById('pmSizeW').getAttribute('type');
+  const css=/\.mcard input\[type=number\]/.test(html)&&/font-size:16px/.test(html);
+  return (spans[0]==='Ширина, м'&&spans[1]==='Длина, м'&&type==='number'&&css)?{ok:1}
+    :{ok:0,got:spans.join('|')+' type='+type+' css='+css};
+});
+
+t('42.4 Обложка применяется по «Сохранить», закрытие без сохранения её не меняет',()=>{
+  const {d,w,click}=boot('');
+  const before=w.eval('PLOTS[S.plot].cover');
+  click(d.querySelector('.tab[data-s="plot"]')); click('pcEdit');
+  click(d.querySelector('#pmArts .ath[data-art="plants"]'));
+  click('pmClose');
+  const afterCancel=w.eval('PLOTS[S.plot].cover');
+  click('pcEdit');
+  click(d.querySelector('#pmArts .ath[data-art="plants"]'));
+  click('pmSave');
+  const afterSave=w.eval('PLOTS[S.plot].cover');
+  const pcImg=d.getElementById('pcImg').getAttribute('data-art');
+  return (afterCancel===before&&afterSave==='plants'&&pcImg==='plants')?{ok:1}
+    :{ok:0,got:before+' → '+afterCancel+' → '+afterSave+' pc='+pcImg};
+});
+
+t('42.5 Переход к «Своей форме» не теряет имя/описание/размер',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('pcEdit');
+  d.getElementById('pmName').value='Черновик-сад';
+  d.getElementById('pmDesc').value='Описание-черновик';
+  d.getElementById('pmSizeW').value='30'; d.getElementById('pmSizeH').value='20';
+  click(d.querySelector('#pmShapes .shp[data-shape="custom"]'));
+  const svg=d.getElementById('planSvg');
+  svg.getBoundingClientRect=()=>({left:0,top:0,width:425,height:408,right:425,bottom:408});
+  [[1,1],[424,1],[424,407],[1,407]].forEach(([x,y])=>svg.dispatchEvent(new w.MouseEvent('click',{bubbles:true,clientX:x,clientY:y})));
+  click('drawOk');
+  const modalOn=d.getElementById('plotModal').classList.contains('on');
+  const name=d.getElementById('pmName').value, desc=d.getElementById('pmDesc').value;
+  const wv=d.getElementById('pmSizeW').value, hv=d.getElementById('pmSizeH').value;
+  click('pmSave');
+  const saved=w.eval("[PLOTS[S.plot].name,PLOTS[S.plot].desc,planOf().size.w+'|'+planOf().size.h,shapeKind(planOf())].join(';')");
+  return (modalOn&&name==='Черновик-сад'&&desc==='Описание-черновик'&&wv==='30'&&hv==='20'
+    &&saved==='Черновик-сад;Описание-черновик;30|20;custom')?{ok:1}
+    :{ok:0,got:'modal='+modalOn+' name='+name+' desc='+desc+' size='+wv+'x'+hv+' saved='+saved};
+});
+
+t('42.6 Отмена рисования формы возвращает черновик в модалку',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('pcEdit');
+  d.getElementById('pmName').value='Не потерять';
+  d.getElementById('pmSizeW').value='31';
+  click(d.querySelector('#pmShapes .shp[data-shape="custom"]'));
+  click('drawCancel');
+  const modalOn=d.getElementById('plotModal').classList.contains('on');
+  const name=d.getElementById('pmName').value, wv=d.getElementById('pmSizeW').value;
+  const kind=w.eval('shapeKind(planOf())');
+  return (modalOn&&name==='Не потерять'&&wv==='31'&&kind==='rect')?{ok:1}
+    :{ok:0,got:'modal='+modalOn+' name='+name+' w='+wv+' kind='+kind};
+});
+
+t('42.7 save() сбрасывается сразу при закрытии модалки и pagehide',()=>{
+  const b=plotBoot(), {d,w,click}=b;
+  click('pcEdit');
+  d.getElementById('pmName').value='Флеш-имя';
+  click('pmSave');
+  const raw=JSON.parse(w.localStorage.getItem('gd_state_v1')||'{}');
+  const savedName=raw.plots&&raw.plots[0]&&raw.plots[0].name;
+  w.eval('S.avatar="data:image/jpeg;base64,FLUSH"; save()');
+  w.dispatchEvent(new w.Event('pagehide'));
+  const raw2=JSON.parse(w.localStorage.getItem('gd_state_v1')||'{}');
+  return (savedName==='Флеш-имя'&&raw2.s&&raw2.s.avatar==='data:image/jpeg;base64,FLUSH')?{ok:1}
+    :{ok:0,got:'name='+savedName+' avatar='+(raw2.s&&raw2.s.avatar)};
+});
+
+t('42.8 Активный чип участка подкручивается в зону видимости (UX-12)',()=>{
+  const {d,w}=boot('');
+  w.eval('applyPlot(1)');
+  const box=d.querySelector('#s-plot > .chips');
+  const on=box.querySelector('.chip.on');
+  let got=-1;
+  Object.defineProperty(box,'scrollWidth',{value:525,configurable:true});
+  Object.defineProperty(box,'clientWidth',{value:358,configurable:true});
+  Object.defineProperty(on,'offsetLeft',{value:300,configurable:true});
+  Object.defineProperty(on,'offsetWidth',{value:80,configurable:true});
+  box.scrollTo=o=>{ got=o.left; };
+  w.syncPlotChips();
+  return (on&&got>0&&got<=167)?{ok:1}:{ok:0,got:'left='+got};
+});
+
+t('42.9 Тексты тура и онбординга соответствуют UI (без поиска и приватности)',()=>{
+  const {w}=boot('');
+  const p1=w.eval('TOUR_STEPS[0].p');
+  const p3=w.eval('TOUR_STEPS[2].p');
+  const p6=w.eval('TOUR_STEPS[5].p');
+  const ob4=w.eval('OB_STEPS[3].p');
+  const ok=p1.includes('Под ними')&&!p3.includes('поиск')&&!p6.includes('приватност')&&!ob4.includes('приватност');
+  return ok?{ok:1}:{ok:0,got:p1.slice(0,40)+' | '+p3.slice(-30)+' | '+p6.slice(-40)};
+});
+
+t('42.10 Шторка выбора участка закрывается по Escape и по фону',()=>{
+  const {d,w,click,esc}=boot('');
+  click('plotSwitch');
+  esc();
+  const escClosed=!d.getElementById('plotPick').classList.contains('on');
+  click('plotSwitch');
+  click('plotPick');
+  const bgClosed=!d.getElementById('plotPick').classList.contains('on');
+  return (escClosed&&bgClosed)?{ok:1}:{ok:0,got:'esc='+escClosed+' bg='+bgClosed};
 });
 
 console.log('\n================ ИТОГ ================');
