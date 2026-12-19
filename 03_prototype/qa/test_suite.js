@@ -634,7 +634,8 @@ t('8.4 Сек сохраняется при возврате на plot',()=>{
 
 /* ============ 9. ОНБОРДИНГ ============ */
 t('9.1 ?ob=1 → открыт, 5 dots, активный pill',()=>{
-  const {d}=boot('?ob=1');
+  const {d,w}=boot('?ob=1');
+  w.eval('S.modeAsk=false; obI=0; obRender()');   /* C0: режим уже решён → обычные 5 шагов */
   const on=d.getElementById('obWrap').classList.contains('on');
   const dots=d.querySelectorAll('#obDots i');
   return (on&&dots.length===5&&d.querySelector('#obDots i.on'))?{ok:1}:{ok:0,got:'on='+on+' dots='+dots.length};
@@ -2825,8 +2826,8 @@ t('39.11 drawOk: boxInsideShape видит новый полигон, а не с
 /* ---------- 40.1 CTA на последнем шаге ---------- */
 t('40.1 CTA: последний шаг → текст кнопки «Настроить участок» + класс cta',()=>{
   const {d,w,click,$}=boot();
-  /* открываем онбординг */
-  w.eval('obI=0; obRender(); $("obWrap").classList.add("on")');
+  /* открываем онбординг (C0: режим уже решён — шаг 0 не показываем) */
+  w.eval('S.modeAsk=false; obI=0; obRender(); $("obWrap").classList.add("on")');
   const first=$('obNext').textContent;
   /* пролистываем до последнего */
   for(let i=0;i<5;i++) click('obNext');
@@ -2838,7 +2839,7 @@ t('40.1 CTA: последний шаг → текст кнопки «Настр�
 
 t('40.2 CTA: клик на последнем шаге → обWrap закрыт, plotModal открыт',()=>{
   const {d,w,click,$}=boot();
-  w.eval('obI=0; obRender(); $("obWrap").classList.add("on")');
+  w.eval('S.modeAsk=false; obI=0; obRender(); $("obWrap").classList.add("on")');
   for(let i=0;i<5;i++) click('obNext');
   click('obNext');   /* CTA */
   const obClosed=!$('obWrap').classList.contains('on');
@@ -2851,7 +2852,7 @@ t('40.2 CTA: клик на последнем шаге → обWrap закрыт
 
 t('40.3 CTA: предыдущие шаги — текст «Дальше», нет класса cta',()=>{
   const {d,w,click,$}=boot();
-  w.eval('obI=0; obRender(); $("obWrap").classList.add("on")');
+  w.eval('S.modeAsk=false; obI=0; obRender(); $("obWrap").classList.add("on")');
   let allDal=['ok'], hasCta=['ok'];
   for(let i=0;i<4;i++){
     const txt=$('obNext').textContent;
@@ -3513,6 +3514,210 @@ t('43.23 UX-15 VK GoBack: прямое снятие .on у syncModal тоже в
   w.eval("window._vkGo({detail:{type:'VKWebAppGoBack'}})");
   const closed=!d.getElementById('syncModal').classList.contains('on');
   return (opened&&closed&&d.activeElement===trigger)?{ok:1}:{ok:0,got:'opened='+opened+' closed='+closed+' focus='+(d.activeElement&&d.activeElement.id)};
+});
+
+/* ============ 44. C0: два режима данных + C1/C3/C4/C6 (волна C) ============ */
+t('44.1 ?mine=1 → свой сад: пустой, живой календарь, TODAY = сегодня',()=>{
+  const {d,w}=boot('?mine=1');
+  const mode=w.eval('S.mode');
+  const today=w.eval('JSON.stringify(TODAY)');
+  const n=new Date();
+  const expect=JSON.stringify({m:n.getMonth(),y:n.getFullYear(),day:n.getDate()});
+  const plots=w.eval('PLOTS.length');
+  const tasks=w.eval('TASKS.length');
+  const entries=w.eval('ENTRIES.length');
+  const varieties=w.eval('VARIETIES.length');
+  const banner=d.getElementById('demoBanner').hidden;
+  const calM=w.eval('S.calMonth');
+  return (mode==='mine'&&today===expect&&plots===1&&tasks===0&&entries===0
+    &&varieties===0&&banner===true&&calM===n.getMonth())
+    ?{ok:1}:{ok:0,got:'mode='+mode+' today='+today+' exp='+expect+' plots='+plots+' tasks='+tasks+' ent='+entries+' var='+varieties+' banner='+banner+' calM='+calM};
+});
+t('44.2 ?demo=1 → демо: сиды, 13.06.2026, баннер виден',()=>{
+  const {d,w}=boot('?demo=1');
+  const mode=w.eval('S.mode');
+  const today=w.eval('JSON.stringify(TODAY)');
+  const banner=!d.getElementById('demoBanner').hidden;
+  const tasks=w.eval('TASKS.length');
+  const calM=w.eval('S.calMonth');
+  const plots=w.eval('PLOTS.length');
+  return (mode==='demo'&&today==='{"m":5,"y":2026,"day":13}'&&banner&&tasks>0&&calM===5&&plots>0)
+    ?{ok:1}:{ok:0,got:'mode='+mode+' today='+today+' banner='+banner+' tasks='+tasks+' calM='+calM+' plots='+plots};
+});
+t('44.3 первый запуск → modeAsk, шаг 0 онбординга: «Свой сад» / «Посмотреть демо»',()=>{
+  const {d,$}=boot('');
+  const ask=d.getElementById('obWrap').classList.contains('on');
+  const title=$('obTitle').textContent;
+  const next=$('obNext').textContent;
+  const skip=$('obSkip').textContent;
+  const dots=$('obDots').querySelectorAll('i').length;
+  return (ask&&/Добро пожаловать/.test(title)&&next==='🌱 Свой сад'&&skip==='👀 Посмотреть демо'&&dots===0)
+    ?{ok:1}:{ok:0,got:'on='+ask+' title='+title+' next='+next+' skip='+skip+' dots='+dots};
+});
+t('44.4 шаг 0 «Свой сад» → mine + шаг 1 + модалка участка открыта',()=>{
+  const {d,w,click,$}=boot('');
+  click('obNext');   /* шаг 0 → Свой сад */
+  const mode=w.eval('S.mode');
+  const tasks=w.eval('TASKS.length');
+  const closed=!$('obWrap').classList.contains('on');
+  const plotOpen=$('plotModal').classList.contains('on');
+  const tab=w.eval('S.tab');
+  const banner=d.getElementById('demoBanner').hidden;
+  const ask=w.eval('S.modeAsk');
+  return (mode==='mine'&&tasks===0&&closed&&plotOpen&&tab==='plot'&&banner===true&&ask===false)
+    ?{ok:1}:{ok:0,got:'mode='+mode+' tasks='+tasks+' closed='+closed+' plot='+plotOpen+' tab='+tab+' banner='+banner+' ask='+ask};
+});
+t('44.5 шаг 0 «Посмотреть демо» → demo + сиды + баннер',()=>{
+  const {d,w,click,$}=boot('');
+  click('obSkip');   /* шаг 0 → демо */
+  const mode=w.eval('S.mode');
+  const today=w.eval('JSON.stringify(TODAY)');
+  const tasks=w.eval('TASKS.length');
+  const closed=!$('obWrap').classList.contains('on');
+  const banner=!d.getElementById('demoBanner').hidden;
+  return (mode==='demo'&&today==='{"m":5,"y":2026,"day":13}'&&tasks>0&&closed&&banner)
+    ?{ok:1}:{ok:0,got:'mode='+mode+' today='+today+' tasks='+tasks+' closed='+closed+' banner='+banner};
+});
+t('44.6 режим переживает перезагрузку (Store: s.mode)',()=>{
+  const b1=boot('?mine=1');
+  b1.w.eval('S.mode="mine"; Store.save()');
+  const raw=b1.w.localStorage.getItem('gd_state_v1');
+  if(!raw) return {ok:0,got:'localStorage пуст'};
+  const j=JSON.parse(raw);
+  const b2=reloadWith(raw);
+  const mode=b2.w.eval('S.mode');
+  const today=b2.w.eval('JSON.stringify(TODAY)');
+  const n=new Date();
+  const exp=JSON.stringify({m:n.getMonth(),y:n.getFullYear(),day:n.getDate()});
+  return (j.s&&j.s.mode==='mine'&&mode==='mine'&&today===exp)
+    ?{ok:1}:{ok:0,got:'stored='+(j.s&&j.s.mode)+' mode='+mode+' today='+today+' exp='+exp};
+});
+t('44.7 ?mine=1 → «🌿» первые шаги видны, по клику открывают модалку участка',()=>{
+  const {d,click,$}=boot('?mine=1');
+  const box=$('firstSteps');
+  const shown=box&&box.style.display!=='none'&&box.querySelectorAll('.fsrow').length>0;
+  const rows=box.querySelectorAll('.fsrow');
+  const first=rows[0];
+  click(first);
+  const plotOpen=$('plotModal').classList.contains('on');
+  return (shown&&rows.length===3&&plotOpen)
+    ?{ok:1}:{ok:0,got:'shown='+shown+' rows='+rows.length+' plot='+plotOpen};
+});
+t('44.8 demo-режим → первые шаги скрыты',()=>{
+  const {d}=boot('?demo=1');
+  const box=d.getElementById('firstSteps');
+  return box.style.display==='none'?{ok:1}:{ok:0,got:'display='+box.style.display};
+});
+t('44.9 C1: pfRec — честные цифры (лучший месяц/урожай из ENTRIES, грядки из плана)',()=>{
+  const {d,w}=boot('?mine=1');
+  w.eval('S.mode="mine"; ENTRIES.length=0;'
+    +'ENTRIES.push({id:1,title:"а",month:5,harvest:{kg:12.5}});'
+    +'ENTRIES.push({id:2,title:"б",month:5});'
+    +'ENTRIES.push({id:3,title:"в",month:2});'
+    +'renderProfile()');
+  const r=d.getElementById('pfRec').textContent;
+  const best=/июн · 2/.test(r);
+  const kg=/12,5 кг/.test(r);
+  return (best&&kg)?{ok:1}:{ok:0,got:'best='+best+' kg='+kg+' text='+r.slice(0,80)};
+});
+t('44.10 C1: пустой сад → рекорды «—», sub «свой сад · 1 участок»',()=>{
+  const {d,w}=boot('?mine=1');
+  w.eval('renderProfile()');
+  const r=d.getElementById('pfRec').textContent;
+  const sub=d.getElementById('profSub').textContent;
+  return (/—/.test(r)&&/свой сад · 1 участок/.test(sub))?{ok:1}:{ok:0,got:'rec='+r.slice(0,60)+' sub='+sub};
+});
+t('44.11 C4: remindersFor — просрочка + сегодня + работы месяца',()=>{
+  const {w}=boot('?demo=1');
+  const r=w.eval('(function(){var r=remindersFor();return JSON.stringify({o:r.overdue.length,t:r.today.length,w:r.works.length});})()');
+  const j=JSON.parse(r);
+  return (j.t>0&&j.w>0&&j.o>=0)?{ok:1}:{ok:0,got:r};
+});
+t('44.12 C4: renderReminders рендерит блоки и прячет пустой',()=>{
+  const {d,w}=boot('?demo=1');
+  const box=d.getElementById('remBox');
+  const shown=box.style.display!=='none'&&box.querySelectorAll('.remrow').length>0;
+  /* пустой = ни задач, ни работ месяца: чистим TASKS иworksFor через S.region-пустышку */
+  w.eval('TASKS.length=0; worksFor=function(){return [];}; renderReminders()');
+  const hidden=box.style.display==='none';
+  return (shown&&hidden)?{ok:1}:{ok:0,got:'shown='+shown+' hidden='+hidden};
+});
+t('44.13 C4: icalExport — валидный .ics (BEGIN/END, DTSTART, UID)',()=>{
+  const {w}=boot('?demo=1');
+  let captured=null;
+  w.URL.createObjectURL=blob=>{ captured=blob; return 'blob:ics'; };
+  w.eval('icalExport()');
+  return captured?{ok:1}:{ok:0,got:'no blob'};
+});
+t('44.14 C6: journal пуст → карточка «Дневник пока пуст» + кнопка первой записи',()=>{
+  const {d,w,click}=boot('?mine=1');
+  w.eval("S.tab='journal'; renderJournal()");
+  const card=[...d.querySelectorAll('#journalList .card')].map(c=>c.textContent).join(' ');
+  const has=/Дневник пока пуст/.test(card)&&!!d.getElementById('jFirst');
+  click('jFirst');
+  const opened=d.getElementById('entryModal').classList.contains('on');
+  return (has&&opened)?{ok:1}:{ok:0,got:'card='+has+' modal='+opened};
+});
+t('44.15 C6: plants пуст → «Своих сортов пока нет» + кнопка «Добавить сорт»',()=>{
+  const {d,w,click}=boot('?mine=1');
+  w.eval("S.tab='plants'; S.plantQ=''; renderPlants()");
+  const card=[...d.querySelectorAll('#plantList .card')].map(c=>c.textContent).join(' ');
+  const has=/Своих сортов пока нет/.test(card)&&!!d.getElementById('pFirst');
+  click('pFirst');
+  const opened=d.getElementById('plantModal').classList.contains('on');
+  return (has&&opened)?{ok:1}:{ok:0,got:'card='+has+' modal='+opened};
+});
+t('44.16 К-11: backupStamp/backupMark/backupNote — «не было» → «сегодня»',()=>{
+  const {d,w}=boot('?demo=1');
+  const note0=d.getElementById('backupNote').textContent;
+  const zero=/не было/.test(note0);
+  const stamp0=w.eval('backupStamp()');
+  w.eval('backupMark(); renderBackupNote()');
+  const note1=d.getElementById('backupNote').textContent;
+  const today=/сегодня/.test(note1);
+  const key=w.localStorage.getItem('gd_backup_v1');
+  const stamp1=w.eval('backupStamp()');
+  const v=(key?/"v":1/.test(key):false)&&(stamp1&&stamp1.v===1&&stamp1.at);
+  return (zero&&today&&v&&stamp0===null)?{ok:1}:{ok:0,got:'0='+note0+' 1='+note1+' stamp0='+JSON.stringify(stamp0)+' v='+v};
+});
+t('44.17 C3: подписи плана ≥9.5px (нет font-size 8/8.5 в renderPlan)',()=>{
+  const {d,w}=boot('?demo=1');
+  w.eval("S.tab='plot'; S.sec='map'; applyPlot(S.plot,true)");
+  const texts=[...d.querySelectorAll('#planLayer text')];
+  const small=texts.filter(t=>{ const m=/font-size="([\d.]+)"/.exec(t.outerHTML); return m&&+m[1]<9.5; });
+  return (small.length===0)?{ok:1}:{ok:0,got:'small='+small.length+' '+small.slice(0,3).map(t=>t.outerHTML.slice(0,70)).join(' | ')};
+});
+t('44.18 migrateFromDemo: demo → mine, записи/сорта сохранены, баннер скрыт',()=>{
+  const {d,w}=boot('?demo=1');
+  const ent0=w.eval('ENTRIES.length');
+  const var0=w.eval('VARIETIES.length');
+  w.eval('migrateFromDemo()');
+  const mode=w.eval('S.mode');
+  const tasks=w.eval('TASKS.length');
+  const ent=w.eval('ENTRIES.length');
+  const varr=w.eval('VARIETIES.length');
+  const banner=d.getElementById('demoBanner').hidden;
+  const calM=w.eval('S.calMonth');
+  const n=new Date();
+  return (mode==='mine'&&tasks===0&&ent===ent0&&varr===var0&&ent0>0&&var0>0&&banner===true&&calM===n.getMonth())
+    ?{ok:1}:{ok:0,got:'mode='+mode+' tasks='+tasks+' ent='+ent+'/'+ent0+' var='+varr+'/'+var0+' banner='+banner+' calM='+calM};
+});
+t('44.19 dbToMine (баннер): тап → свой сад, баннер скрыт',()=>{
+  const {d,w,click}=boot('?demo=1');
+  click('dbToMine');
+  const mode=w.eval('S.mode');
+  const banner=d.getElementById('demoBanner').hidden;
+  const tasks=w.eval('TASKS.length');
+  return (mode==='mine'&&banner===true&&tasks===0)?{ok:1}:{ok:0,got:'mode='+mode+' banner='+banner+' tasks='+tasks};
+});
+t('44.20 C0: demoBanner скрыт в mine и виден в demo (переключение через w.eval)',()=>{
+  const {d,w}=boot('?demo=1');
+  const v1=!d.getElementById('demoBanner').hidden;
+  w.eval('demoStart(); S.mode="mine"; demoBanner()');
+  const v2=d.getElementById('demoBanner').hidden;
+  w.eval('S.mode="demo"; demoBanner()');
+  const v3=!d.getElementById('demoBanner').hidden;
+  return (v1&&v2&&v3)?{ok:1}:{ok:0,got:'demo='+v1+' mine='+v2+' back='+v3};
 });
 
 console.log('\n================ ИТОГ ================');

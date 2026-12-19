@@ -384,6 +384,98 @@ await t('L30 Тост удаления: явная кнопка «↩ Отмен
 });
 
 /* ---- 7. ошибки консоли за весь прогон ---- */
+/* ---- 5. C0: два режима данных (волна C) ---- */
+const todayISO=await p.evaluate(()=>{ const n=new Date(); return {m:n.getMonth(),y:n.getFullYear(),day:n.getDate()}; });
+await p.goto(URL,{waitUntil:'load'}); await p.evaluate(()=>{ localStorage.clear(); });
+await p.goto(URL+'?mine=1&ob=1',{waitUntil:'load'}); await p.waitForTimeout(600);
+await t('L31 ?mine=1&ob=1: шаг 0 «Свой сад»/«Посмотреть демо»',async()=>{
+  const o=await cls('#obWrap');
+  const next=await txt('#obNext'), skip=await txt('#obSkip');
+  return (o.includes('on')&&next==='🌱 Свой сад'&&skip==='👀 Посмотреть демо')?1:'ob='+o+' next='+next+' skip='+skip;});
+await t('L32 шаг 0 «Свой сад» → mine: пустой сад, TODAY=сегодня, баннер скрыт, участок открыт',async()=>{
+  await p.click('#obNext'); await p.waitForTimeout(500);
+  const st=await p.evaluate(()=>({mode:S.mode,today:JSON.stringify(TODAY),tasks:TASKS.length,plots:PLOTS.length,
+    banner:document.getElementById('demoBanner').hidden,tab:S.tab,plot:document.getElementById('plotModal').classList.contains('on'),ask:S.modeAsk}));
+  return (st.mode==='mine'&&st.tasks===0&&st.plots===1&&st.banner===true&&st.tab==='plot'&&st.plot===true&&st.ask===false)
+    ?1:'mode='+st.mode+' tasks='+st.tasks+' plots='+st.plots+' banner='+st.banner+' tab='+st.tab+' plot='+st.plot+' ask='+st.ask;});
+await shot('31_mine_firststeps');
+await t('L33 ?mine=1: «Первые шаги» видны (3 строки), модалка участка закрыта → клик по строке открывает',async()=>{
+  await p.evaluate(()=>{ closeSheet&&closeSheet(); const pm=document.getElementById('plotModal'); if(pm) pm.classList.remove('on'); setTab('home'); });
+  await p.waitForTimeout(300);
+  const rows=await p.$$eval('#firstSteps .fsrow',els=>els.length);
+  const vis=await p.$eval('#firstSteps',e=>e.style.display!=='none');
+  await p.click('#firstSteps .fsrow'); await p.waitForTimeout(400);
+  const plot=await p.$eval('#plotModal',e=>e.classList.contains('on'));
+  return (vis&&rows===3&&plot)?1:'vis='+vis+' rows='+rows+' plot='+plot;});
+await t('L34 ?mine=1: дневник пуст → «Дневник пока пуст» + первая запись',async()=>{
+  await p.keyboard.press('Escape'); await p.waitForTimeout(250);   /* закрыть модалку участка из L33 */
+  await p.evaluate(()=>{ setTab('journal'); });
+  await p.waitForTimeout(300);
+  const card=await p.$eval('#journalList',e=>e.textContent);
+  const has=/Дневник пока пуст/.test(card);
+  await p.click('#jFirst'); await p.waitForTimeout(400);
+  const modal=await p.$eval('#entryModal',e=>e.classList.contains('on'));
+  return (has&&modal)?1:'card='+has+' modal='+modal;});
+await t('L35 ?mine=1: растения пуст → «Своих сортов пока нет» + добавить сорт',async()=>{
+  await p.keyboard.press('Escape'); await p.waitForTimeout(300);
+  await p.evaluate(()=>{ setTab('plants'); });
+  await p.waitForTimeout(300);
+  const card=await p.$eval('#plantList',e=>e.textContent);
+  const has=/Своих сортов пока нет/.test(card);
+  await p.click('#pFirst'); await p.waitForTimeout(400);
+  const modal=await p.$eval('#plantModal',e=>e.classList.contains('on'));
+  return (has&&modal)?1:'card='+has+' modal='+modal;});
+await shot('32_mine_plants_empty');
+await t('L36 ?demo=1: баннер «Демо-данные» виден, TODAY=13.06.2026, сиды на месте',async()=>{
+  await p.keyboard.press('Escape'); await p.waitForTimeout(200);
+  await p.goto(URL+'?demo=1',{waitUntil:'load'}); await p.waitForTimeout(500);
+  const st=await p.evaluate(()=>({mode:S.mode,today:JSON.stringify(TODAY),banner:!document.getElementById('demoBanner').hidden,
+    tasks:TASKS.length,firstSteps:document.getElementById('firstSteps').style.display==='none',rem:document.getElementById('remBox').style.display!=='none'}));
+  return (st.mode==='demo'&&st.today==='{"m":5,"y":2026,"day":13}'&&st.banner&&st.tasks>0&&st.firstSteps&&st.rem)
+    ?1:JSON.stringify(st);});
+await shot('33_demo_home');
+await t('L37 демо: баннер «🌱 Свой сад» → mine, баннер скрыт, TODAY=сегодня',async()=>{
+  await p.click('#dbToMine'); await p.waitForTimeout(500);
+  const st=await p.evaluate(()=>({mode:S.mode,banner:document.getElementById('demoBanner').hidden,today:JSON.stringify(TODAY),tasks:TASKS.length}));
+  return (st.mode==='mine'&&st.banner===true&&st.tasks===0)?1:JSON.stringify(st);});
+await t('L38 ?demo=1 → «📦 Перенести из демо» (migBtn): записи/сорта сохранены, баннер скрыт',async()=>{
+  await p.goto(URL+'?demo=1',{waitUntil:'load'}); await p.waitForTimeout(500);
+  const before=await p.evaluate(()=>({ent:ENTRIES.length,var:VARIETIES.length}));
+  await p.click('#avatarBtn'); await p.waitForTimeout(300);
+  await p.click('[data-pt="data"]'); await p.waitForTimeout(250);   /* подвкладка «💾 Данные» */
+  await p.click('#migBtn'); await p.waitForTimeout(500);
+  const st=await p.evaluate(()=>({mode:S.mode,ent:ENTRIES.length,var:VARIETIES.length,tasks:TASKS.length,
+    banner:document.getElementById('demoBanner').hidden,prof:!document.getElementById('profileModal').classList.contains('on')}));
+  return (st.mode==='mine'&&st.ent===before.ent&&st.var===before.var&&before.ent>0&&before.var>0&&st.banner===true&&st.tasks===0)
+    ?1:'before='+JSON.stringify(before)+' after='+JSON.stringify(st);});
+await t('L39 К-11: «💾 Данные» — backupNote «не было» → «сегодня» после экспорта',async()=>{
+  await p.goto(URL+'?demo=1',{waitUntil:'load'}); await p.waitForTimeout(400);
+  await p.click('#avatarBtn'); await p.waitForTimeout(300);
+  await p.click('[data-pt="data"]'); await p.waitForTimeout(250);   /* подвкладка «💾 Данные» */
+  const note0=await txt('#backupNote');
+  const hasIcs=!!(await p.$('#icsBtn'));
+  const hasMig=!!(await p.$('#migBtn'));
+  await p.click('#expBtn'); await p.waitForTimeout(400);
+  const note1=await txt('#backupNote');
+  const stamp=await p.evaluate(()=>{ try{ return JSON.parse(localStorage.getItem('gd_backup_v1')||'null'); }catch(e){ return null; } });
+  return (/не было/.test(note0)&&/сегодня/.test(note1)&&hasIcs&&hasMig&&stamp&&stamp.v===1&&stamp.at)
+    ?1:'0='+note0+' 1='+note1+' ics='+hasIcs+' mig='+hasMig;});
+await shot('34_data_pane');
+await t('L40 C4: icalExport → blob .ics скачивается (garden_tasks.ics)',async()=>{
+  await p.evaluate(()=>{ closeProfile&&closeProfile(); });
+  await p.waitForTimeout(200);
+  const dl=p.waitForEvent('download',{timeout:4000}).catch(()=>null);
+  await p.evaluate(()=>icalExport());
+  const d=await dl;
+  return d?1:'no download';});
+await t('L41 C3: подписи плана ≥9.5px на реальном рендере',async()=>{
+  await p.goto(URL+'?demo=1',{waitUntil:'load'}); await p.waitForTimeout(500);
+  await p.evaluate(()=>{ setTab('plot'); });
+  await p.waitForTimeout(500);
+  const small=await p.$$eval('#planLayer text',els=>els.map(t=>{ const fs=parseFloat(t.getAttribute('font-size')); return {fs:fs,txt:t.textContent}; }).filter(x=>!isNaN(x.fs)&&x.fs<9.5));
+  return small.length===0?1:'small='+JSON.stringify(small.slice(0,3));});
+await shot('35_demo_plot');
+
 await t('L16 За прогон нет pageerror',()=> errs.length===0?1:errs.join(' | '));
 await b.close();
 const pass=R.filter(r=>r[0]).length, fail=R.length-pass;
