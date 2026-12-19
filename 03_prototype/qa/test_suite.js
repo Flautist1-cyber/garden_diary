@@ -738,23 +738,30 @@ t('12.3 Модалка задачи: дата из calSel, сохранение 
   click(day5);
   click([...d.querySelectorAll('#calTasks .cb')].find(c=>!c.closest('.task').dataset.id));
   if(d.getElementById('taskDate').value!=='2026-05-05') return {ok:0,got:'date='+d.getElementById('taskDate').value};
+  const whenDefault=d.querySelector('#taskWhen .chip.on');
+  if(!whenDefault||whenDefault.dataset.w!=='date') return {ok:0,got:'when='+(whenDefault&&whenDefault.dataset.w)};
   d.getElementById('taskTitle').value='Полив томатов';
-  const chips=[...d.querySelectorAll('#taskPlace .chip')];
-  click(chips[2]); /* Теплица */
+  const chip=d.querySelector('#taskPlace .chip[data-p="Теплица"]');
+  if(!chip) return {ok:0,got:'нет чипа Теплица'};
+  click(chip); /* Теплица */
   d.getElementById('taskTime').value='09:30';
   click('taskSave');
   const created=w.eval("TASKS.filter(t=>t.title==='Полив томатов').pop()");
   return (created.sub==='Теплица · 09:30'&&created.where==='cal'&&created.day===5&&created.month===4)?{ok:1}:{ok:0,got:created};
 });
-t('12.4 Дневник: чипы месяцев + фильтр по месяцу',()=>{
-  const {d,w,click,tab}=boot('');
+t('12.4 Дневник: селект месяцев + фильтр по месяцу',()=>{
+  const {d,w,tab}=boot('');
   tab('journal');
-  const chips=[...d.querySelectorAll('#jMonths .chip')];
-  if(chips.length!==2||!chips[0].textContent.includes('Все')) return {ok:0,got:chips.map(c=>c.textContent)};
+  const sel=d.getElementById('jMonths');
+  const opts=[...sel.options];
+  if(opts.length!==2||!opts[0].textContent.includes('Все')) return {ok:0,got:opts.map(o=>o.textContent)};
   w.eval("ENTRIES.unshift({when:'2 мая · Теплица',text:'Тест майской записи',tags:['запись'],photos:[],month:4,year:2026}); renderJMonths(); renderJournal();");
-  const chips2=[...d.querySelectorAll('#jMonths .chip')];
-  if(chips2.length!==3) return {ok:0,got:'chips2='+chips2.length};
-  click(chips2.find(c=>c.textContent.includes('Май')));
+  const opts2=[...sel.options];
+  if(opts2.length!==3) return {ok:0,got:'опций='+opts2.length};
+  const may=opts2.find(o=>o.textContent.includes('Май'));
+  if(!may) return {ok:0,got:'нет Мая'};
+  sel.value=may.value;
+  sel.dispatchEvent(new w.Event('change',{bubbles:true}));
   const n=d.querySelectorAll('#journalList .entry').length;
   return n===1?{ok:1}:{ok:0,got:'entries='+n};
 });
@@ -1323,15 +1330,20 @@ t('22.7 Реплики без дублей в сессии + кино-парод
 });
 
 /* ============ 23. СЕТКА РАЗДЕЛОВ + ТИПЫ УЧАСТКОВ (п.5, п.7 ТЗ) ============ */
-t('23.1 На главной 6 плиток разделов',()=>{
-  const {$}=boot('');
-  const g=$('navGrid');
-  return g&&g.children.length===6?{ok:1}:{ok:0,got:'grid='+(!!g)+' плиток='+(g?g.children.length:0)};
+t('23.1 На главной 3 плитки разделов (без дублей нижних вкладок)',()=>{
+  const {d}=boot('');
+  const g=d.getElementById('navGrid');
+  const tabs=[...d.querySelectorAll('.tab')].map(x=>x.dataset.s);
+  return g&&g.children.length===3&&d.querySelectorAll('#navGrid').length===1
+    &&['cal','plants','journal'].every(t=>tabs.includes(t))?{ok:1}
+    :{ok:0,got:'grid='+(!!g)+' плиток='+(g?g.children.length:0)+' tabs='+tabs.join(',')};
 });
 t('23.2 Плитки ведут в нужные вкладки',()=>{
-  const need=['data-nav="plot"','data-nav="kind:home"','data-nav="kind:houseplant"','data-nav="cal"','data-nav="plants"','data-nav="journal"'];
-  const miss=need.filter(s=>!html.includes(s));
-  return miss.length===0?{ok:1}:{ok:0,got:'miss='+miss.join(' ')};
+  const {d}=boot('');
+  const need=['plot','kind:home','kind:houseplant'];
+  const got=[...d.querySelectorAll('#navGrid .navtile')].map(x=>x.dataset.nav);
+  const noDup=['cal','plants','journal'].every(n=>!got.includes(n));
+  return (got.length===3&&need.every(n=>got.includes(n))&&noDup)?{ok:1}:{ok:0,got:got.join(',')};
 });
 t('23.3 «Мои участки» → вкладка Участок',()=>{
   const {d,click,w}=boot('');
@@ -3195,7 +3207,7 @@ t('42.9 Тексты тура и онбординга соответствуют
   const p3=w.eval('TOUR_STEPS[2].p');
   const p6=w.eval('TOUR_STEPS[5].p');
   const ob4=w.eval('OB_STEPS[3].p');
-  const ok=p1.includes('Под ними')&&!p3.includes('поиск')&&!p6.includes('приватност')&&!ob4.includes('приватност');
+  const ok=p1.includes('Три плитки')&&p1.includes('нижней панели')&&!p3.includes('поиск')&&!p6.includes('приватност')&&!ob4.includes('приватност');
   return ok?{ok:1}:{ok:0,got:p1.slice(0,40)+' | '+p3.slice(-30)+' | '+p6.slice(-40)};
 });
 
@@ -3208,6 +3220,299 @@ t('42.10 Шторка выбора участка закрывается по Es
   click('plotPick');
   const bgClosed=!d.getElementById('plotPick').classList.contains('on');
   return (escClosed&&bgClosed)?{ok:1}:{ok:0,got:'esc='+escClosed+' bg='+bgClosed};
+});
+
+/* ============ 43. UX-ВОЛНА B: структура, поиск, места, клавиатура ============ */
+t('43.1 UX-1 Порядок главной: шапка → участок → алерт → сегодня → быстрые → цель → неделя → питомец → плитки',()=>{
+  const {d}=boot('');
+  const s=d.getElementById('s-home');
+  const kids=[...s.children];
+  const topIdx=el=>{ let n=el; while(n&&n.parentElement!==s) n=n.parentElement; return n?kids.indexOf(n):-1; };
+  const order=['.hero','.plotbar','.alert','#todayTasks','.quick','.goal','#weekTasks','#petCard','#navGrid']
+    .map(sel=>topIdx(d.querySelector(sel)));
+  const ok=order.every((v,i)=>v>=0&&(i===0||v>order[i-1]))&&topIdx(d.getElementById('navGrid'))===kids.length-1;
+  return ok?{ok:1}:{ok:0,got:kids.map(e=>e.id||e.className).join(' | ')+' → '+order.join(',')};
+});
+t('43.2 UX-2 В сетке только 3 уникальные плитки, счётчики участков работают',()=>{
+  const {d,w}=boot('');
+  const tiles=[...d.querySelectorAll('#navGrid .navtile')].map(x=>x.dataset.nav);
+  const cnt=d.getElementById('navPlots').textContent;
+  const had=typeof w.eval('syncNavCounters');
+  const tabs=[...d.querySelectorAll('.tabbar .tab')].map(x=>x.dataset.s);
+  const ok=tiles.join(',')==='plot,kind:home,kind:houseplant'&&tabs.join(',')==='home,plot,journal,plants,cal'
+    &&/3/.test(cnt)&&had==='function';
+  return ok?{ok:1}:{ok:0,got:'tiles='+tiles.join(',')+' tabs='+tabs.join(',')+' cnt='+cnt};
+});
+t('43.3 UX-8/UX-15 Тост с отменой: явная видимая кнопка «↩ Отменить» возвращает запись',()=>{
+  const {d,w,click,tab}=boot('');
+  tab('journal');
+  click(d.querySelector('#journalList .entry .del'));
+  const btn=d.getElementById('toastActBtn');
+  const label=btn.textContent, shown=!btn.hidden, act=d.getElementById('toast').classList.contains('act');
+  click(btn);
+  const back=w.eval('ENTRIES.length');
+  return (label.includes('Отменить')&&shown&&act&&back===4&&btn.hidden)?{ok:1}:{ok:0,got:[label,shown,act,back,btn.hidden].join('|')};
+});
+t('43.4 UX-13/UX-8 Тост-предложение тура: кнопка «🎓 Открыть» открывает тур',()=>{
+  const {d,w,click}=boot('');
+  w.eval('S.tourSeen=false; tourCta=true');
+  w.eval("closePlotModal()");
+  const btn=d.getElementById('toastActBtn');
+  const label=btn.textContent;
+  click(btn);
+  return (label.includes('🎓')&&label.includes('Открыть')&&d.getElementById('tourWrap').classList.contains('on'))
+    ?{ok:1}:{ok:0,got:label+' tour='+d.getElementById('tourWrap').className};
+});
+t('43.5 UX-8 Поиск по дневнику ищет по when/text/tags, крестик очищает',()=>{
+  const b=boot(''), {d,w,tab}=b;
+  tab('journal');
+  w.eval("ENTRIES.unshift({when:'14 июня · Капустная грядка',text:'Нашла улитку на капусте',tags:['запись','особыйтег'],photos:[],month:5,year:2026}); renderJournal();");
+  const inp=d.getElementById('jSearch'), wrap=d.getElementById('jSearchWrap');
+  const search=q=>{ inp.value=q; inp.dispatchEvent(new w.Event('input',{bubbles:true})); return d.querySelectorAll('#journalList .entry').length; };
+  const byWhen=search('Капустная'), byText=search('улитк'), byTag=search('особыйтег');
+  const hasCls=wrap.classList.contains('has');
+  const clear=b.click('jSearchClear');
+  const after=d.querySelectorAll('#journalList .entry').length;
+  const cleared=inp.value===''&&w.eval('S.jq')===''&&!wrap.classList.contains('has');
+  return (byWhen===1&&byText===1&&byTag===1&&hasCls&&after===5&&cleared)?{ok:1}
+    :{ok:0,got:[byWhen,byText,byTag,hasCls,after,cleared].join('|')};
+});
+t('43.6 UX-8 Месяц — select, а не чипы; сохранение записи сбрасывает поиск',()=>{
+  const {d,w,click,tab}=boot('');
+  tab('journal');
+  const sel=d.getElementById('jMonths');
+  const isSelect=sel&&sel.tagName==='SELECT'&&sel.querySelectorAll('.chip').length===0;
+  const inp=d.getElementById('jSearch');
+  inp.value='неттакого'; inp.dispatchEvent(new w.Event('input',{bubbles:true}));
+  click('jNew');
+  d.getElementById('entryText').value='Новая запись после поиска';
+  click('entrySave');
+  const reset=inp.value===''&&w.eval('S.jq')===''&&!d.getElementById('jSearchWrap').classList.contains('has');
+  const first=d.querySelector('#journalList .entry');
+  return (isSelect&&reset&&first&&first.textContent.includes('Новая запись после поиска'))?{ok:1}
+    :{ok:0,got:'select='+isSelect+' reset='+reset+' first='+(first&&first.textContent.slice(0,30))};
+});
+t('43.7 UX-9 Места в задаче — из объектов участка + «Общее»; «Когда» отдельно, по умолчанию день',()=>{
+  const {d,w,click,tab}=boot('');
+  tab('cal');
+  click([...d.querySelectorAll('#calTasks .cb')].find(c=>!c.closest('.task').dataset.id));
+  if(!d.getElementById('taskModal').classList.contains('on')) return {ok:0,got:'модалка не открылась'};
+  const places=[...d.querySelectorAll('#taskPlace .chip')].map(c=>c.dataset.p);
+  const whens=[...d.querySelectorAll('#taskWhen .chip')].map(c=>c.dataset.w);
+  const selWhen=d.querySelector('#taskWhen .chip.on');
+  const ok=places.includes('Грядка № 1')&&places.includes('Теплица')&&places[places.length-1]==='Общее'
+    &&places[0]==='Грядка № 1'&&whens.join(',')==='home,week,date'&&selWhen&&selWhen.dataset.w==='date';
+  return ok?{ok:1}:{ok:0,got:'places='+places.join('/')+' whens='+whens.join('/')+' sel='+(selWhen&&selWhen.dataset.w)};
+});
+t('43.8 UX-9 Добавление и удаление объекта участка меняет чипы мест',()=>{
+  const {d,w}=boot('');
+  w.eval("(function(){var pl=planOf();pl.objs.push({id:'o-newshop',kind:'pot',name:'Кашпо у крыльца',x:1,y:1,w:1,h:1,rot:0});return 1;})()");
+  w.eval("openTaskModal()");
+  const added=[...d.querySelectorAll('#taskPlace .chip')].map(c=>c.dataset.p).includes('Кашпо у крыльца');
+  w.eval("closeTaskModal()");
+  w.eval("(function(){var pl=planOf();pl.objs=pl.objs.filter(o=>o.id!=='o-newshop');return 1;})()");
+  w.eval("openTaskModal()");
+  const removed=![...d.querySelectorAll('#taskPlace .chip')].map(c=>c.dataset.p).includes('Кашпо у крыльца');
+  return (added&&removed)?{ok:1}:{ok:0,got:'added='+added+' removed='+removed};
+});
+t('43.9 UX-9 Переключение участка меняет места и в задаче, и в записи',()=>{
+  const {d,w,click,tab}=boot('');
+  tab('journal');
+  click('jNew');
+  const firstOn=d.querySelector('#entryPlace .chip.on');
+  const firstPlace=firstOn?firstOn.dataset.p:null;
+  w.eval('closeEntryModal(); applyPlot(1);');
+  w.eval('openTaskModal()');
+  const taskPlaces=[...d.querySelectorAll('#taskPlace .chip')].map(c=>c.dataset.p);
+  w.eval('closeTaskModal(); openEntryModal(false)');
+  const entPlaces=[...d.querySelectorAll('#entryPlace .chip')].map(c=>c.dataset.p);
+  const ok=firstPlace==='Грядка № 1'&&taskPlaces.join(',')==='Грядка № 1,Грядка № 2,Общее'
+    &&entPlaces.join(',')==='Грядка № 1,Грядка № 2,Общее';
+  return ok?{ok:1}:{ok:0,got:'first='+firstPlace+' task='+taskPlaces.join('/')+' entry='+entPlaces.join('/')};
+});
+t('43.10 UX-9 Легаси-задачи: where→Когда, место по sub или «Общее»',()=>{
+  const {w}=boot('');
+  const r=w.eval("[taskWhenOf({where:'home'}),taskWhenOf({where:'week'}),taskWhenOf({where:'cal'}),taskPlaceOf({where:'cal',sub:'Теплица · 09:30'}),taskPlaceOf({where:'home',sub:'сегодня'})].join('|')");
+  const ok=r==='home|week|date|Теплица|Общее';
+  return ok?{ok:1}:{ok:0,got:r};
+});
+t('43.11 UX-9 Задача «Сегодня» + место «Теплица» → where=home, sub с местом и временем',()=>{
+  const {d,w,click}=boot('');
+  w.eval('openTaskModal()');
+  d.getElementById('taskTitle').value='Проверить теплицу';
+  click(d.querySelector('#taskPlace .chip[data-p="Теплица"]'));
+  click(d.querySelector('#taskWhen .chip[data-w="home"]'));
+  d.getElementById('taskTime').value='08:15';
+  click('taskSave');
+  const t=w.eval("TASKS.filter(x=>x.title==='Проверить теплицу').pop()");
+  const inHome=d.getElementById('todayTasks').textContent.includes('Проверить теплицу');
+  return (t&&t.where==='home'&&t.place==='Теплица'&&t.sub==='сегодня · 08:15'&&inHome)?{ok:1}:{ok:0,got:t};
+});
+t('43.12 UX-9 Правка легаси-задачи: where→Когда, место по sub или «Общее»',()=>{
+  const {d,click}=boot('');
+  click(d.querySelector('#todayTasks .tt[data-edit="t-home-1"]'));
+  const wsel=d.querySelector('#taskWhen .chip.on');
+  const psel=d.querySelector('#taskPlace .chip.on');
+  const ok1=wsel&&wsel.dataset.w==='home'&&psel&&psel.dataset.p==='Общее';
+  click('taskCancel');
+  click(d.querySelector('#todayTasks .tt[data-edit="t-home-3"]'));
+  const psel2=d.querySelector('#taskPlace .chip.on');
+  const ok2=psel2&&psel2.dataset.p==='Теплица';
+  return (ok1&&ok2)?{ok:1}:{ok:0,got:'when='+(wsel&&wsel.dataset.w)+' place='+(psel&&psel.dataset.p)+' place3='+(psel2&&psel2.dataset.p)};
+});
+t('43.13 UX-10 «＋ Добавить сорт» над списком и скрывается в «Базе знаний»',()=>{
+  const {d,w,click,tab}=boot('');
+  tab('plants');
+  const wrap=d.getElementById('plantAdd').parentElement;
+  const kids=[...wrap.children];
+  const iAdd=kids.indexOf(d.getElementById('plantAdd'));
+  const iList=kids.indexOf(d.getElementById('plantList'));
+  const iFilter=kids.indexOf(d.getElementById('plantFilters'));
+  const above=iAdd>iFilter&&iAdd<iList;
+  const seg=d.querySelector('#plantSecs [data-psec="mine"]').textContent;
+  click(d.querySelector('#plantSecs [data-psec="know"]'));
+  const hiddenKnow=d.getElementById('plantAdd').style.display==='none';
+  click(d.querySelector('#plantSecs [data-psec="mine"]'));
+  const shownMine=d.getElementById('plantAdd').style.display==='';
+  const title=w.eval('TITLES.plants[0]');
+  const ok=above&&hiddenKnow&&shownMine&&/Мои сорта/.test(seg)&&title==='Растения и сорта';
+  return ok?{ok:1}:{ok:0,got:'above='+above+' know='+hiddenKnow+' mine='+shownMine+' seg='+seg+' title='+title};
+});
+t('43.14 UX-11 Единицы «м / фт / см», кнопки размера «± ширина/высота»',()=>{
+  const {d,w}=boot('');
+  const units=[...d.querySelectorAll('#unitRow button')].map(b=>b.dataset.unit+':'+b.textContent.trim());
+  const sz=['layWminus','layWplus','layHminus','layHplus'].map(id=>d.getElementById(id).textContent.trim());
+  const ok=units.join('|')==='m:м|ft:фт|sm:см'
+    &&sz.join('|')==='− ширина|+ ширина|− высота|+ высота'
+    &&w.eval("S.units='ft'; fmtU(6)").includes('19,7 ft');
+  return ok?{ok:1}:{ok:0,got:'units='+units.join('|')+' sz='+sz.join('|')};
+});
+t('43.15 UX-11 В режиме рисования постоянная подсказка про тап/клик и перетаскивание вершин',()=>{
+  const {d,w,click}=boot('');
+  click('pcEdit');
+  const custom=d.querySelector('#pmShapes .shp[data-shape="custom"]');
+  click(custom);
+  const bar=d.getElementById('drawBar');
+  const hint=d.getElementById('drawHint');
+  const txt=hint?hint.textContent:'';
+  const ok=!!bar&&!!hint&&bar.contains(hint)&&/тапни|кликни/i.test(txt)&&/перетаскив/i.test(txt)&&w.eval('GDPLAN.drawMode()')===true;
+  w.eval('drawCancel()');
+  return (ok&&!d.getElementById('drawHint')&&!d.getElementById('drawBar'))?{ok:1}:{ok:0,got:'bar='+!!bar+' hint='+txt.slice(0,60)};
+});
+t('43.16 UX-13 Профиль: 3 подвкладки, тур виден, панели переключаются, id на месте',()=>{
+  const {d,w,click}=boot('');
+  w.eval('openProfile()');
+  const tabs=[...d.querySelectorAll('#profTabs .kseg')];
+  const names=tabs.map(b=>b.textContent);
+  const tour=d.getElementById('profTourBtn');
+  const tourVisible=!!tour&&tour.style.display!=='none'&&!d.getElementById('profPaneAch').contains(tour);
+  const p0=d.getElementById('profPaneProfile'), pa=d.getElementById('profPaneAch'), pd=d.getElementById('profPaneData');
+  const init=p0.style.display===''&&pa.style.display==='none'&&pd.style.display==='none';
+  click(tabs[1]);
+  const achOn=p0.style.display==='none'&&pa.style.display===''&&pd.style.display==='none'
+    &&tabs[1].classList.contains('on')&&tabs[1].getAttribute('aria-selected')==='true';
+  click(tabs[2]);
+  const dataOn=pd.style.display===''&&p0.style.display==='none'&&pa.style.display==='none';
+  const ids=['pfGrid','pfFavHead','pfFav','pfRec','catModeChips','achCard','achShare','achCopy','pfStages','dataBox','pfSyncNote','expBtn','impBtn','profShare','profFeedback','profTourBtn'];
+  const miss=ids.filter(id=>!d.getElementById(id));
+  const firstData=pd.firstElementChild&&pd.firstElementChild.id==='dataBox';
+  const mid=tabs.map(b=>b.textContent).join('|');
+  const ok=tabs.length===3&&/Профиль/.test(names[0])&&/Достижения/.test(names[1])&&/Данные/.test(names[2])
+    &&tourVisible&&init&&achOn&&dataOn&&miss.length===0&&firstData;
+  return ok?{ok:1}:{ok:0,got:'mid='+mid+' tour='+tourVisible+' init='+init+' ach='+achOn+' data='+dataOn+' miss='+miss.join(',')+' first='+firstData};
+});
+t('43.17 UX-13 В профиле нет приватности/VK-согласия (⏸ law), данные локальные',()=>{
+  const {d,w}=boot('');
+  w.eval('openProfile()');
+  const txt=d.getElementById('profileModal').textContent;
+  const bad=/Друзья ВК|Только я|Профиль видят друзья|приватност|соглас/i.test(txt);
+  const ids=[...d.querySelectorAll('#profileModal [id]')].map(x=>x.id);
+  const badId=ids.some(id=>/priv|consent|social|vk/i.test(id));
+  return (!bad&&!badId)?{ok:1}:{ok:0,got:'text='+bad+' id='+ids.filter(id=>/priv|consent|social|vk/i.test(id)).join(',')};
+});
+t('43.18 UX-13 Обратная связь из вкладки «Данные» закрывает профиль и открывает fbModal',()=>{
+  const {d,w,click}=boot('');
+  w.eval('openProfile()');
+  click(d.querySelector('#profTabs [data-pt="data"]'));
+  click('profFeedback');
+  const ok=d.getElementById('fbModal').classList.contains('on')&&!d.getElementById('profileModal').classList.contains('on');
+  return ok?{ok:1}:{ok:0,got:'fb='+d.getElementById('fbModal').className+' prof='+d.getElementById('profileModal').className};
+});
+t('43.19 UX-15 Клавиатура: Enter/Space на .tt открывает задачу, на .cb переключает',()=>{
+  const {d,w,click}=boot('');
+  const tt=d.querySelector('#todayTasks .tt[data-edit="t-home-2"]');
+  tt.focus();
+  const kd=(el,key)=>{ const ev=new w.KeyboardEvent('keydown',{key,keyCode:key==='Enter'?13:32,bubbles:true,cancelable:true}); el.dispatchEvent(ev); return ev; };
+  const e1=kd(tt,'Enter');
+  const opened=d.getElementById('taskModal').classList.contains('on')&&d.getElementById('taskTitle').value===w.eval("TASKS.find(t=>t.id==='t-home-2').title")&&e1.defaultPrevented;
+  click('taskCancel');
+  const tt2=d.querySelector('#todayTasks .tt[data-edit="t-home-3"]');
+  tt2.focus();
+  const e2=kd(tt2,' ');
+  const openedSpace=d.getElementById('taskModal').classList.contains('on')&&e2.defaultPrevented;
+  click('taskCancel');
+  const cb=d.querySelector('#todayTasks .task[data-id="t-home-2"] .cb');
+  const before=cb.getAttribute('aria-checked');
+  kd(cb,' ');
+  const after=d.querySelector('#todayTasks .task[data-id="t-home-2"] .cb').getAttribute('aria-checked');
+  return (opened&&openedSpace&&before!==after)?{ok:1}:{ok:0,got:'enter='+opened+' space='+openedSpace+' cb='+before+'→'+after};
+});
+t('43.20 UX-15 defaultPrevented гасит глобальный Enter/Space на .tt',()=>{
+  const {d,w}=boot('');
+  const tt=d.querySelector('#todayTasks .tt[data-edit="t-home-2"]');
+  tt.addEventListener('keydown',e=>e.preventDefault(),{once:true,capture:true});
+  tt.dispatchEvent(new w.KeyboardEvent('keydown',{key:'Enter',bubbles:true,cancelable:true}));
+  return !d.getElementById('taskModal').classList.contains('on')?{ok:1}:{ok:0,got:'modal открылась'};
+});
+t('43.21 UX-15 Tab/Shift+Tab замыкаются внутри верхней .mwrap.on',()=>{
+  const {d,w,click}=boot('');
+  click(d.querySelector('#todayTasks .tt[data-edit="t-home-2"]'));
+  const items=w.eval("modalFocusables(document.getElementById('taskModal'))");
+  if(items.length<2) return {ok:0,got:'focusables='+items.length};
+  const first=items[0], last=items[items.length-1];
+  const key=(el,shift)=>{ el.focus(); const ev=new w.KeyboardEvent('keydown',{key:'Tab',shiftKey:!!shift,bubbles:true,cancelable:true}); el.dispatchEvent(ev); return ev.defaultPrevented; };
+  const fwd=key(last,false);
+  const wrappedForward=d.activeElement===first&&fwd;
+  const back=key(first,true);
+  const wrappedBack=d.activeElement===last&&back;
+  const mid=items[Math.min(1,items.length-1)];
+  const noWrap=key(mid,false);
+  const stays=d.activeElement===mid&&!noWrap;
+  const outside=d.getElementById('taskClose'); click('taskCancel');
+  click(d.querySelector('#todayTasks .tt[data-edit="t-home-2"]'));
+  const evOut=new w.KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true});
+  if(d.activeElement&&d.activeElement.blur) d.activeElement.blur();
+  d.body.focus(); d.body.dispatchEvent(evOut);
+  const fromOutside=d.activeElement===w.eval("modalFocusables(document.getElementById('taskModal'))[0]")&&evOut.defaultPrevented;
+  return (wrappedForward&&wrappedBack&&stays&&fromOutside)?{ok:1}
+    :{ok:0,got:'fwd='+wrappedForward+' back='+wrappedBack+' stays='+stays+' out='+fromOutside};
+});
+t('43.22 UX-15 Фокус возвращается к триггеру после закрытия модалки (Escape и крестик)',()=>{
+  const {d,w,click,esc}=boot('');
+  const tt=d.querySelector('#todayTasks .tt[data-edit="t-home-2"]');
+  tt.focus();
+  click(tt);
+  const inModal=d.activeElement===d.getElementById('taskTitle');
+  esc();
+  const backToTask=d.activeElement===tt;
+  const btn=d.getElementById('avatarBtn');
+  btn.focus();
+  click(btn);
+  const inProf=d.activeElement===d.getElementById('profClose')||d.getElementById('profileModal').contains(d.activeElement)||d.activeElement===d.body;
+  click('profClose');
+  const backToAvatar=d.activeElement===btn;
+  return (inModal&&backToTask&&backToAvatar)?{ok:1}:{ok:0,got:'in='+inModal+' task='+backToTask+' avatar='+backToAvatar+' prof='+inProf};
+});
+t('43.23 UX-15 VK GoBack: прямое снятие .on у syncModal тоже возвращает фокус',()=>{
+  const {d,w}=boot('');
+  w.eval("window.vkBridge={send:function(){return Promise.resolve();},subscribe:function(cb){window._vkGo=cb;}}; vkConnect();");
+  const trigger=d.getElementById('plotSwitch');
+  trigger.focus();
+  w.eval("openSyncModal()");
+  const opened=d.getElementById('syncModal').classList.contains('on');
+  w.eval("window._vkGo({detail:{type:'VKWebAppGoBack'}})");
+  const closed=!d.getElementById('syncModal').classList.contains('on');
+  return (opened&&closed&&d.activeElement===trigger)?{ok:1}:{ok:0,got:'opened='+opened+' closed='+closed+' focus='+(d.activeElement&&d.activeElement.id)};
 });
 
 console.log('\n================ ИТОГ ================');

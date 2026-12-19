@@ -114,9 +114,9 @@ await t('L10d ↻ Поворот: bed1 rot=90, габариты objBox, SVG rota
   });
   const [rot,w,h,hasRot]=r.split('|');
   return (rot==='90'&&+w===2.5&&+h===6&&hasRot==='true')?1:'r='+r;});
-await t('L10e 📐 Размер: + ш у bed1 → ширина +0.5, цифра в laySizeTxt',async()=>{
+await t('L10e 📐 Размер: + ширина у bed1 → ширина +0.5, цифра в laySizeTxt',async()=>{
   /* laySel рисует рамку, но planSel не ставит (тот же фикс, что в layAdd):
-     ставим выбор через laySel+eval, потом клик «+ ш» → 6.5×2.5 */
+     ставим выбор через laySel+eval, потом клик «+ ширина» → 6.5×2.5 */
   await p.evaluate(()=>{window.eval("planSel='o-bed1'"); window.GDPLAN.laySel('o-bed1');});
   await p.waitForTimeout(200);
   const sz0=await p.evaluate(()=>document.getElementById('laySizeRow').style.display);
@@ -281,6 +281,107 @@ await t('L24 Кнопка «🎓 Тур по приложению» в каби�
   if(!btn) return 'нет кнопки';
   const txt=await p.$eval('#profTourBtn',e=>e.textContent);
   return txt.includes('Тур')?1:'txt='+txt;});
+
+/* ---- 9. UX-волна B: структура, поиск, места, подвкладки профиля, фокус ---- */
+await t('L25 Главная: «Сегодня» выше питомца и 3 плиток, плиток ровно 3',async()=>{
+  await p.click('.tab[data-s="home"]'); await p.waitForTimeout(400);
+  return await p.evaluate(()=>{
+    const r=s=>document.querySelector(s).getBoundingClientRect();
+    const today=r('#todayTasks'), pet=r('#petCard'), nav=r('#navGrid');
+    const names=[...document.querySelectorAll('#navGrid .navtile')].map(x=>x.dataset.nav).join(',');
+    const ok=today.top<pet.top&&pet.top<nav.top&&names==='plot,kind:home,kind:houseplant'
+      &&today.top<innerHeight&&today.bottom>0;
+    return ok?1:'today='+JSON.stringify([today.top,today.bottom])+' pet='+pet.top+' nav='+nav.top+' '+names;
+  });
+});
+await t('L26 Дневник: поиск фильтрует записи, крестик возвращает все; месяц — select',async()=>{
+  await p.click('.tab[data-s="journal"]'); await p.waitForTimeout(400);
+  const total=await p.evaluate(()=>document.querySelectorAll('#journalList .entry').length);
+  const selOk=await p.evaluate(()=>{const s=document.getElementById('jMonths');return !!(s&&s.tagName==='SELECT'&&s.options.length>=2);});
+  await p.fill('#jSearch','Теплица'); await p.waitForTimeout(200);
+  const found=await p.evaluate(()=>document.querySelectorAll('#journalList .entry').length);
+  const hasCls=await p.$eval('#jSearchWrap',e=>e.classList.contains('has'));
+  await p.click('#jSearchClear'); await p.waitForTimeout(200);
+  const back=await p.evaluate(()=>document.querySelectorAll('#journalList .entry').length);
+  const inp=await p.$eval('#jSearch',e=>e.value);
+  return (selOk&&found>=1&&found<total&&hasCls&&back===total&&inp==='')?1
+    :'sel='+selOk+' total='+total+' found='+found+' has='+hasCls+' back='+back+' inp='+inp;
+});
+await t('L27 Задача: места из плана + «Общее», «Когда» отдельно, чипы кликаются',async()=>{
+  await p.evaluate(()=>openTaskModal()); await p.waitForTimeout(250);
+  const info=await p.evaluate(()=>({
+    places:[...document.querySelectorAll('#taskPlace .chip')].map(c=>c.dataset.p),
+    whens:[...document.querySelectorAll('#taskWhen .chip')].map(c=>c.dataset.w),
+    on:document.querySelector('#taskWhen .chip.on').dataset.w,
+    modal:document.getElementById('taskModal').classList.contains('on')}));
+  await p.click('#taskPlace .chip[data-p="Теплица"]');
+  await p.click('#taskWhen .chip[data-w="home"]');
+  await p.waitForTimeout(120);
+  const picked=await p.evaluate(()=>({p:document.querySelector('#taskPlace .chip.on').dataset.p,w:document.querySelector('#taskWhen .chip.on').dataset.w}));
+  await p.click('#taskCancel'); await p.waitForTimeout(200);
+  const closed=await p.evaluate(()=>!document.getElementById('taskModal').classList.contains('on'));
+  const ok=info.modal&&info.places.includes('Теплица')&&info.places[info.places.length-1]==='Общее'
+    &&info.whens.join(',')==='home,week,date'&&info.on==='date'
+    &&picked.p==='Теплица'&&picked.w==='home'&&closed;
+  return ok?1:'info='+JSON.stringify(info)+' picked='+JSON.stringify(picked)+' closed='+closed;
+});
+await t('L28 Профиль: 3 подвкладки переключают панели, тур виден, фокус возвращается',async()=>{
+  await p.click('#avatarBtn'); await p.waitForTimeout(350);
+  const tabs=await p.evaluate(()=>[...document.querySelectorAll('#profTabs .kseg')].map(b=>b.textContent.trim()));
+  const tour=await p.evaluate(()=>{
+    const b=document.getElementById('profTourBtn'),t=document.getElementById('profTabs'); if(!b) return null;
+    const rb=b.getBoundingClientRect(),rt=t.getBoundingClientRect();
+    return {vis:rb.width>0&&rb.height>0&&getComputedStyle(b).display!=='none',above:rb.top<rt.top};
+  });
+  await p.click('#profTabs [data-pt="ach"]'); await p.waitForTimeout(200);
+  const ach=await p.evaluate(()=>({
+    p:getComputedStyle(document.getElementById('profPaneProfile')).display,
+    a:getComputedStyle(document.getElementById('profPaneAch')).display,
+    d:getComputedStyle(document.getElementById('profPaneData')).display}));
+  await p.click('#profTabs [data-pt="data"]'); await p.waitForTimeout(200);
+  const data=await p.evaluate(()=>{
+    const pd=document.getElementById('profPaneData'),r=pd.getBoundingClientRect();
+    return {p:getComputedStyle(document.getElementById('profPaneProfile')).display,
+      d:getComputedStyle(pd).display,vis:r.width>0&&r.height>0,
+      first:pd.firstElementChild&&pd.firstElementChild.id};
+  });
+  await p.click('#profClose'); await p.waitForTimeout(250);
+  const focused=await p.evaluate(()=>document.activeElement&&document.activeElement.id);
+  const ok=tabs.length===3&&/Профиль/.test(tabs[0])&&/Достижения/.test(tabs[1])&&/Данные/.test(tabs[2])
+    &&tour&&tour.vis&&tour.above&&ach.p==='none'&&ach.a==='block'&&ach.d==='none'
+    &&data.p==='none'&&data.d==='block'&&data.vis&&data.first==='dataBox'&&focused==='avatarBtn';
+  return ok?1:'tabs='+tabs.join('|')+' tour='+JSON.stringify(tour)+' ach='+JSON.stringify(ach)+' data='+JSON.stringify(data)+' focus='+focused;
+});
+await t('L29 Рисование формы: постоянная подсказка видна и в экране',async()=>{
+  await p.click('.tab[data-s="plot"]'); await p.waitForTimeout(400);
+  await p.click('#pcEdit'); await p.waitForTimeout(300);
+  await p.click('#pmShapes .shp[data-shape="custom"]'); await p.waitForTimeout(350);
+  const h=await p.evaluate(()=>{
+    const el=document.getElementById('drawHint'); if(!el) return null;
+    const r=el.getBoundingClientRect();
+    return {txt:el.textContent,r:{w:r.width,h:r.height,top:r.top,bottom:r.bottom},viewH:innerHeight};
+  });
+  const units=await p.evaluate(()=>[...document.querySelectorAll('#unitRow button')].map(b=>b.textContent.trim()).join('/'));
+  await p.evaluate(()=>{ try{drawCancel();}catch(e){} try{closePlotModal();}catch(e){} }); await p.waitForTimeout(200);
+  const gone=await p.evaluate(()=>!document.getElementById('drawHint'));
+  const ok=h&&h.r.w>0&&h.r.h>0&&h.r.top>0&&h.r.bottom<h.viewH
+    &&/кликни|тапни/i.test(h.txt)&&/перетаскив/i.test(h.txt)&&units==='м/фт/см'&&gone;
+  return ok?1:'hint='+JSON.stringify(h)+' units='+units+' gone='+gone;
+});
+await t('L30 Тост удаления: явная кнопка «↩ Отменить» возвращает запись',async()=>{
+  await p.click('.tab[data-s="journal"]'); await p.waitForTimeout(400);
+  const before=await p.evaluate(()=>document.querySelectorAll('#journalList .entry').length);
+  await p.click('#journalList .entry .del'); await p.waitForTimeout(250);
+  const del=await p.evaluate(()=>document.querySelectorAll('#journalList .entry').length);
+  const btn=await p.evaluate(()=>{
+    const b=document.getElementById('toastActBtn'),r=b.getBoundingClientRect();
+    return {hidden:b.hidden,label:b.textContent,vis:!b.hidden&&r.width>0&&r.height>0&&getComputedStyle(b).display!=='none'};
+  });
+  if(btn.vis){ await p.click('#toastActBtn'); await p.waitForTimeout(250); }
+  const back=await p.evaluate(()=>document.querySelectorAll('#journalList .entry').length);
+  const ok=del===before-1&&btn.vis&&btn.label.includes('Отменить')&&back===before;
+  return ok?1:'before='+before+' del='+del+' btn='+JSON.stringify(btn)+' back='+back;
+});
 
 /* ---- 7. ошибки консоли за весь прогон ---- */
 await t('L16 За прогон нет pageerror',()=> errs.length===0?1:errs.join(' | '));
