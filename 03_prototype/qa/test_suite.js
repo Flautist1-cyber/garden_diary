@@ -3928,6 +3928,121 @@ t('44.38 C5: shPlan из грядки mine → севооборот, выбра�
   return (rotShown&&sel&&sel.dataset.k===oid&&w.eval('S.rotSel')===oid)?{ok:1}:{ok:0,got:'rot='+rotShown+' sel='+(sel&&sel.dataset.k)+' want='+oid};
 });
 
+t('44.39 C6: запись из карточки грядки → placeId/plotId/varietyId/date, видна в грядке и сорте',()=>{
+  const {d,w,click}=boot('?demo=1');
+  w.eval("openSheet('o-bed2')");
+  const sheetOpen=d.getElementById('sheet').classList.contains('on');
+  const ebEmpty=/Записей пока нет/.test(d.getElementById('shEntries').textContent);
+  click('shEntryAdd');
+  const modalOpen=d.getElementById('entryModal').classList.contains('on');
+  const chips=[...d.querySelectorAll('#entryPlace .chip')];
+  const preChip=chips.find(c=>c.classList.contains('on'));
+  const preOk=preChip&&preChip.dataset.p==='Грядка № 2'&&preChip.dataset.obj==='o-bed2'&&preChip.dataset.plot==='lipki';
+  const opts=[...d.querySelectorAll('#entryVariety option')].map(o=>o.value);
+  d.getElementById('entryText').value='Подкормила кабачки золой';
+  d.getElementById('entryVariety').value='v-tom';
+  w.eval("entryPhotos=[{src:'data:image/png;base64,iVBORw0KGgo='}];");
+  click('entrySave');
+  const e=JSON.parse(w.eval('JSON.stringify(ENTRIES[0])'));
+  const saved=modalOpen&&e.placeId==='o-bed2'&&e.plotId==='lipki'&&e.varietyId==='v-tom'
+    &&e.date==='2026-06-13'&&e.day===13&&e.month===5&&e.year===2026&&/13 июня · Грядка № 2/.test(e.when);
+  w.eval("openSheet('o-bed2')");
+  const se=d.getElementById('shEntries');
+  const inBed=/Подкормила кабачки/.test(se.textContent);
+  const dateAttr=se.querySelector('.shentry')&&se.querySelector('.shentry').dataset.date==='2026-06-13';
+  const photo=se.querySelectorAll('.shentry img').length===1;
+  w.eval("S.tab='plants'; S.plantQ=''; renderPlants()");
+  const vd=d.querySelector('.vcard[data-vid="v-tom"] .vardiary');
+  const inVar=vd&&/Подкормила кабачки/.test(vd.textContent)&&/3/.test(vd.querySelector('.vd-h span').textContent);
+  const other=d.querySelector('.vcard[data-vid="v-cuc"] .vardiary');
+  const notOther=other&&!/Подкормила кабачки/.test(other.textContent);
+  const ok=sheetOpen&&ebEmpty&&preOk&&opts.includes('v-tom')&&opts[0]===''&&saved&&inBed&&dateAttr&&photo&&inVar&&notOther;
+  return ok?{ok:1}:{ok:0,got:[sheetOpen,ebEmpty,preOk,opts.join(','),saved,inBed,dateAttr,photo,inVar,notOther].join(' | ')};
+});
+t('44.40 C6: дневник сорта — последние 3 и переключатель «Все записи»',()=>{
+  const {d,w,click}=boot('?demo=1');
+  w.eval("ENTRIES.push({when:'12 июня · Грядка № 3',date:'2026-06-12',plotId:'lipki',placeId:'o-bed3',varietyId:'v-tom',day:12,month:5,year:2026,text:'Полив по листу',tags:['запись'],photos:[]});"
+    +"ENTRIES.push({when:'11 июня · Грядка № 3',date:'2026-06-11',plotId:'lipki',placeId:'o-bed3',varietyId:'v-tom',day:11,month:5,year:2026,text:'Подвязала куст',tags:['запись'],photos:[]});"
+    +"S.tab='plants'; S.plantQ=''; renderPlants()");
+  const card=d.querySelector('.vcard[data-vid="v-tom"] .vardiary');
+  const n0=card.querySelectorAll('.vd-e').length;
+  const cnt=card.querySelector('.vd-h span').textContent;
+  const btn=card.querySelector('.vd-all');
+  const label=/Все записи · 4/.test(btn.textContent);
+  click(btn);
+  const openCard=d.querySelector('.vcard[data-vid="v-tom"] .vardiary');
+  const n1=openCard.querySelectorAll('.vd-e').length;
+  const label2=/Свернуть/.test(openCard.querySelector('.vd-all').textContent);
+  const first=openCard.querySelector('.vd-e').textContent;
+  click(openCard.querySelector('.vd-all'));
+  const n2=d.querySelector('.vcard[data-vid="v-tom"] .vardiary').querySelectorAll('.vd-e').length;
+  const ok=n0===3&&cnt==='4'&&label&&n1===4&&label2&&/13 июня/.test(first)&&n2===3;
+  return ok?{ok:1}:{ok:0,got:[n0,cnt,label,n1,label2,first.slice(0,20),n2].join(' | ')};
+});
+t('44.41 C6: удаление записи убирает её из грядки и сорта, отмена возвращает',()=>{
+  const {d,w,click}=boot('?demo=1');
+  w.eval("S.tab='journal'; S.filter='all'; S.jMonth='all'; S.jq=''; renderJournal()");
+  const card0=d.querySelector('.vcard[data-vid="v-tom"]');
+  const btn=d.querySelector('#journalList .del[data-e="0"]');
+  click(btn);
+  w.eval("S.tab='plants'; S.plantQ=''; renderPlants()");
+  const n1=d.querySelector('.vcard[data-vid="v-tom"] .vardiary').querySelectorAll('.vd-e').length;
+  w.eval("openSheet('o-bed3')");
+  const se1=d.getElementById('shEntries');
+  const gone=!/первая цветочная кисть/.test(se1.textContent)&&se1.querySelectorAll('.shentry').length===1;
+  const photoBtn=/Фото · 2/.test(d.getElementById('shPhoto').textContent);
+  click('toast');
+  w.eval("S.tab='plants'; S.plantQ=''; renderPlants(); openSheet('o-bed3')");
+  const n2=d.querySelector('.vcard[data-vid="v-tom"] .vardiary').querySelectorAll('.vd-e').length;
+  const back=/первая цветочная кисть/.test(d.getElementById('shEntries').textContent);
+  const ok=card0&&n1===1&&gone&&photoBtn&&n2===2&&back;
+  return ok?{ok:1}:{ok:0,got:[!!card0,n1,gone,photoBtn,n2,back].join(' | ')};
+});
+t('44.42 C6: migrateState — старые записи получают date/plotId/placeId/varietyId, идемпотентно',()=>{
+  const {d,w}=boot('?demo=1');
+  w.eval("ENTRIES.length=0;"
+    +"ENTRIES.push({when:'12 июня · Грядка № 3',text:'Старая запись про томаты',tags:['запись'],photos:[]});"
+    +"ENTRIES.push({when:'10 июня · Теплица',text:'Старый полив огурцов',tags:['water'],photos:[]});"
+    +"migrateState()");
+  const a=JSON.parse(w.eval('JSON.stringify(ENTRIES)'));
+  const b=JSON.parse(w.eval('migrateState(); JSON.stringify(ENTRIES)'));
+  const e0=a[0]||{}, e1=a[1]||{};
+  const ok=e0.date==='2026-06-12'&&e0.day===12&&e0.month===5&&e0.year===2026&&e0.plotId==='lipki'&&e0.placeId==='o-bed3'&&e0.varietyId===''
+    &&e1.date==='2026-06-10'&&e1.plotId==='lipki'&&e1.placeId==='o-green'&&e1.day===10
+    &&JSON.stringify(a)===JSON.stringify(b);
+  return ok?{ok:1}:{ok:0,got:JSON.stringify(a).slice(0,220)};
+});
+t('44.43 C6: fallback по имени в when (без placeId) и logWater пишет plotId/placeId/date',()=>{
+  const {d,w}=boot('?demo=1');
+  w.eval("ENTRIES.length=0; ENTRIES.push({when:'9 июня · Грядка № 4',text:'Старый редис взошёл',tags:['запись'],photos:[]}); openSheet('o-bed4')");
+  const se=d.getElementById('shEntries').textContent;
+  const fallback=/Старый редис взошёл/.test(se);
+  const b2=boot('?mine=1&date=2026-06-13');
+  b2.w.eval('ENTRIES.length=0; logWater(); logWater()');
+  const arr=JSON.parse(b2.w.eval('JSON.stringify(ENTRIES)'));
+  const bed=b2.w.eval('(planOf().objs.find(o=>o.kind==="bed")||{}).id');
+  const e=arr[0]||{};
+  const okW=arr.length===1&&e.text.includes('2-й раз')&&e.plotId==='mine'&&e.placeId===bed&&e.date==='2026-06-13'
+    &&e.water&&e.water.n===2&&e.water.day===13&&e.water.month===5&&e.water.year===2026&&e.varietyId==='';
+  return (fallback&&okW)?{ok:1}:{ok:0,got:'fallback='+fallback+' e='+JSON.stringify(e).slice(0,200)+' bed='+bed};
+});
+t('44.44 C6: entryVariety — только сорта текущего участка; сохранение пишет varietyId/plotId',()=>{
+  const {d,w,click}=boot('?mine=1&date=2026-06-13');
+  w.eval("openEntryModal(false)");
+  const opts0=[...d.querySelectorAll('#entryVariety option')].map(o=>o.value);
+  w.eval("VARIETIES.push({id:'v-m1',name:'Мой укроп',emo:'🌿',cls:'e-cuc',status:'planted',place:'',date:'',stars:0,starsNote:'',note:'',plot:'mine'});"
+    +"VARIETIES.push({id:'v-other',name:'Чужой сорт',emo:'🌿',cls:'e-cuc',status:'planted',place:'',date:'',stars:0,starsNote:'',note:'',plot:'lipki'});"
+    +"openEntryModal(false)");
+  const opts=[...d.querySelectorAll('#entryVariety option')].map(o=>o.value);
+  const chip=d.querySelector('#entryPlace .chip');
+  d.getElementById('entryText').value='Укроп взошёл';
+  d.getElementById('entryVariety').value='v-m1';
+  click('entrySave');
+  const e=JSON.parse(w.eval('JSON.stringify(ENTRIES[0])'));
+  const ok=opts0.length===1&&opts0[0]===''&&opts.join(',')===',v-m1'&&chip&&chip.dataset.plot==='mine'&&e.varietyId==='v-m1'&&e.plotId==='mine'&&e.date==='2026-06-13';
+  return ok?{ok:1}:{ok:0,got:[opts0.join(','),opts.join(','),chip&&chip.dataset.plot,e.varietyId,e.plotId,e.date].join(' | ')};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);
