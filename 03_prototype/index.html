@@ -1188,6 +1188,7 @@ window.__gdErrs=[];
     <div class="sec">История грядки</div>
     <table class="hist" id="shHist"></table>
     <div class="note" id="shNote"></div>
+    <div id="shAlbum" style="display:none;margin-top:8px"></div>
     <div class="row" style="gap:8px;margin-top:12px">
       <button class="sbtn main" id="shPlan">План на 2027</button>
       <button class="sbtn" id="shPhoto">📷 Фото</button>
@@ -1551,6 +1552,8 @@ const ENTRIES=[
   {when:'5 июня · Грядка № 3', text:'Высадила томаты в лунки с золой: «Чёрный принц» и «Розовый великан». По 40 см в ряду.', tags:['tomato','photo'], photos:[['🍅','g-tom','w2'],['⛅','g-sky','']]}
 ];
 
+/* C5: BED_DATA — только сид демо-режима (история/заметки Липок).
+   В своём саду карточка объекта строится из planOf().objs + записей дневника */
 const BED_DATA={
   '1':{title:'Грядка № 1', sub:'1 × 4 м · полутень · суглинок', current:'🥒 огурцы «Мунц» · высажено 11 июня', family:'cuc',
     hist:[['2025','🥒 огурец «Мунц»','3.8 кг'],['2024','🫘 фасоль','2.1 кг'],['2023','🧅 лук','4.5 кг']],
@@ -1600,7 +1603,8 @@ const VAR_STATUS={
 };
 const VAR_FILTERS=[['all','Все'],['planted','Посажены'],['liked','Нравятся'],['want','Хочу'],['not','Не нравятся']];
 
-/* севооборот: матрица по годам, семьи и рекомендации */
+/* севооборот: матрица по годам, семьи и рекомендации.
+   C5: ROT/ROT_RECS — только сид демо-режима (в своём саду матрица из плана) */
 const FAM={sol:'Паслёновые',cuc:'Тыквенные',fab:'Бобовые',ama:'Луковые',ast:'Астровые',oth:'Прочие'};
 const ROT={
   years:['2023','2024','2025','2026'],
@@ -1626,10 +1630,20 @@ const ROT_NEXT={
   sol:['fab','oth'], cuc:['fab','ama'], fab:['sol','ast'],
   ama:['cuc','sol'], ast:['sol','cuc'], oth:['sol','cuc','fab']
 };
-/* что советуем на 2027 для грядки: последняя семья + «не два раза подряд» */
+/* C5: ROT только для демо-сида; в своём саду грядки и история — из данных */
+function rotData(){
+  if(S.mode==='demo') return {years:ROT.years, beds:ROT.beds, recs:ROT_RECS};
+  const years=[0,1,2,3].map(i=>String(TODAY.y-3+i));
+  let objs=[];
+  try{ objs=(planOf().objs||[]).filter(o=>o&&o.kind==='bed'); }catch(e){}
+  const beds=objs.map((o,i)=>({key:o.id, title:o.name||('Грядка '+(i+1)), cells:years.map(()=>null)}));
+  return {years:years, beds:beds, recs:{}, mine:true};
+}
+/* что советуем на следующий год для грядки: последняя семья + «не два раза подряд» */
 function rotRecommend(key){
-  const bed=ROT.beds.find(b=>b.key===key); if(!bed||!bed.cells.length) return null;
-  const cells=bed.cells.filter(Boolean), last=cells[cells.length-1];
+  const bed=rotData().beds.find(b=>b.key===key); if(!bed||!bed.cells.length) return null;
+  const cells=bed.cells.filter(Boolean); if(!cells.length) return null;
+  const last=cells[cells.length-1];
   const twice=cells.length>1&&cells[cells.length-2]===last;
   const opts=ROT_NEXT[last]||['fab'];
   const heavy=(last==='sol'||last==='cuc');
@@ -1784,6 +1798,11 @@ function demoBanner(){
   b.hidden=(S.mode!=='demo');
   /* C3: статичные демо-карточки грядок не показываем в своём саду */
   document.querySelectorAll('.bedcard').forEach(c=>{ c.style.display=(S.mode==='demo'?'':'none'); });
+  /* C5: погода 21° и заморозки — демо-константы; в своём саду оставляем только зону */
+  const wl=document.querySelector('.plotbar .weather');
+  if(wl) wl.textContent=(S.mode==='demo')?'21° ⛅ · зона 4':'зона 4';
+  const al=document.querySelector('#s-home .alert');
+  if(al) al.style.display=(S.mode==='demo')?'':'none';
 }
 /* --- К-11: страховка бэкапа (SCHEMA_V + последний бэкап) --- */
 const SCHEMA_V=1;
@@ -3523,14 +3542,72 @@ function histPill(txt){
   for(const [re,cl] of map){ if(re.test(txt)) return cl; }
   return 'p-oth';
 }
+function resolveObj(key){
+  let arr=[]; try{ arr=(planOf().objs||[]); }catch(e){ arr=[]; }
+  const k=String(key==null?'':key);
+  return arr.find(o=>String(o.id)===k)||arr.find(o=>o&&o.bkey!=null&&String(o.bkey)===k)||null;
+}
+function objKind(o){ return OBJ_KINDS[(o&&o.kind)||'bed']||OBJ_KINDS.bed; }
+function objTitle(o){ return (o&&o.name)||objKind(o).t; }
+function fmtDim(v){ return (Math.round((+v||0)*100)/100).toString().replace('.',','); }
+/* C5: записи, привязанные к объекту (placeId из C6 или имя места в when) */
+function bedEntries(o){
+  if(!o) return [];
+  const names=[o.name];
+  const demo=(S.mode==='demo'&&o.bkey)?BED_DATA[o.bkey]:null;
+  if(demo&&demo.title) names.push(demo.title);
+  return ENTRIES.filter(e=>{
+    if(e.placeId!=null&&(String(e.placeId)===String(o.id)||(o.bkey!=null&&String(e.placeId)===String(o.bkey)))) return true;
+    const p=String(e.when||'').split('·').slice(1).join('·').trim();
+    return !!p&&names.indexOf(p)>=0;
+  });
+}
+function objPhotos(o){
+  const out=[];
+  bedEntries(o).forEach(e=>{ (e.photos||[]).forEach(p=>out.push(p)); });
+  return out;
+}
 function openSheet(key){
-  const d=BED_DATA[key]; if(!d){ toast('Карточка грядки появится здесь\n(объект без planting-истории)'); return; }
-  S.shKey=key;
-  $('shTitle').textContent=d.title;
-  $('shSub').textContent=d.sub;
-  $('shCurrent').innerHTML='<div class="sec" style="margin-top:6px">2026</div><div><span class="pill '+(PILL_OF[d.family]||'p-oth')+'">'+d.current+'</span></div>';
-  $('shHist').innerHTML=d.hist.map(r=>'<tr><td>'+r[0]+'</td><td><span class="pill '+histPill(r[1])+'">'+r[1]+'</span></td><td style="text-align:right;color:var(--ink2)">'+r[2]+'</td></tr>').join('');
-  $('shNote').textContent=d.note;
+  const o=resolveObj(key);
+  if(!o){ toast('🌱 Объект не найден\nобнови план участка'); return; }
+  const demo=(S.mode==='demo'&&o.bkey&&BED_DATA[o.bkey])?BED_DATA[o.bkey]:null;
+  const k=objKind(o);
+  S.shKey=o.id;
+  const title=(demo&&demo.title)||o.name||k.t;
+  $('shTitle').textContent=title;
+  const sub=demo?demo.sub:(fmtDim(o.w)+' × '+fmtDim(o.h)+' м · '+k.t+(o.crop?' · '+o.crop:''));
+  $('shSub').textContent=sub;
+  if(demo&&demo.current){
+    $('shCurrent').innerHTML='<div class="sec" style="margin-top:6px">2026</div><div><span class="pill '+(PILL_OF[demo.family]||'p-oth')+'">'+demo.current+'</span></div>';
+  } else if(o.crop){
+    $('shCurrent').innerHTML='<div class="sec" style="margin-top:6px">Сейчас</div><div><span class="pill '+(PILL_OF[o.fam]||'p-oth')+'">'+esc(o.crop)+'</span></div>';
+  } else {
+    $('shCurrent').innerHTML='<div class="sec" style="margin-top:6px">Сейчас</div><div class="ss" style="color:var(--ink2)">Культура пока не выбрана</div>';
+  }
+  const hist=(demo&&Array.isArray(demo.hist)&&demo.hist.length)?demo.hist:(Array.isArray(o.hist)&&o.hist.length?o.hist:null);
+  if(hist){
+    $('shHist').innerHTML=hist.map(r=>'<tr><td>'+esc(r[0])+'</td><td><span class="pill '+histPill(r[1])+'">'+esc(r[1])+'</span></td><td style="text-align:right;color:var(--ink2)">'+esc(r[2])+'</td></tr>').join('');
+  } else {
+    const es=bedEntries(o);
+    if(es.length){
+      $('shHist').innerHTML=es.slice(0,8).map(e=>'<tr><td>'+esc(String(e.when||'').split('·')[0].trim())+'</td><td colspan="2">'+esc(String(e.text||'').slice(0,90))+'</td></tr>').join('');
+    } else {
+      $('shHist').innerHTML='<tr><td colspan="3" class="ss" style="color:var(--ink2);padding:8px 2px">История пока пуста — добавь первую запись в дневник.</td></tr>';
+    }
+  }
+  const note=demo?(demo.note||''):(o.note||'');
+  $('shNote').textContent=note;
+  $('shNote').style.display=note?'':'none';
+  /* C5: «Фото» честное — только реальные фото записей объекта, иначе кнопка скрыта */
+  const photos=objPhotos(o);
+  const pb=$('shPhoto'), alb=$('shAlbum');
+  if(pb){ pb.style.display=photos.length?'':'none'; pb.textContent='📷 Фото'+(photos.length?' · '+photos.length:''); }
+  if(alb){
+    alb.style.display='none';
+    alb.innerHTML=photos.length?('<div class="sec">📷 Фото объекта · '+photos.length+'</div><div class="photos" style="flex-wrap:wrap">'+photos.map(p=>Array.isArray(p)
+      ?'<div class="ph '+(p[2]||'')+' '+(p[1]||'')+'">'+esc(p[0])+'</div>'
+      :'<div class="ph"><img src="'+esc(p.src||'')+'" alt="фото"></div>').join('')+'</div>'):'';
+  }
   modalOpened('sheet');
   $('sheet').classList.add('on'); $('backdrop').classList.add('on');
 }
@@ -3859,7 +3936,7 @@ function objSvg(pl,o){
   }
   const inner=(rot?'<g transform="rotate('+rot+' '+cx.toFixed(1)+' '+cy.toFixed(1)+')">':'')+body+txt+(rot?'</g>':'');
   const label=(o.name||k.t)+' · '+sizeTxt+(o.bkey?' · открыть карточку':'');
-  return '<g class="plobj'+(o.bkey?' bedrect':'')+'" data-oid="'+pEsc(o.id)+'"'
+  return '<g class="plobj'+(o.bkey?' bedrect':'')+'" data-obj="'+pEsc(o.id)+'" data-oid="'+pEsc(o.id)+'"'
     +(o.bkey?' data-bedkey="'+pEsc(o.bkey)+'" data-bed="'+pEsc(o.name||k.t)+'"':'')
     +' tabindex="0" role="button" aria-label="'+pEsc(label)+'">'+inner+'</g>';
 }
@@ -4235,14 +4312,12 @@ if(planSvg()){
   }
   document.addEventListener('pointerup',layDrop);
   document.addEventListener('pointercancel',layDrop);
-  /* тап вне режима расстановки = карточка объекта */
+  /* тап вне режима расстановки = карточка объекта (C5: любая, по id) */
   planSvg().addEventListener('click',e=>{
     if(S.layEdit) return;
     const g=e.target&&e.target.closest?e.target.closest('.plobj'):null; if(!g) return;
     const o=objById(g.dataset.oid); if(!o) return;
-    const k=OBJ_KINDS[o.kind]||OBJ_KINDS.bed;
-    if(o.bkey) openSheet(o.bkey);
-    else toast(k.e+' '+(o.name||k.t)+'\n'+fmtUSize(o.w,o.h)+' · '+fmtU2(o.w*o.h));
+    openSheet(o.id);
   });
   planSvg().addEventListener('keydown',e=>{
     if(e.key!=='Enter'&&e.key!==' ') return;
@@ -4251,7 +4326,7 @@ if(planSvg()){
     const o=objById(g.dataset.oid); if(!o) return;
     /* в режиме расстановки Enter выбирает объект, а не открывает карточку */
     if(S.layEdit){ planSel=o.id; laySel(o.id); toast('Выбран: '+(o.name||k0(o))+'\nстрелки двигают, Esc — выход'); return; }
-    if(o.bkey) openSheet(o.bkey); else renderPlanStats();
+    openSheet(o.id);
   });
 }
 /* стрелки двигают выбранный объект: 1 м, с Shift — 0,25 м */
@@ -4308,27 +4383,35 @@ window.GDUNITS={setUnits,renderUnits,renderList,fmtU,fmtU2,fmtUSize,unitOf,S};
 document.querySelectorAll('.bedcard').forEach(c=>c.addEventListener('click',()=>openSheet(c.dataset.bedkey)));
 $('shClose').addEventListener('click',closeSheet);
 $('backdrop').addEventListener('click',closeSheet);
-$('shPhoto').addEventListener('click',()=>{ const d=BED_DATA[S.shKey]; toast('📷 '+(d?d.title:'Грядка')+': 24 фото\nархив по годам'); });
+$('shPhoto').addEventListener('click',()=>{
+  const alb=$('shAlbum'); if(!alb) return;
+  const show=alb.style.display==='none';
+  alb.style.display=show?'':'none';
+  if(show) alb.scrollIntoView({behavior:'smooth'});
+});
 $('shHistBtn').addEventListener('click',()=>{ $('shHist').scrollIntoView({behavior:'smooth'}); toast('🕓 История грядки ниже'); });
 $('shShare').addEventListener('click',()=>{
-  const d=BED_DATA[S.shKey]; if(!d) return;
-  const txt='🌱 '+d.title+'\n'
-    +d.sub+'\n'
-    +'Сейчас: '+d.current+'\n'
-    +'📊 История:\n'
-    +d.hist.map(r=>'  '+r[0]+': '+r[1]+' ('+r[2]+')').join('\n')
-    +'\n'
-    +d.note
-    +'\n\n#дневниксадовода #грядка';
+  const o=resolveObj(S.shKey); if(!o) return;
+  const demo=(S.mode==='demo'&&o.bkey&&BED_DATA[o.bkey])?BED_DATA[o.bkey]:null;
+  const title=(demo&&demo.title)||o.name||objKind(o).t;
+  const sub=demo?demo.sub:(fmtDim(o.w)+' × '+fmtDim(o.h)+' м · '+objKind(o).t+(o.crop?' · '+o.crop:''));
+  const hist=[...document.querySelectorAll('#shHist tr')].map(tr=>[...tr.children].map(td=>td.textContent.trim()).join(' · ')).filter(Boolean);
+  const note=$('shNote')?$('shNote').textContent:'';
+  const txt='🌱 '+title+'\n'+sub+'\n'
+    +(hist.length?'📊 История:\n'+hist.map(r=>'  '+r).join('\n')+'\n':'')
+    +(note?note+'\n':'')
+    +'\n#дневниксадовода #грядка';
   const url=(location.origin&&location.origin!=='null')?location.origin+location.pathname:'https://vk.com/app0';
-  shareFallback({title:d.title,text:txt,url:url});
+  shareFallback({title:title,text:txt,url:url});
 });
 $('shPlan').addEventListener('click',()=>{
+  const o=resolveObj(S.shKey);
   closeSheet(); setTab('plot'); setSec('rot');
-  const bed=ROT.beds.find(b=>b.key===S.shKey||b.title.replace('Грядка ','')===S.shKey
-    ||( S.shKey&&BED_DATA[S.shKey]&&b.title.replace('Грядка ','')===S.shKey));
+  const RD=rotData();
+  const bed=o&&RD.beds.find(b=>String(b.key)===String(o.id)||(o.bkey!=null&&String(b.key)===String(o.bkey))
+    ||b.title===o.name||('Грядка № '+b.key)===o.name);
   if(bed){ S.rotSel=bed.key; renderRot(); toast('План '+planYear()+' — редактируется в «Севообороте»'); }
-  else toast('План на '+planYear()+': добавь культуру в матрицу\n(теплица/компостер не в матрице грядок)');
+  else toast('План на '+planYear()+': добавь культуру в матрицу\n(эта грядка не в матрице)');
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
@@ -4422,26 +4505,32 @@ function renderRot(){
   if($('shPlan')) $('shPlan').textContent='План на '+py;
   const chips=$('rotChips');
   if(chips) chips.scrollIntoView({block:'nearest'});
-  chips.innerHTML=ROT.beds.map(b=>`<span class="chip${b.key===S.rotSel?' on':''}" data-k="${b.key}">${b.title}</span>`).join('');
+  const RD=rotData();
+  if(!RD.beds.some(b=>b.key===S.rotSel)) S.rotSel=RD.beds.length?RD.beds[0].key:'';
+  chips.innerHTML=RD.beds.map(b=>`<span class="chip${b.key===S.rotSel?' on':''}" data-k="${b.key}">${esc(b.title)}</span>`).join('');
   chips.querySelectorAll('.chip').forEach(ch=>ch.addEventListener('click',()=>{ S.rotSel=ch.dataset.k; renderRot(); }));
   const tbl=$('rotMatrix');
-  tbl.innerHTML='<tr><th></th>'+ROT.years.map(y=>'<th>'+y+'</th>').join('')+'</tr>'
-    + ROT.beds.map(b=>{
+  tbl.innerHTML='<tr><th></th>'+RD.years.map(y=>'<th>'+y+'</th>').join('')+'</tr>'
+    + RD.beds.map(b=>{
       const cells=b.cells.map((c,i)=>{
         if(!c) return '<td><div class="mcell m-empty"'+(b.key===S.rotSel?' style="outline:2px dashed #9aa596"':'')+'>план: —</div></td>';
         const sel=(b.key===S.rotSel);
         const warn=(i===b.cells.length-1 && c===b.cells[i-1]);
         return '<td><div class="mcell" style="background:var(--'+c+');'+(sel?';outline:2px solid #2c5c2b':'')+(warn?';outline:2px solid #b3541e':'')+'" data-k="'+b.key+'">'+FAM[c]+'</div></td>';
       }).join('');
-      return '<tr><td class="rowh">'+b.title.replace('Грядка ','№ ')+'</td>'+cells+'</tr>';
+      const rowT=/^Грядка № /.test(b.title)?b.title.replace('Грядка № ','№ '):b.title.replace('Грядка ','№ ');
+      return '<tr><td class="rowh">'+esc(rowT)+'</td>'+cells+'</tr>';
     }).join('');
   tbl.querySelectorAll('.mcell:not(.m-empty)').forEach(td=>td.addEventListener('click',()=>{ S.rotSel=td.dataset.k; renderRot(); }));
   renderRotPlan();
   const rec=rotRecommend(S.rotSel);
   const pl=S.plan2027[S.rotSel];
-  $('rotWarn').innerHTML='<div class="t">'+(ROT_RECS[S.rotSel]||'ℹ️ <b>Выбери грядку</b> — покажу историю и рекомендацию.')+'</div>'
+  const recText=RD.recs[S.rotSel]||(RD.mine
+    ? (RD.beds.length?'ℹ️ <b>История посадок пуста</b> — рекомендация появится, когда будут записи.':'🌱 <b>Грядок на плане пока нет</b> — добавь их на вкладке «Участок».')
+    :'ℹ️ <b>Выбери грядку</b> — покажу историю и рекомендацию.');
+  $('rotWarn').innerHTML='<div class="t">'+recText+'</div>'
     +'<div class="ts" style="font-size:12px;color:var(--ink2);margin-top:7px;line-height:1.5">'
-    +(rec?'Рекомендация на '+py+': <b>'+FAM_EMO[rec.fam]+' '+FAM[rec.fam]+'</b>'+(rec.twice?' (два года подряд — сначала фиксация азота)':''):'—')
+    +'Рекомендация на '+py+': '+(rec?'<b>'+FAM_EMO[rec.fam]+' '+FAM[rec.fam]+'</b>'+(rec.twice?' (два года подряд — сначала фиксация азота)':''):'—')
     +(pl?'<br>В плане: <b style="color:var(--'+pl.fam+')">'+FAM_EMO[pl.fam]+' '+FAM[pl.fam]+'</b>'+(pl.reason?' · «'+esc(pl.reason)+'»':'')+' · <span id="rotUnplan" style="color:var(--green-d);cursor:pointer;text-decoration:underline">убрать</span>':'')
     +'</div>'
     +'<div class="wbtns"><button class="sbtn main" id="rotAccept">Принять рекомендацию</button><button class="sbtn" id="rotReason">У меня своя причина</button></div>';
@@ -4449,7 +4538,7 @@ function renderRot(){
     if(!rec){ toast('ℹ️ Сначала выбери грядку'); return; }
     S.plan2027[S.rotSel]={fam:rec.fam, reason:''};
     renderRot(); save();
-    toast('✅ План на '+py+': '+FAM_EMO[rec.fam]+' '+FAM[rec.fam]+'\n'+((ROT.beds.find(b=>b.key===S.rotSel)||{}).title||'Грядка')+' · рекомендация принята');
+    toast('✅ План на '+py+': '+FAM_EMO[rec.fam]+' '+FAM[rec.fam]+'\n'+((RD.beds.find(b=>b.key===S.rotSel)||{}).title||'Грядка')+' · рекомендация принята');
   });
   $('rotReason').addEventListener('click',()=>{
     toast('💬 Причина своя — выбери семейство\nи запиши, почему так');
@@ -4464,19 +4553,20 @@ function renderRot(){
 /* полоса плана на следующий год под матрицей */
 function renderRotPlan(){
   const box=$('rotPlan'); if(!box) return;
-  box.innerHTML=ROT.beds.map(b=>{
+  box.innerHTML=rotData().beds.map(b=>{
     const pl=S.plan2027[b.key];
+    const rowT=/^Грядка № /.test(b.title)?b.title.replace('Грядка № ','№ '):b.title.replace('Грядка ','№ ');
     return '<button class="pchip'+(pl?' set':'')+(b.key===S.rotSel?' on':'')+'" data-k="'+b.key+'"'
       +(pl?' style="background:var(--'+pl.fam+')"':'')
-      +' aria-label="'+b.title+': '+(pl?FAM[pl.fam]:'плана нет')+'">'
-      +b.title.replace('Грядка ','№ ')+' · '+(pl?FAM_EMO[pl.fam]+' '+FAM[pl.fam]:'—')+'</button>';
+      +' aria-label="'+esc(b.title)+': '+(pl?FAM[pl.fam]:'плана нет')+'">'
+      +esc(rowT)+' · '+(pl?FAM_EMO[pl.fam]+' '+FAM[pl.fam]:'—')+'</button>';
   }).join('');
   box.querySelectorAll('.pchip').forEach(el=>el.addEventListener('click',()=>{ S.rotSel=el.dataset.k; renderRot(); }));
 }
 /* модалка «своя причина» */
 function openPlanModal(){
   const rec=rotRecommend(S.rotSel), pl=S.plan2027[S.rotSel];
-  const bed=ROT.beds.find(b=>b.key===S.rotSel);
+  const bed=rotData().beds.find(b=>b.key===S.rotSel);
   $('planBed').textContent=(bed?bed.title:'Грядка')+(rec?' · последняя культура: '+FAM_EMO[rec.last]+' '+FAM[rec.last]:'');
   const cur=(pl&&pl.fam)||(rec&&rec.fam)||'fab';
   $('planFams').innerHTML=Object.keys(FAM).map(f=>'<span class="chip'+(f===cur?' on':'')+'" data-f="'+f+'" role="button" tabindex="0">'+FAM_EMO[f]+' '+FAM[f]+'</span>').join('');
@@ -4907,7 +4997,7 @@ function renderProfile(){
     if($('avatarBtn')) $('avatarBtn').textContent=ini;
   }
   g.innerHTML=statCell('✅','выполнено задач',cntOf(()=>TASKS.filter(t=>t.done)))
-    + statCell('📔','записей в дневнике',cntOf(()=>ENTRIES))
+    + statCell('📔','записей в дневнике',entriesCount())
     + statCell('🌱','сортов в справочнике',cntOf(()=>VARIETIES))
     + statCell('🔥','дней ухода подряд',(S.streak||0)+'');
   const r=$('pfRec');
@@ -4931,10 +5021,13 @@ function harvestKg(){
   ENTRIES.forEach(e=>{ const h=e&&e.harvest; if(h&&+h.kg>0) s+=+h.kg; });
   return s>0?(s%1?s.toFixed(1).replace('.',','):s)+' кг':'—';
 }
-function bedCount(){
-  try{ const pl=planOf(); const arr=(pl&&Array.isArray(pl.objs))?pl.objs:[]; return arr.length+''; }
-  catch(e){ return '0'; }
+function entriesCount(){ return ENTRIES.length; }
+function bedsInWork(){
+  let n=0;
+  try{ const arr=(planOf().objs||[]); arr.forEach(o=>{ if(o&&o.kind==='bed') n++; }); }catch(e){}
+  return n;
 }
+function bedCount(){ return bedsInWork()+''; }
 /* шторка открывается классом .on — пересчитываем при каждом открытии */
 if($('profileModal')) new MutationObserver(()=>{ if($('profileModal').classList.contains('on')){ renderProfile(); renderAchCard(); renderPetStages(); renderBackupNote(); } })
   .observe($('profileModal'),{attributes:true,attributeFilter:['class']});
@@ -5544,9 +5637,9 @@ function catWire(){
       if(hero.dataset.season!==ps){ ps=hero.dataset.season; catSpeak('season_'+ps); }
       if(hero.dataset.time!==pt){ pt=hero.dataset.time; if(catNight()&&CAT.mode!=='sleep') catSet('sleep'); }
     }).observe(hero,{attributes:true,attributeFilter:['data-season','data-time']});
-    /* заморозки: алерт на главной → кот нюхает и предупреждает */
+    /* заморозки: алерт на главной → кот нюхает и предупреждает (только если алерт виден) */
     const al=document.querySelector('.alert');
-    if(al&&/замороз/i.test(al.textContent)) setTimeout(()=>catSpeak('frost'),7200);
+    if(al&&al.style.display!=='none'&&/замороз/i.test(al.textContent)) setTimeout(()=>catSpeak('frost'),7200);
   }
 }
 function catSetMode(m){
@@ -5606,7 +5699,7 @@ if(Q.get('consent')==='1') consentOpen();
 if(Q.get('tab')&&TITLES[Q.get('tab')]) setTab(Q.get('tab'));
 if(Q.get('sec')==='rot'&&Q.get('tab')!=='plot'){ setTab('plot'); setSec('rot'); }
 else if(Q.get('sec')==='rot'){ setSec('rot'); }
-if(Q.get('bed')&&BED_DATA[Q.get('bed')]){ setTab('plot'); openSheet(Q.get('bed')); }
+if(Q.get('bed')){ setTab('plot'); openSheet(Q.get('bed')); }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('obWrap').classList.contains('on')) obClose(); });
 </script>
 </body>

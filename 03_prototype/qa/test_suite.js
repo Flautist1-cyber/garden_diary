@@ -135,13 +135,19 @@ t('0.5 Дефолтный план: каждый объект сам в себе
   const n=w.eval('planOf().objs.length');
   return (!bad.length)?{ok:1}:{ok:0,got:n+' объектов, не влезают: '+bad.join(', ')};
 });
-t('0.6 Шит под объектом без карточки: shKey=null, Esc не роняет',()=>{
-  const {d,w,click}=plotBoot();
+t('0.6 Шит по объекту без истории (C5): пустое состояние, фото скрыто, Esc закрывает',()=>{
+  const {d,w,click,esc}=plotBoot();
   const tree=d.querySelector('#planLayer [data-oid="o-tree1"]');
   click(tree);
-  const toast=!d.getElementById('sheet').classList.contains('on')&&/м²/.test(d.getElementById('toast').textContent);
-  click(tree); click('shClose');
-  return (toast)?{ok:1}:{ok:0,got:'toast='+d.getElementById('toast').textContent.slice(0,50)};
+  const open=d.getElementById('sheet').classList.contains('on');
+  const title=d.getElementById('shTitle').textContent;
+  const sub=d.getElementById('shSub').textContent;
+  const hist=d.getElementById('shHist').textContent;
+  const photoHidden=d.getElementById('shPhoto').style.display==='none';
+  esc();
+  const closed=!d.getElementById('sheet').classList.contains('on')&&w.eval('S.shKey')===null;
+  return (open&&title==='Яблоня'&&/2,5 × 2,5 м/.test(sub)&&/История пока пуста/.test(hist)&&photoHidden&&closed)?{ok:1}
+    :{ok:0,got:[open,title,sub,hist.slice(0,40),photoHidden,closed].join(' | ')};
 });
 t('0.7 Коллизия: shrub двигается — зазор держится, наложение ловится',()=>{
   const {w}=plotBoot();
@@ -488,12 +494,20 @@ t('6.5 Закрытие ✕ и backdrop',()=>{
   const c2=d.getElementById('sheet').classList.contains('on');
   return (!c1&&!c2)?{ok:1}:{ok:0,got:[c1,c2].join(',')};
 });
-t('6.6 Кнопки шита: История и Фото тосты',()=>{
-  const {d,click}=boot('');
+t('6.6 C5: «Фото» — реальный альбом у грядки с фото, у грядки без фото кнопка скрыта',()=>{
+  const {d,w,click}=boot('');
   click(d.querySelector('.bedrect[data-bedkey="5"]'));
   click('shHistBtn'); const h=d.getElementById('toast').textContent;
-  click('shPhoto'); const p=d.getElementById('toast').textContent;
-  return (h.includes('История грядки ниже')&&p.includes('24 фото'))?{ok:1}:{ok:0,got:[h,p].join(' || ')};
+  const none=d.getElementById('shPhoto').style.display==='none'&&!d.getElementById('shAlbum').innerHTML;
+  click('shClose');
+  click(d.querySelector('.bedrect[data-bedkey="3"]'));
+  const btn=d.getElementById('shPhoto');
+  const has=btn.style.display!=='none'&&/Фото · 5/.test(btn.textContent);
+  click('shPhoto');
+  const alb=d.getElementById('shAlbum');
+  const shown=alb.style.display!=='none'&&alb.querySelectorAll('.ph').length===5;
+  const fake=!/24 фото/.test(d.getElementById('toast').textContent);
+  return (h.includes('История грядки ниже')&&none&&has&&shown&&fake)?{ok:1}:{ok:0,got:[h,none,btn.textContent,alb.querySelectorAll('.ph').length,fake].join(' | ')};
 });
 t('6.7 «План на 2027» из шита → ротация, грядка выбрана',()=>{
   const {d,click,tab}=boot('');
@@ -1739,13 +1753,15 @@ t('29.9 Старый S.layout мигрирует в метры',()=>{
   const x=w.eval("planOf().objs.find(o=>o.bkey==='3').x");
   return (y===8&&x===3)?{ok:1}:{ok:0,got:'x='+x+' y='+y};
 });
-t('29.10 Тап по объекту без карточки → тост с площадью',()=>{
+t('29.10 C5: тап по объекту без карточки → шит объекта с пустой историей',()=>{
   const {d,w}=plotBoot();
   const tree=d.querySelector('#planLayer [data-oid="o-tree1"]');
   tree.dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
-  const t=d.getElementById('toast').textContent;
   const sheet=d.getElementById('sheet').classList.contains('on');
-  return (/2,5 м × 2,5 м/.test(t)&&/6,3 м²/.test(t)&&!sheet)?{ok:1}:{ok:0,got:'sheet='+sheet+' toast='+t.slice(0,60)};
+  const title=d.getElementById('shTitle').textContent;
+  const empty=/История пока пуста/.test(d.getElementById('shHist').textContent);
+  const obj=tree.getAttribute('data-obj');
+  return (sheet&&title==='Яблоня'&&empty&&obj==='o-tree1')?{ok:1}:{ok:0,got:'sheet='+sheet+' title='+title+' obj='+obj+' empty='+empty};
 });
 t('29.11 Дорожка и цветник не считаются коллизией',()=>{
   const {w}=plotBoot();
@@ -3827,6 +3843,89 @@ t('44.31 C4: ?date не действует в демо (демо всегда 13
   const today=JSON.parse(w.eval('JSON.stringify(TODAY)'));
   const ok=today.day===13&&today.m===5&&today.y===2026&&d.getElementById('barSub').textContent==='сегодня, 13 июня';
   return ok?{ok:1}:{ok:0,got:JSON.stringify(today)+' / '+d.getElementById('barSub').textContent};
+});
+
+t('44.32 C5: bedCount/bedsInWork — только kind:bed, не все объекты плана',()=>{
+  const {w}=boot('?demo=1');
+  const all=w.eval('planOf().objs.length');
+  const beds=w.eval('bedsInWork()');
+  const cnt=w.eval('bedCount()');
+  const ent=w.eval('entriesCount()');
+  w.eval("planOf().objs.push({id:'o-x',kind:'tree',name:'Груша',x:1,y:1,w:1,h:1}); planOf().objs.push({id:'o-y',kind:'bed',name:'Новая',x:2,y:2,w:2,h:1});");
+  const beds2=w.eval('bedsInWork()');
+  return (all>beds&&beds===5&&cnt==='5'&&ent===4&&beds2===6)?{ok:1}:{ok:0,got:'all='+all+' beds='+beds+' cnt='+cnt+' ent='+ent+' beds2='+beds2};
+});
+t('44.33 C5: mine — карточка своей грядки без BED_DATA: пустая история, затем запись с фото → альбом',()=>{
+  const {d,w,click}=boot('?mine=1');
+  w.eval("planOf().objs.push({id:'o-mybed',kind:'bed',name:'Моя грядка',x:1,y:1,w:2,h:1,crop:'🌿 укроп',fam:'oth'}); renderPlan(); S.tab='plot'; setSec('map');");
+  const g=d.querySelector('#planLayer [data-obj="o-mybed"]');
+  click(g);
+  const title=d.getElementById('shTitle').textContent;
+  const sub=d.getElementById('shSub').textContent;
+  const cur=d.getElementById('shCurrent').textContent;
+  const empty=/История пока пуста/.test(d.getElementById('shHist').textContent);
+  const noteHidden=d.getElementById('shNote').style.display==='none';
+  const photoHidden=d.getElementById('shPhoto').style.display==='none';
+  w.eval("ENTRIES.unshift({when:'5 мая · Моя грядка',text:'Укроп взошёл дружно',tags:['photo'],photos:[['🌿','g-leaf','']],month:4,year:2026});");
+  w.eval("openSheet('o-mybed')");
+  const photoShown=d.getElementById('shPhoto').style.display!=='none'&&/Фото · 1/.test(d.getElementById('shPhoto').textContent);
+  click('shPhoto');
+  const alb=d.getElementById('shAlbum');
+  const album=alb.style.display!=='none'&&alb.querySelectorAll('.ph').length===1;
+  const hist=d.getElementById('shHist').textContent;
+  const ok=title==='Моя грядка'&&sub.includes('2 × 1 м')&&/укроп/.test(cur)&&empty&&noteHidden&&photoHidden&&photoShown&&album&&/Укроп взошёл/.test(hist);
+  return ok?{ok:1}:{ok:0,got:[title,sub,cur,empty,noteHidden,photoHidden,photoShown,album,hist.slice(0,40)].join(' | ')};
+});
+t('44.34 C5: mine не показывает демо-историю BED_DATA, даже если у объекта bkey',()=>{
+  const {d,w}=boot('?mine=1');
+  w.eval("planOf().objs.push({id:'o-fake',kind:'bed',name:'Грядка № 3',x:1,y:1,w:2,h:1,bkey:'3'}); S.mode='mine'; openSheet('o-fake')");
+  const hist=d.getElementById('shHist').textContent;
+  const noDemo=!/2025|2024|2023/.test(hist)&&/История пока пуста/.test(hist);
+  const photoHidden=d.getElementById('shPhoto').style.display==='none';
+  return (noDemo&&photoHidden)?{ok:1}:{ok:0,got:hist.slice(0,90)+' photoHidden='+photoHidden};
+});
+t('44.35 C5: погода/заморозки — демо-константы только в demo; в mine «зона 4» и алерт скрыт',()=>{
+  const b=boot('?mine=1');
+  const w1=b.d.querySelector('.plotbar .weather').textContent;
+  const a1=b.d.querySelector('#s-home .alert').style.display;
+  const b2=boot('?demo=1');
+  const w2=b2.d.querySelector('.plotbar .weather').textContent;
+  const a2=b2.d.querySelector('#s-home .alert').style.display;
+  const ok=w1==='зона 4'&&!/21°|заморозки/.test(w1)&&a1==='none'&&w2==='21° ⛅ · зона 4'&&a2==='';
+  return ok?{ok:1}:{ok:0,got:[w1,a1,w2,a2].join(' | ')};
+});
+t('44.36 C5: севооборот в mine — из своих грядок, без демо-матрицы; в demo — 20 демо-ячеек',()=>{
+  const {d,w}=boot('?mine=1&date=2026-12-18&tab=plot&sec=rot');
+  const mineCells=d.querySelectorAll('#rotMatrix .mcell').length;
+  const mineFilled=d.querySelectorAll('#rotMatrix .mcell:not(.m-empty)').length;
+  const mineChips=d.querySelectorAll('#rotChips .chip').length;
+  const mineWarn=d.getElementById('rotWarn').textContent;
+  const chipIds=[...d.querySelectorAll('#rotChips .chip')].map(c=>c.dataset.k);
+  const planKeys=w.eval("JSON.stringify(planOf().objs.filter(o=>o.kind==='bed').map(o=>o.id))");
+  const d2=boot('?demo=1&tab=plot&sec=rot').d;
+  const demoFilled=d2.querySelectorAll('#rotMatrix .mcell:not(.m-empty)').length;
+  const ok=mineCells>0&&mineFilled===0&&mineChips>0&&JSON.stringify(chipIds)===planKeys&&/История посадок пуста/.test(mineWarn)&&demoFilled===20;
+  return ok?{ok:1}:{ok:0,got:'cells='+mineCells+' filled='+mineFilled+' chips='+mineChips+' demo='+demoFilled+' warn='+mineWarn.slice(0,40)};
+});
+t('44.37 C5: data-obj у всех объектов плана, data-bedkey сохранён; shShare берёт текст из объекта',()=>{
+  const {d,w}=boot('?demo=1');
+  const objs=d.querySelectorAll('#planLayer .plobj').length;
+  const withObj=d.querySelectorAll('#planLayer .plobj[data-obj]').length;
+  const beds=d.querySelectorAll('#planLayer .bedrect').length;
+  const bedsKey=d.querySelectorAll('#planLayer .bedrect[data-bedkey]').length;
+  w.eval("var __sh=null; shareFallback=function(x){__sh=x;}; openSheet('o-bed1'); $('shShare').click();");
+  const sh=w.eval('JSON.stringify(__sh&&__sh.text||"")');
+  const ok=objs===withObj&&beds===7&&bedsKey===7&&/Грядка № 1/.test(sh)&&/1 × 4 м/.test(sh)&&/2025/.test(sh)&&!/undefined/.test(sh);
+  return ok?{ok:1}:{ok:0,got:[objs,withObj,beds,bedsKey].join('/')+' txt='+sh.slice(0,110)};
+});
+t('44.38 C5: shPlan из грядки mine → севооборот, выбрана её строка',()=>{
+  const {d,w,click}=boot('?mine=1&date=2026-12-18&tab=plot&sec=map');
+  const oid=w.eval('planOf().objs[0].id');
+  w.eval("openSheet('"+oid+"')");
+  click('shPlan');
+  const sel=d.querySelector('#rotChips .chip.on');
+  const rotShown=d.getElementById('rotBox').style.display!=='none';
+  return (rotShown&&sel&&sel.dataset.k===oid&&w.eval('S.rotSel')===oid)?{ok:1}:{ok:0,got:'rot='+rotShown+' sel='+(sel&&sel.dataset.k)+' want='+oid};
 });
 
 console.log('\n================ ИТОГ ================');
