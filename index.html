@@ -350,6 +350,14 @@ window.__gdErrs=[];
   .hist{width:100%; border-collapse:collapse; font-size:12.5px; margin-top:6px}
   .hist td{padding:7px 4px; border-bottom:1px solid var(--line)}
   .hist td:first-child{color:var(--ink2); width:46px}
+  .shentry{border:1px solid var(--line); border-radius:12px; background:#fff; padding:9px 11px; margin-top:7px}
+  .shentry .when{font-size:11px; color:var(--ink2); font-weight:800; text-transform:uppercase; letter-spacing:.4px}
+  .shentry .etxt{font-size:12.5px; line-height:1.45; margin-top:4px}
+  .vardiary{margin-top:10px; padding-top:9px; border-top:1px dashed var(--line)}
+  .vardiary .vd-h{display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800; color:var(--green-d)}
+  .vardiary .vd-h span{margin-left:auto; font-size:11px; color:var(--ink2); font-weight:700}
+  .vardiary .vd-e{font-size:12px; line-height:1.4; color:var(--ink); margin-top:6px; padding-left:2px}
+  .vardiary .vd-e b{font-weight:700; color:var(--ink2); margin-right:4px}
   .sbtn{flex:1; border:1px solid var(--line); background:#fff; border-radius:12px; padding:10px 6px; font-size:12.5px; font-weight:700;
         cursor:pointer; font-family:inherit; min-height:44px}
   .sbtn.main{background:var(--green-d); color:#fff; border-color:var(--green-d)}
@@ -1188,6 +1196,10 @@ window.__gdErrs=[];
     <div class="sec">История грядки</div>
     <table class="hist" id="shHist"></table>
     <div class="note" id="shNote"></div>
+    <div class="sec" id="shEntriesHead">📔 Записи грядки</div>
+    <div id="shEntries"></div>
+    <button class="sbtn" id="shEntryAdd" style="width:100%;margin-top:7px">＋ Запись</button>
+    <div id="shAlbum" style="display:none;margin-top:8px"></div>
     <div class="row" style="gap:8px;margin-top:12px">
       <button class="sbtn main" id="shPlan">План на 2027</button>
       <button class="sbtn" id="shPhoto">📷 Фото</button>
@@ -1339,6 +1351,8 @@ window.__gdErrs=[];
       <textarea id="entryText" placeholder="Заметила первую кисть, полив по влажной…"></textarea>
       <label>Где</label>
       <div class="mchips" id="entryPlace" role="group" aria-label="Где"></div>
+      <label for="entryVariety">Сорт</label>
+      <select id="entryVariety"><option value="">Сорт — не указан</option></select>
       <label>Дата</label>
       <input type="date" id="entryDate" value="2026-06-13">
       <label>Фото</label>
@@ -1545,12 +1559,18 @@ TASKS.forEach(t=>{ t._sub0=t.sub; });
 function tasksForDay(day,m,y){ return TASKS.filter(t=>t.day===day&&(!m||t.month===m)&&(!y||t.year===y)); }
 
 const ENTRIES=[
-  {when:'13 июня · Грядка № 3', text:'Томаты «Чёрный принц»: первая цветочная кисть заложилась. Подкормила зольным настоем, полив — по влажной.', tags:['tomato','photo'], photos:[['🍅','g-tom','w2'],['🌿','g-leaf',''],['🪴','g-soil','']]},
-  {when:'11 июня · Теплица', text:'Полила огурцы после высадки, окучила. Между рядов — мульча соломой.', tags:['water'], photos:[['🥒','g-cuc','']]},
-  {when:'9 июня · Грядка № 4', text:'Посеяла редис и салат на подсев — всходы ожидаются на 7-й день.', tags:['photo'], photos:[['🌱','g-leaf',''],['🌰','g-soil','']]},
-  {when:'5 июня · Грядка № 3', text:'Высадила томаты в лунки с золой: «Чёрный принц» и «Розовый великан». По 40 см в ряду.', tags:['tomato','photo'], photos:[['🍅','g-tom','w2'],['⛅','g-sky','']]}
+  {when:'13 июня · Грядка № 3', date:'2026-06-13', plotId:'lipki', placeId:'o-bed3', varietyId:'v-tom', day:13, month:5, year:2026,
+   text:'Томаты «Чёрный принц»: первая цветочная кисть заложилась. Подкормила зольным настоем, полив — по влажной.', tags:['tomato','photo'], photos:[['🍅','g-tom','w2'],['🌿','g-leaf',''],['🪴','g-soil','']]},
+  {when:'11 июня · Теплица', date:'2026-06-11', plotId:'lipki', placeId:'o-green', varietyId:'v-cuc', day:11, month:5, year:2026,
+   text:'Полила огурцы после высадки, окучила. Между рядов — мульча соломой.', tags:['water'], photos:[['🥒','g-cuc','']]},
+  {when:'9 июня · Грядка № 4', date:'2026-06-09', plotId:'lipki', placeId:'o-bed4', varietyId:'', day:9, month:5, year:2026,
+   text:'Посеяла редис и салат на подсев — всходы ожидаются на 7-й день.', tags:['photo'], photos:[['🌱','g-leaf',''],['🌰','g-soil','']]},
+  {when:'5 июня · Грядка № 3', date:'2026-06-05', plotId:'lipki', placeId:'o-bed3', varietyId:'v-tom', day:5, month:5, year:2026,
+   text:'Высадила томаты в лунки с золой: «Чёрный принц» и «Розовый великан». По 40 см в ряду.', tags:['tomato','photo'], photos:[['🍅','g-tom','w2'],['⛅','g-sky','']]}
 ];
 
+/* C5: BED_DATA — только сид демо-режима (история/заметки Липок).
+   В своём саду карточка объекта строится из planOf().objs + записей дневника */
 const BED_DATA={
   '1':{title:'Грядка № 1', sub:'1 × 4 м · полутень · суглинок', current:'🥒 огурцы «Мунц» · высажено 11 июня', family:'cuc',
     hist:[['2025','🥒 огурец «Мунц»','3.8 кг'],['2024','🫘 фасоль','2.1 кг'],['2023','🧅 лук','4.5 кг']],
@@ -1600,7 +1620,8 @@ const VAR_STATUS={
 };
 const VAR_FILTERS=[['all','Все'],['planted','Посажены'],['liked','Нравятся'],['want','Хочу'],['not','Не нравятся']];
 
-/* севооборот: матрица по годам, семьи и рекомендации */
+/* севооборот: матрица по годам, семьи и рекомендации.
+   C5: ROT/ROT_RECS — только сид демо-режима (в своём саду матрица из плана) */
 const FAM={sol:'Паслёновые',cuc:'Тыквенные',fab:'Бобовые',ama:'Луковые',ast:'Астровые',oth:'Прочие'};
 const ROT={
   years:['2023','2024','2025','2026'],
@@ -1626,10 +1647,20 @@ const ROT_NEXT={
   sol:['fab','oth'], cuc:['fab','ama'], fab:['sol','ast'],
   ama:['cuc','sol'], ast:['sol','cuc'], oth:['sol','cuc','fab']
 };
-/* что советуем на 2027 для грядки: последняя семья + «не два раза подряд» */
+/* C5: ROT только для демо-сида; в своём саду грядки и история — из данных */
+function rotData(){
+  if(S.mode==='demo') return {years:ROT.years, beds:ROT.beds, recs:ROT_RECS};
+  const years=[0,1,2,3].map(i=>String(TODAY.y-3+i));
+  let objs=[];
+  try{ objs=(planOf().objs||[]).filter(o=>o&&o.kind==='bed'); }catch(e){}
+  const beds=objs.map((o,i)=>({key:o.id, title:o.name||('Грядка '+(i+1)), cells:years.map(()=>null)}));
+  return {years:years, beds:beds, recs:{}, mine:true};
+}
+/* что советуем на следующий год для грядки: последняя семья + «не два раза подряд» */
 function rotRecommend(key){
-  const bed=ROT.beds.find(b=>b.key===key); if(!bed||!bed.cells.length) return null;
-  const cells=bed.cells.filter(Boolean), last=cells[cells.length-1];
+  const bed=rotData().beds.find(b=>b.key===key); if(!bed||!bed.cells.length) return null;
+  const cells=bed.cells.filter(Boolean); if(!cells.length) return null;
+  const last=cells[cells.length-1];
   const twice=cells.length>1&&cells[cells.length-2]===last;
   const opts=ROT_NEXT[last]||['fab'];
   const heavy=(last==='sol'||last==='cuc');
@@ -1754,8 +1785,9 @@ function now(){
   return new Date();
 }
 function syncToday(){
-  if(S.mode==='demo'){ TODAY={...DEMO_TODAY}; return; }
-  const n=now(); TODAY={m:n.getMonth(),y:n.getFullYear(),day:n.getDate()};
+  if(S.mode==='demo') TODAY={...DEMO_TODAY};
+  else { const n=now(); TODAY={m:n.getMonth(),y:n.getFullYear(),day:n.getDate()}; }
+  S.calMonth=TODAY.m; S.calYear=TODAY.y; S.calSel={...TODAY};
 }
 function demoStart(){
   restoreDemoSeeds();
@@ -1769,8 +1801,7 @@ function demoStart(){
 function mineStart(){
   const n=now(); TODAY={m:n.getMonth(),y:n.getFullYear(),day:n.getDate()};
   S.mode='mine'; S.modeAsk=false; S.calMonth=TODAY.m; S.calYear=TODAY.y; S.calSel={...TODAY};
-  S.rotSel=String(TODAY.y); S.streak=0; S.frozen=false; S.pet={xp:0,stage:0};
-  S.profile={name:''};
+  S.rotSel='2'; S.streak=0; S.frozen=false; S.pet={xp:0,stage:0}; S.profile={name:''};
   PLOTS.length=0;
   PLOTS.push({id:'mine', name:'🌱 Мой участок', area:'', cover:'summer',
     desc:'', meta:{soil:'', sun:'', water:'', planted:''}, size:null});
@@ -1782,6 +1813,13 @@ function mineStart(){
 function demoBanner(){
   const b=$('demoBanner'); if(!b) return;
   b.hidden=(S.mode!=='demo');
+  /* C3: статичные демо-карточки грядок не показываем в своём саду */
+  document.querySelectorAll('.bedcard').forEach(c=>{ c.style.display=(S.mode==='demo'?'':'none'); });
+  /* C5: погода 21° и заморозки — демо-константы; в своём саду оставляем только зону */
+  const wl=document.querySelector('.plotbar .weather');
+  if(wl) wl.textContent=(S.mode==='demo')?'21° ⛅ · зона 4':'зона 4';
+  const al=document.querySelector('#s-home .alert');
+  if(al) al.style.display=(S.mode==='demo')?'':'none';
 }
 /* --- К-11: страховка бэкапа (SCHEMA_V + последний бэкап) --- */
 const SCHEMA_V=1;
@@ -1866,10 +1904,10 @@ function migrateFromDemo(){
   if(S.mode!=='demo'){ toast('🌱 Свой сад','Демо-режим не выбран'); return; }
   const n=now(); TODAY={m:n.getMonth(),y:n.getFullYear(),day:n.getDate()};
   S.mode='mine'; S.calMonth=TODAY.m; S.calYear=TODAY.y; S.calSel={...TODAY};
-  S.rotSel=String(TODAY.y); S.streak=0; S.frozen=false; S.pet={xp:0,stage:0};
+  S.rotSel='2'; S.streak=0; S.frozen=false; S.pet={xp:0,stage:0};
   PLOTS.length=0;
-  PLOTS.push({id:'mine', name:'🌱 Мой участок', area:'6 соток', cover:'summer',
-    desc:'', meta:{soil:'', sun:'', water:'', planted:''}, size:{w:0,h:0}});
+  PLOTS.push({id:'mine', name:'🌱 Мой участок', area:'', cover:'summer',
+    desc:'', meta:{soil:'', sun:'', water:'', planted:''}, size:null});
   /* переносим записи и сорта; демо-задачи, грядки и планы убираем */
   TASKS.splice(0,TASKS.length);
   S.plans={}; S.plan2027={}; S.layout={}; S.shKey=null; S.plot=0; S.sec='map';
@@ -2029,6 +2067,44 @@ $('dbToMine').addEventListener('click',()=>{
 const MON=['Январь','Февраль','Март','Апрель','Май','Июнь','Июль','Август','Сентябрь','Октябрь','Ноябрь','Декабрь'];
 const MONgen=['января','февраля','марта','апреля','мая','июня','июля','августа','сентября','октября','ноября','декабря'];
 const MONshort=['янв','фев','мар','апр','май','июн','июл','авг','сен','окт','ноя','дек'];
+/* C6: даты записей — единый ISO-ключ и человеческая подпись */
+function pad2(n){ return String(n).padStart(2,'0'); }
+function isoDate(y,m,d){ return y+'-'+pad2((+m||0)+1)+'-'+pad2(+d||1); }
+function parseIsoDate(s){
+  const m=/^(\d{4})-(\d{1,2})-(\d{1,2})$/.exec(String(s==null?'':s).trim());
+  if(!m) return null;
+  const y=+m[1], mo=+m[2]-1, day=+m[3];
+  if(mo<0||mo>11||day<1||day>31) return null;
+  return {y:y, m:mo, day:day};
+}
+function dateFromEntry(e){
+  if(!e) return null;
+  const iso=parseIsoDate(e.date);
+  if(iso) return iso;
+  let day=e.day, m=e.month;
+  if(day==null||m==null){
+    const p=String(e.when||'').split('·')[0].trim().split(/\s+/);
+    if(day==null) day=parseInt(p[0],10);
+    if(m==null){ const i=MONgen.indexOf(p[1]); if(i>=0) m=i; }
+  }
+  if(day==null||m==null||isNaN(day)||isNaN(m)) return null;
+  const y=(e.year!=null&&!isNaN(+e.year))?+e.year:((TODAY&&TODAY.y)||2026);
+  return {y:y, m:+m, day:+day};
+}
+function entryDateIso(e){
+  const d=dateFromEntry(e);
+  return d?isoDate(d.y,d.m,d.day):'';
+}
+function entryDateLabel(e){
+  const d=dateFromEntry(e);
+  if(!d) return String((e&&e.when)||'').split('·')[0].trim();
+  const base=d.day+' '+(MONgen[d.m]||'');
+  return (TODAY&&d.y&&d.y!==TODAY.y)?(base+' '+d.y):base;
+}
+function sortedEntries(list){
+  return (Array.isArray(list)?list:[]).map((e,i)=>({e:e,i:i,iso:entryDateIso(e)}))
+    .sort((a,b)=>a.iso!==b.iso?(a.iso<b.iso?1:(a.iso>b.iso?-1:0)):(a.i-b.i)).map(x=>x.e);
+}
 
 /* =====================================================
    УТИЛИТЫ
@@ -2106,6 +2182,24 @@ const TITLES={
   plants:["Растения и сорта","4 сорта · 3 в списке покупок"],
   cal:["Календарь","июнь 2026"]
 };
+/* C4: подзаголовок вкладки считается от TODAY и живых данных, не из константы */
+function planYear(){ return TODAY.y+1; }
+function subtitleFor(id){
+  if(id==='home') return 'сегодня, '+TODAY.day+' '+MONgen[TODAY.m];
+  if(id==='plot') return plotSub();
+  if(id==='journal'){
+    const n=ENTRIES.filter(e=>e.month===TODAY.m).length;
+    return n+' '+plural(n,'запись','записи','записей')+' за '+MON[TODAY.m].toLowerCase();
+  }
+  if(id==='plants'){
+    const n=VARIETIES.length;
+    return S.mode==='mine'
+      ? n+' '+plural(n,'сорт','сорта','сортов')
+      : n+' '+plural(n,'сорт','сорта','сортов')+' · '+SHOP.length+' в списке покупок';
+  }
+  if(id==='cal') return MON[TODAY.m].toLowerCase()+' '+TODAY.y;
+  const t=TITLES[id]; return t?t[1]:'';
+}
 /* под-секции вкладки «Участок»: карта или севооборот */
 function setSec(sec){
   S.sec=sec;
@@ -2131,7 +2225,7 @@ function setTab(id){
   document.querySelectorAll('.tab').forEach(x=>{ const on=x.dataset.s===id; x.classList.toggle('on',on); x.setAttribute('aria-selected',on?'true':'false'); });
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id==='s-'+id));
   $('barTitle').textContent=TITLES[id][0];
-  $('barSub').textContent=TITLES[id][1];
+  $('barSub').textContent=subtitleFor(id);
   $('main').scrollTop=0;
   if(id==='cal'){ renderCal(); if(S.csec==='season') renderSeason(S.cseason||'spring'); }
   if(id==='plants'){ renderPlants(); renderCare(); }
@@ -2207,15 +2301,24 @@ function renderFirstSteps(){
 function logWater(){
   const p=PLOTS[S.plot];
   const pname=String(p.name||'Участок').replace(/^\S+\s*/,'')||p.name;
+  const plotId=(p&&p.id)||currentPlotId();
+  let firstBed=null;
+  try{ firstBed=(planOf().objs||[]).find(o=>o&&o.kind==='bed')||null; }catch(e){}
+  const placeId=firstBed?String(firstBed.id):'';
+  const date=isoDate(TODAY.y,TODAY.m,TODAY.day);
   const today=ENTRIES.find(e=>e.water&&e.water.day===TODAY.day&&e.water.month===TODAY.m&&e.water.year===TODAY.y&&e.water.plot===S.plot);
   if(today){
     today.water.n=(today.water.n||1)+1;
     today.text='Полив отмечен: '+pname+' · '+today.water.n+'-й раз за день.';
+    if(!today.plotId) today.plotId=plotId;
+    if(!today.placeId&&placeId) today.placeId=placeId;
+    if(!today.date) today.date=date;
   } else {
     ENTRIES.unshift({when:TODAY.day+' '+MONgen[TODAY.m]+' · '+pname,
       text:'Полив отмечен: '+pname+'. Запись из быстрых действий.',
       tags:['water'], photos:[],
-      month:TODAY.m, day:TODAY.day, year:TODAY.y,
+      month:TODAY.m, day:TODAY.day, year:TODAY.y, date:date,
+      plotId:plotId, placeId:placeId, varietyId:'',
       water:{day:TODAY.day, month:TODAY.m, year:TODAY.y, plot:S.plot, n:1}});
   }
   renderJMonths(); renderJournal();
@@ -3241,7 +3344,7 @@ function renderJournal(){
     : (ENTRIES.length
         ? '<div class="card" style="text-align:center;color:var(--ink2);font-size:13px">По фильтру записей нет</div>'
         : '<div class="card"><div class="ss" style="font-weight:800">📔 Дневник пока пуст</div><div class="ss" style="color:var(--ink2);font-size:12.5px;line-height:1.5;margin-top:4px">Записывай, что заметила: «первая кисть», «полила по влажной» — фото, теги, места. Это твой сад в деталях.</div><button type="button" class="sbtn main" id="jFirst" style="width:100%;margin-top:10px">＋ Первая запись</button></div>');
-  if(S.tab==='journal') $('barSub').textContent=ENTRIES.length+' '+plural(ENTRIES.length,'запись','записи','записей');
+  if(S.tab==='journal') $('barSub').textContent=subtitleFor('journal');
 }
 /* удаление записи с отменой: тап по тосту возвращает */
 $('journalList').addEventListener('click',e=>{
@@ -3249,10 +3352,10 @@ $('journalList').addEventListener('click',e=>{
   const b=e.target.closest('.del'); if(!b) return;
   const i=+b.dataset.e; if(!(i>=0)||i>=ENTRIES.length) return;
   const gone=ENTRIES.splice(i,1)[0];
-  renderJMonths(); renderJournal(); save();
+  renderJMonths(); renderJournal(); renderPlants(); save();
   toastAct('📔 Запись удалена',()=>{
     ENTRIES.splice(i,0,gone);
-    renderJMonths(); renderJournal(); save();
+    renderJMonths(); renderJournal(); renderPlants(); save();
     toast('↩ Запись вернулась');
   });
 });
@@ -3299,6 +3402,33 @@ function renderCare(){
 function fillPlotSelect(){
   const sel=$('plantPlot'); if(!sel) return;
   sel.innerHTML=PLOTS.map(p=>'<option value="'+p.id+'">'+esc(p.name)+'</option>').join('');
+}
+/* C6: сорт принадлежит участку — явно (v.plot) или по месту из старого справочника */
+function plotObjsFor(p){
+  if(!p) return [];
+  try{
+    const pl=S.plans&&S.plans[p.id];
+    if(pl&&Array.isArray(pl.objs)) return pl.objs;
+    const d=defPlan(p);
+    return (d&&Array.isArray(d.objs))?d.objs:[];
+  }catch(e){ return []; }
+}
+function currentPlotId(){ const p=PLOTS[S.plot]||PLOTS[0]; return p?String(p.id||''):''; }
+function varietyPlotId(v){
+  if(!v||typeof v!=='object') return '';
+  if(v.plot) return String(v.plot);
+  const cur=PLOTS[S.plot];
+  if(v.place){
+    if(cur&&plotObjsFor(cur).some(o=>o&&String(o.name||'').trim()===String(v.place).trim())) return String(cur.id||'');
+    for(const p of PLOTS){
+      if(plotObjsFor(p).some(o=>o&&String(o.name||'').trim()===String(v.place).trim())) return String(p.id||'');
+    }
+  }
+  return (PLOTS[0]&&PLOTS[0].id)||'';
+}
+function varietiesForPlot(plotId){
+  const pid=plotId==null?currentPlotId():String(plotId);
+  return (VARIETIES||[]).filter(v=>v&&typeof v==='object'&&varietyPlotId(v)===pid);
 }
 function paintPlotBadges(){
   const list=$('plantList'); if(!list) return;
@@ -3422,6 +3552,24 @@ if($('plantSecs')) $('plantSecs').addEventListener('click',e=>{
   const b=e.target.closest('.kseg'); if(b) setPlantSec(b.dataset.psec);
 });
 
+/* C6: дневник сорта — записи с varietyId, последние 3 + «Все записи» */
+const varDiaryOpen={};
+function entriesForVariety(v){
+  if(!v||v.id==null) return [];
+  return sortedEntries(ENTRIES.filter(e=>e&&e.varietyId!=null&&String(e.varietyId)===String(v.id)));
+}
+function plantDiaryHtml(v){
+  const all=entriesForVariety(v);
+  const open=!!varDiaryOpen[v.id];
+  const show=open?all:all.slice(0,3);
+  let h='<div class="vardiary" data-vd="'+esc(v.id)+'"><div class="vd-h">📔 Дневник сорта<span>'+all.length+'</span></div>';
+  if(show.length) h+=show.map(e=>'<div class="vd-e"><b>'+esc(entryDateLabel(e))+'</b> '+esc(String(e.text||'').slice(0,140))+'</div>').join('');
+  else h+='<div class="ss" style="color:var(--ink2);font-size:12px;margin:5px 0 0">Записей пока нет</div>';
+  if(all.length) h+='<button type="button" class="sbtn vd-all" data-vd="'+esc(v.id)+'" style="width:100%;margin-top:7px">'+(open?'Свернуть':'Все записи'+(all.length>3?' · '+all.length:''))+'</button>';
+  h+='</div>';
+  return h;
+}
+
 function renderPlants(){
   const list=$('plantList'); if(!list) return;
   if(S.psec==='know') renderKnow(S.plantQ);
@@ -3436,12 +3584,13 @@ function renderPlants(){
   list.innerHTML=vis.length?vis.map(v=>{
     const st=VAR_STATUS[v.status]||VAR_STATUS.planted;
     const sub=[v.status==='want'?'хочу попробовать':'посажен',v.place,v.date].filter(Boolean).join(' · ');
-    return '<div class="card vcard">'
+    return '<div class="card vcard" data-vid="'+esc(v.id)+'">'
       +'<div class="top"><div class="emo '+v.cls+'">'+v.emo+'</div>'
       +'<div class="grow"><div class="n">'+esc(v.name)+'</div><div class="c">'+esc(sub)+'</div></div>'
       +'<span class="badge '+st.cls+'">'+st.label+'</span></div>'
       +(v.stars?'<div class="row" style="margin-top:8px">'+plantStars(v.stars)+(v.starsNote?'<span style="font-size:11.5px;color:var(--ink2)">'+esc(v.starsNote)+'</span>':'')+'</div>':'')
-      +'<div class="cm">'+esc(v.note)+'</div></div>';
+      +'<div class="cm">'+esc(v.note)+'</div>'
+      +plantDiaryHtml(v)+'</div>';
   }).join('')
   : (VARIETIES.length
       ? '<div class="card" style="text-align:center;color:var(--ink2);font-size:13px;line-height:1.5">Ничего не нашлось<br><span style="font-size:12px">Попробуй «огурец» или «теплица» — или добавь сорт</span></div>'
@@ -3453,11 +3602,17 @@ function renderPlants(){
     :'<div class="shopline" style="color:var(--ink2)">'+(q?'В списке покупок совпадений нет':'Список пуст')+'</div>';
   const wrap=$('plantSearchWrap');
   if(wrap) wrap.classList.toggle('has',!!($('plantSearch').value||'').length);
-  if(S.tab==='plants') $('barSub').textContent=vis.length+' '+plural(vis.length,'сорт','сорта','сортов')+' · '+SHOP.length+' в списке покупок';
+  if(S.tab==='plants') $('barSub').textContent=subtitleFor('plants');
 }
 $('plantSearch').addEventListener('input',e=>{ S.plantQ=e.target.value; renderPlants(); });
 $('plantSearchClear').addEventListener('click',()=>{ $('plantSearch').value=''; S.plantQ=''; renderPlants(); $('plantSearch').focus(); });
-$('plantList').addEventListener('click',e=>{ if(e.target.closest('#pFirst')) openPlantModal(); });
+$('plantList').addEventListener('click',e=>{
+  if(e.target.closest('#pFirst')){ openPlantModal(); return; }
+  const b=e.target.closest('.vd-all'); if(!b) return;
+  const id=b.dataset.vd; if(!id) return;
+  varDiaryOpen[id]=!varDiaryOpen[id];
+  renderPlants();
+});
 /* добавление сорта */
 function openPlantModal(){
   fillPlotSelect();
@@ -3503,14 +3658,96 @@ function histPill(txt){
   for(const [re,cl] of map){ if(re.test(txt)) return cl; }
   return 'p-oth';
 }
+function resolveObj(key){
+  let arr=[]; try{ arr=(planOf().objs||[]); }catch(e){ arr=[]; }
+  const k=String(key==null?'':key);
+  return arr.find(o=>String(o.id)===k)||arr.find(o=>o&&o.bkey!=null&&String(o.bkey)===k)||null;
+}
+function objKind(o){ return OBJ_KINDS[(o&&o.kind)||'bed']||OBJ_KINDS.bed; }
+function objTitle(o){ return (o&&o.name)||objKind(o).t; }
+function fmtDim(v){ return (Math.round((+v||0)*100)/100).toString().replace('.',','); }
+/* C5: записи, привязанные к объекту (placeId из C6 или имя места в when) */
+function placeFromWhen(when){
+  const s=String(when||'');
+  const i=s.indexOf('·');
+  return i>=0?s.slice(i+1).trim():'';
+}
+/* C6: записи объекта — по placeId (+ plotId), для старых записей fallback по имени */
+function bedEntries(o){
+  if(!o) return [];
+  const names=[o.name];
+  const demo=(S.mode==='demo'&&o.bkey)?BED_DATA[o.bkey]:null;
+  if(demo&&demo.title) names.push(demo.title);
+  const pid=currentPlotId();
+  return ENTRIES.filter(e=>{
+    if(!e) return false;
+    const hasPlace=e.placeId!=null&&String(e.placeId)!=='';
+    if(hasPlace){
+      if(e.plotId&&pid&&String(e.plotId)!==String(pid)) return false;
+      return String(e.placeId)===String(o.id)||(o.bkey!=null&&String(e.placeId)===String(o.bkey));
+    }
+    if(e.plotId&&pid&&String(e.plotId)!==String(pid)) return false;
+    const p=placeFromWhen(e.when);
+    return !!p&&names.indexOf(p)>=0;
+  });
+}
+function objPhotos(o){
+  const out=[];
+  bedEntries(o).forEach(e=>{ (e.photos||[]).forEach(p=>out.push(p)); });
+  return out;
+}
+function sheetEntryHtml(e){
+  const photos=Array.isArray(e.photos)?e.photos:[];
+  const ph=photos.length?'<div class="photos" style="margin-top:6px">'+photos.map(p=>Array.isArray(p)
+    ?'<div class="ph '+(p[2]||'')+' '+(p[1]||'')+'" style="height:50px;font-size:20px">'+esc(p[0])+'</div>'
+    :'<div class="ph" style="height:50px"><img src="'+esc(p.src||'')+'" alt="фото"></div>').join('')+'</div>':'';
+  return '<div class="shentry" data-date="'+esc(entryDateIso(e))+'"><div class="when">📅 '+esc(entryDateLabel(e))+'</div>'
+    +'<div class="etxt">'+esc(e.text||'—')+'</div>'+ph+'</div>';
+}
 function openSheet(key){
-  const d=BED_DATA[key]; if(!d){ toast('Карточка грядки появится здесь\n(объект без planting-истории)'); return; }
-  S.shKey=key;
-  $('shTitle').textContent=d.title;
-  $('shSub').textContent=d.sub;
-  $('shCurrent').innerHTML='<div class="sec" style="margin-top:6px">2026</div><div><span class="pill '+(PILL_OF[d.family]||'p-oth')+'">'+d.current+'</span></div>';
-  $('shHist').innerHTML=d.hist.map(r=>'<tr><td>'+r[0]+'</td><td><span class="pill '+histPill(r[1])+'">'+r[1]+'</span></td><td style="text-align:right;color:var(--ink2)">'+r[2]+'</td></tr>').join('');
-  $('shNote').textContent=d.note;
+  const o=resolveObj(key);
+  if(!o){ toast('🌱 Объект не найден\nобнови план участка'); return; }
+  const demo=(S.mode==='demo'&&o.bkey&&BED_DATA[o.bkey])?BED_DATA[o.bkey]:null;
+  const k=objKind(o);
+  S.shKey=o.id;
+  const title=(demo&&demo.title)||o.name||k.t;
+  $('shTitle').textContent=title;
+  const sub=demo?demo.sub:(fmtDim(o.w)+' × '+fmtDim(o.h)+' м · '+k.t+(o.crop?' · '+o.crop:''));
+  $('shSub').textContent=sub;
+  if(demo&&demo.current){
+    $('shCurrent').innerHTML='<div class="sec" style="margin-top:6px">2026</div><div><span class="pill '+(PILL_OF[demo.family]||'p-oth')+'">'+demo.current+'</span></div>';
+  } else if(o.crop){
+    $('shCurrent').innerHTML='<div class="sec" style="margin-top:6px">Сейчас</div><div><span class="pill '+(PILL_OF[o.fam]||'p-oth')+'">'+esc(o.crop)+'</span></div>';
+  } else {
+    $('shCurrent').innerHTML='<div class="sec" style="margin-top:6px">Сейчас</div><div class="ss" style="color:var(--ink2)">Культура пока не выбрана</div>';
+  }
+  const es=sortedEntries(bedEntries(o));
+  const hist=(demo&&Array.isArray(demo.hist)&&demo.hist.length)?demo.hist:(Array.isArray(o.hist)&&o.hist.length?o.hist:null);
+  if(hist){
+    $('shHist').innerHTML=hist.map(r=>'<tr><td>'+esc(r[0])+'</td><td><span class="pill '+histPill(r[1])+'">'+esc(r[1])+'</span></td><td style="text-align:right;color:var(--ink2)">'+esc(r[2])+'</td></tr>').join('');
+  } else if(es.length){
+    $('shHist').innerHTML=es.slice(0,8).map(e=>'<tr><td>'+esc(entryDateLabel(e))+'</td><td colspan="2">'+esc(String(e.text||'').slice(0,90))+'</td></tr>').join('');
+  } else {
+    $('shHist').innerHTML='<tr><td colspan="3" class="ss" style="color:var(--ink2);padding:8px 2px">История пока пуста — добавь первую запись в дневник.</td></tr>';
+  }
+  const note=demo?(demo.note||''):(o.note||'');
+  $('shNote').textContent=note;
+  $('shNote').style.display=note?'':'none';
+  /* C6: блок «📔 Записи грядки» — записи с фото и датой + CTA */
+  const head=$('shEntriesHead'); if(head) head.textContent='📔 Записи '+(o.kind==='bed'?'грядки':'объекта');
+  const eb=$('shEntries');
+  if(eb) eb.innerHTML=es.length?es.map(sheetEntryHtml).join('')
+    :'<div class="ss" style="color:var(--ink2);font-size:12px;padding:2px 0;margin:0">Записей пока нет — добавь первую.</div>';
+  /* C5: «Фото» честное — только реальные фото записей объекта, иначе кнопка скрыта */
+  const photos=objPhotos(o);
+  const pb=$('shPhoto'), alb=$('shAlbum');
+  if(pb){ pb.style.display=photos.length?'':'none'; pb.textContent='📷 Фото'+(photos.length?' · '+photos.length:''); }
+  if(alb){
+    alb.style.display='none';
+    alb.innerHTML=photos.length?('<div class="sec">📷 Фото объекта · '+photos.length+'</div><div class="photos" style="flex-wrap:wrap">'+photos.map(p=>Array.isArray(p)
+      ?'<div class="ph '+(p[2]||'')+' '+(p[1]||'')+'">'+esc(p[0])+'</div>'
+      :'<div class="ph"><img src="'+esc(p.src||'')+'" alt="фото"></div>').join('')+'</div>'):'';
+  }
   modalOpened('sheet');
   $('sheet').classList.add('on'); $('backdrop').classList.add('on');
 }
@@ -3839,7 +4076,7 @@ function objSvg(pl,o){
   }
   const inner=(rot?'<g transform="rotate('+rot+' '+cx.toFixed(1)+' '+cy.toFixed(1)+')">':'')+body+txt+(rot?'</g>':'');
   const label=(o.name||k.t)+' · '+sizeTxt+(o.bkey?' · открыть карточку':'');
-  return '<g class="plobj'+(o.bkey?' bedrect':'')+'" data-oid="'+pEsc(o.id)+'"'
+  return '<g class="plobj'+(o.bkey?' bedrect':'')+'" data-obj="'+pEsc(o.id)+'" data-oid="'+pEsc(o.id)+'"'
     +(o.bkey?' data-bedkey="'+pEsc(o.bkey)+'" data-bed="'+pEsc(o.name||k.t)+'"':'')
     +' tabindex="0" role="button" aria-label="'+pEsc(label)+'">'+inner+'</g>';
 }
@@ -4215,14 +4452,12 @@ if(planSvg()){
   }
   document.addEventListener('pointerup',layDrop);
   document.addEventListener('pointercancel',layDrop);
-  /* тап вне режима расстановки = карточка объекта */
+  /* тап вне режима расстановки = карточка объекта (C5: любая, по id) */
   planSvg().addEventListener('click',e=>{
     if(S.layEdit) return;
     const g=e.target&&e.target.closest?e.target.closest('.plobj'):null; if(!g) return;
     const o=objById(g.dataset.oid); if(!o) return;
-    const k=OBJ_KINDS[o.kind]||OBJ_KINDS.bed;
-    if(o.bkey) openSheet(o.bkey);
-    else toast(k.e+' '+(o.name||k.t)+'\n'+fmtUSize(o.w,o.h)+' · '+fmtU2(o.w*o.h));
+    openSheet(o.id);
   });
   planSvg().addEventListener('keydown',e=>{
     if(e.key!=='Enter'&&e.key!==' ') return;
@@ -4231,7 +4466,7 @@ if(planSvg()){
     const o=objById(g.dataset.oid); if(!o) return;
     /* в режиме расстановки Enter выбирает объект, а не открывает карточку */
     if(S.layEdit){ planSel=o.id; laySel(o.id); toast('Выбран: '+(o.name||k0(o))+'\nстрелки двигают, Esc — выход'); return; }
-    if(o.bkey) openSheet(o.bkey); else renderPlanStats();
+    openSheet(o.id);
   });
 }
 /* стрелки двигают выбранный объект: 1 м, с Shift — 0,25 м */
@@ -4288,27 +4523,42 @@ window.GDUNITS={setUnits,renderUnits,renderList,fmtU,fmtU2,fmtUSize,unitOf,S};
 document.querySelectorAll('.bedcard').forEach(c=>c.addEventListener('click',()=>openSheet(c.dataset.bedkey)));
 $('shClose').addEventListener('click',closeSheet);
 $('backdrop').addEventListener('click',closeSheet);
-$('shPhoto').addEventListener('click',()=>{ const d=BED_DATA[S.shKey]; toast('📷 '+(d?d.title:'Грядка')+': 24 фото\nархив по годам'); });
+$('shPhoto').addEventListener('click',()=>{
+  const alb=$('shAlbum'); if(!alb) return;
+  const show=alb.style.display==='none';
+  alb.style.display=show?'':'none';
+  if(show) alb.scrollIntoView({behavior:'smooth'});
+});
 $('shHistBtn').addEventListener('click',()=>{ $('shHist').scrollIntoView({behavior:'smooth'}); toast('🕓 История грядки ниже'); });
+/* C6: CTA из карточки — новая запись уже с выбранным объектом */
+$('shEntryAdd').addEventListener('click',()=>{
+  const o=resolveObj(S.shKey); if(!o) return;
+  const id=o.id, name=o.name||objKind(o).t;
+  closeSheet();
+  openEntryModal(false,{placeId:id, placeName:name});
+});
 $('shShare').addEventListener('click',()=>{
-  const d=BED_DATA[S.shKey]; if(!d) return;
-  const txt='🌱 '+d.title+'\n'
-    +d.sub+'\n'
-    +'Сейчас: '+d.current+'\n'
-    +'📊 История:\n'
-    +d.hist.map(r=>'  '+r[0]+': '+r[1]+' ('+r[2]+')').join('\n')
-    +'\n'
-    +d.note
-    +'\n\n#дневниксадовода #грядка';
+  const o=resolveObj(S.shKey); if(!o) return;
+  const demo=(S.mode==='demo'&&o.bkey&&BED_DATA[o.bkey])?BED_DATA[o.bkey]:null;
+  const title=(demo&&demo.title)||o.name||objKind(o).t;
+  const sub=demo?demo.sub:(fmtDim(o.w)+' × '+fmtDim(o.h)+' м · '+objKind(o).t+(o.crop?' · '+o.crop:''));
+  const hist=[...document.querySelectorAll('#shHist tr')].map(tr=>[...tr.children].map(td=>td.textContent.trim()).join(' · ')).filter(Boolean);
+  const note=$('shNote')?$('shNote').textContent:'';
+  const txt='🌱 '+title+'\n'+sub+'\n'
+    +(hist.length?'📊 История:\n'+hist.map(r=>'  '+r).join('\n')+'\n':'')
+    +(note?note+'\n':'')
+    +'\n#дневниксадовода #грядка';
   const url=(location.origin&&location.origin!=='null')?location.origin+location.pathname:'https://vk.com/app0';
-  shareFallback({title:d.title,text:txt,url:url});
+  shareFallback({title:title,text:txt,url:url});
 });
 $('shPlan').addEventListener('click',()=>{
+  const o=resolveObj(S.shKey);
   closeSheet(); setTab('plot'); setSec('rot');
-  const bed=ROT.beds.find(b=>b.key===S.shKey||b.title.replace('Грядка ','')===S.shKey
-    ||( S.shKey&&BED_DATA[S.shKey]&&b.title.replace('Грядка ','')===S.shKey));
-  if(bed){ S.rotSel=bed.key; renderRot(); toast('План 2027 — редактируется в «Севообороте»'); }
-  else toast('План на 2027: добавь культуру в матрицу\n(теплица/компостер не в матрице грядок)');
+  const RD=rotData();
+  const bed=o&&RD.beds.find(b=>String(b.key)===String(o.id)||(o.bkey!=null&&String(b.key)===String(o.bkey))
+    ||b.title===o.name||('Грядка № '+b.key)===o.name);
+  if(bed){ S.rotSel=bed.key; renderRot(); toast('План '+planYear()+' — редактируется в «Севообороте»'); }
+  else toast('План на '+planYear()+': добавь культуру в матрицу\n(эта грядка не в матрице)');
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
@@ -4323,7 +4573,7 @@ document.addEventListener('keydown',e=>{
 function renderCal(){
   const m=S.calMonth, y=S.calYear;
   $('calMonth').textContent=MON[m]+' '+y;
-  if(S.tab==='cal') $('barSub').textContent=MONgen[m]+' '+y;
+  if(S.tab==='cal') $('barSub').textContent=MON[m].toLowerCase()+' '+y;
   const first=(new Date(y,m,1).getDay()+6)%7; // пн=0
   const dim=new Date(y,m+1,0).getDate();
   const wrap=$('calDays'); wrap.innerHTML='';
@@ -4397,28 +4647,37 @@ $('calToday').addEventListener('click',()=>{
    ===================================================== */
 function renderRot(){
   if(!document.getElementById('rotChips')) return;
+  const py=planYear();
+  if($('planHead')) $('planHead').textContent='🔄 План на '+py;
+  if($('shPlan')) $('shPlan').textContent='План на '+py;
   const chips=$('rotChips');
   if(chips) chips.scrollIntoView({block:'nearest'});
-  chips.innerHTML=ROT.beds.map(b=>`<span class="chip${b.key===S.rotSel?' on':''}" data-k="${b.key}">${b.title}</span>`).join('');
+  const RD=rotData();
+  if(!RD.beds.some(b=>b.key===S.rotSel)) S.rotSel=RD.beds.length?RD.beds[0].key:'';
+  chips.innerHTML=RD.beds.map(b=>`<span class="chip${b.key===S.rotSel?' on':''}" data-k="${b.key}">${esc(b.title)}</span>`).join('');
   chips.querySelectorAll('.chip').forEach(ch=>ch.addEventListener('click',()=>{ S.rotSel=ch.dataset.k; renderRot(); }));
   const tbl=$('rotMatrix');
-  tbl.innerHTML='<tr><th></th>'+ROT.years.map(y=>'<th>'+y+'</th>').join('')+'</tr>'
-    + ROT.beds.map(b=>{
+  tbl.innerHTML='<tr><th></th>'+RD.years.map(y=>'<th>'+y+'</th>').join('')+'</tr>'
+    + RD.beds.map(b=>{
       const cells=b.cells.map((c,i)=>{
         if(!c) return '<td><div class="mcell m-empty"'+(b.key===S.rotSel?' style="outline:2px dashed #9aa596"':'')+'>план: —</div></td>';
         const sel=(b.key===S.rotSel);
         const warn=(i===b.cells.length-1 && c===b.cells[i-1]);
         return '<td><div class="mcell" style="background:var(--'+c+');'+(sel?';outline:2px solid #2c5c2b':'')+(warn?';outline:2px solid #b3541e':'')+'" data-k="'+b.key+'">'+FAM[c]+'</div></td>';
       }).join('');
-      return '<tr><td class="rowh">'+b.title.replace('Грядка ','№ ')+'</td>'+cells+'</tr>';
+      const rowT=/^Грядка № /.test(b.title)?b.title.replace('Грядка № ','№ '):b.title.replace('Грядка ','№ ');
+      return '<tr><td class="rowh">'+esc(rowT)+'</td>'+cells+'</tr>';
     }).join('');
   tbl.querySelectorAll('.mcell:not(.m-empty)').forEach(td=>td.addEventListener('click',()=>{ S.rotSel=td.dataset.k; renderRot(); }));
   renderRotPlan();
   const rec=rotRecommend(S.rotSel);
   const pl=S.plan2027[S.rotSel];
-  $('rotWarn').innerHTML='<div class="t">'+(ROT_RECS[S.rotSel]||'ℹ️ <b>Выбери грядку</b> — покажу историю и рекомендацию.')+'</div>'
+  const recText=RD.recs[S.rotSel]||(RD.mine
+    ? (RD.beds.length?'ℹ️ <b>История посадок пуста</b> — рекомендация появится, когда будут записи.':'🌱 <b>Грядок на плане пока нет</b> — добавь их на вкладке «Участок».')
+    :'ℹ️ <b>Выбери грядку</b> — покажу историю и рекомендацию.');
+  $('rotWarn').innerHTML='<div class="t">'+recText+'</div>'
     +'<div class="ts" style="font-size:12px;color:var(--ink2);margin-top:7px;line-height:1.5">'
-    +(rec?'Рекомендация на 2027: <b>'+FAM_EMO[rec.fam]+' '+FAM[rec.fam]+'</b>'+(rec.twice?' (два года подряд — сначала фиксация азота)':''):'—')
+    +'Рекомендация на '+py+': '+(rec?'<b>'+FAM_EMO[rec.fam]+' '+FAM[rec.fam]+'</b>'+(rec.twice?' (два года подряд — сначала фиксация азота)':''):'—')
     +(pl?'<br>В плане: <b style="color:var(--'+pl.fam+')">'+FAM_EMO[pl.fam]+' '+FAM[pl.fam]+'</b>'+(pl.reason?' · «'+esc(pl.reason)+'»':'')+' · <span id="rotUnplan" style="color:var(--green-d);cursor:pointer;text-decoration:underline">убрать</span>':'')
     +'</div>'
     +'<div class="wbtns"><button class="sbtn main" id="rotAccept">Принять рекомендацию</button><button class="sbtn" id="rotReason">У меня своя причина</button></div>';
@@ -4426,7 +4685,7 @@ function renderRot(){
     if(!rec){ toast('ℹ️ Сначала выбери грядку'); return; }
     S.plan2027[S.rotSel]={fam:rec.fam, reason:''};
     renderRot(); save();
-    toast('✅ План на 2027: '+FAM_EMO[rec.fam]+' '+FAM[rec.fam]+'\n'+((ROT.beds.find(b=>b.key===S.rotSel)||{}).title||'Грядка')+' · рекомендация принята');
+    toast('✅ План на '+py+': '+FAM_EMO[rec.fam]+' '+FAM[rec.fam]+'\n'+((RD.beds.find(b=>b.key===S.rotSel)||{}).title||'Грядка')+' · рекомендация принята');
   });
   $('rotReason').addEventListener('click',()=>{
     toast('💬 Причина своя — выбери семейство\nи запиши, почему так');
@@ -4435,25 +4694,26 @@ function renderRot(){
   const un=$('rotUnplan');
   if(un) un.addEventListener('click',()=>{
     delete S.plan2027[S.rotSel]; renderRot(); save();
-    toast('↩ План 2027 для грядки убран');
+    toast('↩ План '+py+' для грядки убран');
   });
 }
-/* полоса плана на 2027 под матрицей */
+/* полоса плана на следующий год под матрицей */
 function renderRotPlan(){
   const box=$('rotPlan'); if(!box) return;
-  box.innerHTML=ROT.beds.map(b=>{
+  box.innerHTML=rotData().beds.map(b=>{
     const pl=S.plan2027[b.key];
+    const rowT=/^Грядка № /.test(b.title)?b.title.replace('Грядка № ','№ '):b.title.replace('Грядка ','№ ');
     return '<button class="pchip'+(pl?' set':'')+(b.key===S.rotSel?' on':'')+'" data-k="'+b.key+'"'
       +(pl?' style="background:var(--'+pl.fam+')"':'')
-      +' aria-label="'+b.title+': '+(pl?FAM[pl.fam]:'плана нет')+'">'
-      +b.title.replace('Грядка ','№ ')+' · '+(pl?FAM_EMO[pl.fam]+' '+FAM[pl.fam]:'—')+'</button>';
+      +' aria-label="'+esc(b.title)+': '+(pl?FAM[pl.fam]:'плана нет')+'">'
+      +esc(rowT)+' · '+(pl?FAM_EMO[pl.fam]+' '+FAM[pl.fam]:'—')+'</button>';
   }).join('');
   box.querySelectorAll('.pchip').forEach(el=>el.addEventListener('click',()=>{ S.rotSel=el.dataset.k; renderRot(); }));
 }
 /* модалка «своя причина» */
 function openPlanModal(){
   const rec=rotRecommend(S.rotSel), pl=S.plan2027[S.rotSel];
-  const bed=ROT.beds.find(b=>b.key===S.rotSel);
+  const bed=rotData().beds.find(b=>b.key===S.rotSel);
   $('planBed').textContent=(bed?bed.title:'Грядка')+(rec?' · последняя культура: '+FAM_EMO[rec.last]+' '+FAM[rec.last]:'');
   const cur=(pl&&pl.fam)||(rec&&rec.fam)||'fab';
   $('planFams').innerHTML=Object.keys(FAM).map(f=>'<span class="chip'+(f===cur?' on':'')+'" data-f="'+f+'" role="button" tabindex="0">'+FAM_EMO[f]+' '+FAM[f]+'</span>').join('');
@@ -4471,12 +4731,12 @@ $('planSave').addEventListener('click',()=>{
   const ch=$('planFams').querySelector('.chip.on'); if(!ch){ toast('🔄 Выбери семейство'); return; }
   S.plan2027[S.rotSel]={fam:ch.dataset.f, reason:$('planReason').value.trim()};
   closePlanModal(); renderRot(); save();
-  toast('✅ План на 2027: '+FAM_EMO[ch.dataset.f]+' '+FAM[ch.dataset.f]+'\nпричина сохранена в историю грядки');
+  toast('✅ План на '+planYear()+': '+FAM_EMO[ch.dataset.f]+' '+FAM[ch.dataset.f]+'\nпричина сохранена в историю грядки');
 });
 $('planReset').addEventListener('click',()=>{
   delete S.plan2027[S.rotSel];
   closePlanModal(); renderRot(); save();
-  toast('↩ План 2027 для грядки убран');
+  toast('↩ План '+planYear()+' для грядки убран');
 });
 
 /* =====================================================
@@ -4530,6 +4790,76 @@ function renderPet(){
 /* =====================================================
    NIGHT-UPTADE: персистентность, модалки, фото, импорт, офлайн
    ===================================================== */
+/* C6: объект по имени места — в планах участков (с учётом демо-названий BED_DATA) */
+function objMatchesPlace(o,name){
+  if(!o||typeof o!=='object') return false;
+  const n=String(name||'').trim(); if(!n) return false;
+  if(String(o.name||'').trim()===n) return true;
+  if(S.mode==='demo'&&o.bkey&&BED_DATA[o.bkey]&&BED_DATA[o.bkey].title===n) return true;
+  return false;
+}
+function findPlaceObject(name,plotId){
+  const n=String(name||'').trim(); if(!n) return null;
+  const search=(p)=>{
+    if(!p) return null;
+    const pid=String(p.id||'');
+    const hit=plotObjsFor(p).find(o=>objMatchesPlace(o,n));
+    return hit?{plotId:pid,obj:hit}:null;
+  };
+  if(plotId){
+    const p0=PLOTS.find(x=>String(x.id)===String(plotId));
+    const h0=search(p0); if(h0) return h0;
+  }
+  for(const p of PLOTS){
+    const h=search(p); if(h) return h;
+  }
+  if(S.mode==='demo'){
+    for(const k in BED_DATA){
+      if(BED_DATA[k]&&BED_DATA[k].title===n){
+        const oid=k==='Теплица'?'o-green':k==='Компостер'?'o-compost':('o-bed'+k);
+        return {plotId:plotId||'lipki',obj:{id:oid,bkey:k}};
+      }
+    }
+  }
+  return null;
+}
+/* C6: старые записи получают date/day/month/year, plotId, placeId, varietyId.
+   Идемпотентно: заполняет только отсутствующее; when остаётся для показа. */
+function migrateState(){
+  const fallbackPid=(typeof currentPlotId==='function'&&currentPlotId())||((PLOTS[0]&&PLOTS[0].id)||'');
+  (Array.isArray(ENTRIES)?ENTRIES:[]).forEach(e=>{
+    if(!e||typeof e!=='object') return;
+    const d=dateFromEntry(e);
+    if(d){
+      if(!e.date) e.date=isoDate(d.y,d.m,d.day);
+      if(e.day==null) e.day=d.day;
+      if(e.month==null) e.month=d.m;
+      if(e.year==null) e.year=d.y;
+    }
+    let placeId=(e.placeId==null||e.placeId==='')?'':String(e.placeId);
+    let plotId=(e.plotId==null||e.plotId==='')?'':String(e.plotId);
+    if(!placeId){
+      const hit=findPlaceObject(placeFromWhen(e.when),plotId||null);
+      if(hit&&hit.obj){
+        placeId=String(hit.obj.id||hit.obj.bkey||'');
+        if(!plotId) plotId=hit.plotId||'';
+      }
+    }
+    if(!plotId){
+      if(placeId){
+        for(const p of PLOTS){
+          const hit=plotObjsFor(p).find(o=>o&&(String(o.id)===placeId||(o.bkey!=null&&String(o.bkey)===placeId)));
+          if(hit){ plotId=String(p.id||''); break; }
+        }
+      }
+      if(!plotId) plotId=fallbackPid;
+    }
+    if(e.plotId==null||e.plotId==='') e.plotId=plotId;
+    if(e.placeId==null) e.placeId=placeId;
+    if(e.varietyId==null) e.varietyId='';
+  });
+  return ENTRIES;
+}
 function parseEntryMonths(){
   ENTRIES.forEach(e=>{
     if(e.month===undefined){
@@ -4538,6 +4868,7 @@ function parseEntryMonths(){
       if(e.month<0) e.month=undefined;
     }
   });
+  migrateState();
 }
 
 /* ---------- персистентность: localStorage (zustand-подход для прототипа) ---------- */
@@ -4553,6 +4884,7 @@ const Store={
       plan:S.plan2027,   /* севооборот по грядкам; план участка живёт в S.plans */
       plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden',desc:p.desc||'',cover:p.cover||'',size:p.size||null})),
       plans:S.plans,
+      profile:S.profile,
       s:{plot:S.plot,filter:S.filter,jMonth:S.jMonth,calMonth:S.calMonth,calYear:S.calYear,calSel:S.calSel,
          rotSel:S.rotSel,sec:S.sec,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,units:S.units,
          plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout,avatar:S.avatar,tourSeen:S.tourSeen,mode:S.mode}};
@@ -4606,6 +4938,7 @@ const Store={
       if(!(S.plot>=0&&S.plot<PLOTS.length)) S.plot=0;
     }
     if(d.s) Object.keys(d.s).forEach(k=>{ if(d.s[k]!==undefined) S[k]=d.s[k]; });
+    if(d.profile&&typeof d.profile==='object') S.profile={...(S.profile||{}),name:String(d.profile.name||'')};
     /* распознаём только известные регионы и безопасные смещения */
     if(!REGIONS.some(r=>r.key===S.region)) S.region='mid';
     S.plans=sanitizePlans(d.plans||{});
@@ -4677,23 +5010,35 @@ function readFileCompress(file){
 }
 
 /* ---------- модалка: задача (новая или правка существующей) ---------- */
-/* UX-9: места — из объектов текущего участка + «Общее» (не хардкод) */
-function placeNamesForChips(){
-  const names=[];
+/* UX-9/C6: места — из объектов текущего участка + «Общее» (не хардкод).
+   Каждый чип несёт data-plot/data-obj: запись знает не только имя, но и объект. */
+function placeOptionsForChips(){
+  const out=[];
+  const pid=currentPlotId();
   try{
     (planOf().objs||[]).forEach(o=>{
-      const n=String(o.name||'').trim();
-      if(n&&names.indexOf(n)<0) names.push(n);
+      const n=String(o&&o.name||'').trim();
+      if(n&&!out.some(x=>x.name===n)) out.push({name:n, plotId:pid, objId:String(o.id)});
     });
   }catch(e){}
-  if(names.indexOf('Общее')<0) names.push('Общее');
-  return names;
+  if(!out.some(x=>x.name==='Общее')) out.push({name:'Общее', plotId:pid, objId:''});
+  return out;
 }
-function renderPlaceChips(boxId,sel){
+function placeNamesForChips(){ return placeOptionsForChips().map(x=>x.name); }
+function renderPlaceChips(boxId,sel,selObjId){
   const box=$(boxId); if(!box) return;
-  const names=placeNamesForChips();
-  if(sel===undefined||sel===null||names.indexOf(sel)<0) sel=names[0];
-  box.innerHTML=names.map(n=>'<span class="chip'+(n===sel?' on':'')+'" data-p="'+esc(n)+'" role="button" tabindex="0">'+esc(n)+'</span>').join('');
+  const opts=placeOptionsForChips();
+  let on=0;
+  if(selObjId!=null&&String(selObjId)!==''){
+    const i=opts.findIndex(o=>o.objId===String(selObjId));
+    if(i>=0) on=i;
+    else if(sel!=null){
+      const j=opts.findIndex(o=>o.name===sel); if(j>=0) on=j;
+    }
+  } else if(sel!=null){
+    const j=opts.findIndex(o=>o.name===sel); if(j>=0) on=j;
+  }
+  box.innerHTML=opts.map((o,i)=>'<span class="chip'+(i===on?' on':'')+'" data-p="'+esc(o.name)+'" data-plot="'+esc(o.plotId)+'" data-obj="'+esc(o.objId)+'" role="button" tabindex="0">'+esc(o.name)+'</span>').join('');
 }
 function taskWhenOf(t){
   if(t.where==='week') return 'week';
@@ -4801,11 +5146,21 @@ function renderEntryPrev(){
     ? entryPhotos.map(p=>'<div class="ph"><img src="'+p.src+'" alt="фото"></div>').join('')
     : '<div class="ts" style="font-size:12px;color:var(--ink2)">Пока без фото — можно добавить</div>';
 }
-function openEntryModal(withPhoto){
+/* C6: сорт для записи — из справочника текущего участка */
+function fillEntryVariety(varietyId){
+  const sel=$('entryVariety'); if(!sel) return;
+  const list=varietiesForPlot(currentPlotId());
+  sel.innerHTML='<option value="">Сорт — не указан</option>'
+    +list.map(v=>'<option value="'+esc(v.id)+'">'+esc(v.name)+'</option>').join('');
+  sel.value=(varietyId&&list.some(v=>String(v.id)===String(varietyId)))?String(varietyId):'';
+}
+function openEntryModal(withPhoto, opts){
+  opts=opts||{};
   entryPhotos=[]; renderEntryPrev();
   $('entryText').value='';
   $('entryDate').value=TODAY.y+'-'+String(TODAY.m+1).padStart(2,'0')+'-'+String(TODAY.day).padStart(2,'0');
-  renderPlaceChips('entryPlace',null);
+  renderPlaceChips('entryPlace',opts.placeName||null,opts.placeId||null);
+  fillEntryVariety(opts.varietyId||'');
   modalOpened('entryModal');
   $('entryModal').classList.add('on');
   if(withPhoto) $('entryFiles').click();
@@ -4833,18 +5188,25 @@ $('entrySave').addEventListener('click',()=>{
   if(!text&&!entryPhotos.length){ toast('📔 Пусто\nнапиши пару слов или добавь фото'); return; }
   const ch=document.querySelector('#entryPlace .chip.on')||document.querySelector('#entryPlace .chip');
   const place=ch?ch.dataset.p:'Общее';
-  const dv=($('entryDate').value||'2026-06-13').split('-');
+  const plotId=(ch&&ch.dataset.plot)||currentPlotId();
+  const placeId=(ch&&ch.dataset.obj)||'';
+  const vsel=$('entryVariety');
+  const varietyId=vsel?vsel.value:'';
+  const rawDate=($('entryDate').value||'').trim();
+  const date=/^\d{4}-\d{2}-\d{2}$/.test(rawDate)?rawDate:isoDate(TODAY.y,TODAY.m,TODAY.day);
+  const dv=date.split('-');
   const y=+dv[0], m=(+dv[1]||1)-1, day=+dv[2]||1;
   const tags=[];
   if(entryPhotos.length) tags.push('photo');
   if(/поли/i.test(text)) tags.push('water');
   if(/томат/i.test(text)) tags.push('tomato');
   if(!tags.length) tags.push('запись');
-  ENTRIES.unshift({when:day+' '+MONgen[m]+' · '+place, text:text||'—', tags:tags, photos:entryPhotos.slice(), month:m, year:y});
+  ENTRIES.unshift({when:day+' '+MONgen[m]+' · '+place, text:text||'—', tags:tags, photos:entryPhotos.slice(),
+    month:m, year:y, day:day, date:date, plotId:plotId, placeId:placeId, varietyId:varietyId});
   S.filter='all'; S.jMonth='all'; S.jq='';
   $('jSearch').value=''; $('jSearchWrap').classList.remove('has');
   document.querySelectorAll('#jfilters .chip').forEach(x=>x.classList.toggle('on',x.dataset.f==='all'));
-  renderJMonths(); renderJournal();
+  renderJMonths(); renderJournal(); renderPlants();
   closeEntryModal(); save();
   toast('📔 Запись добавлена в дневник');
 });
@@ -4882,7 +5244,7 @@ function renderProfile(){
     if($('avatarBtn')) $('avatarBtn').textContent=ini;
   }
   g.innerHTML=statCell('✅','выполнено задач',cntOf(()=>TASKS.filter(t=>t.done)))
-    + statCell('📔','записей в дневнике',cntOf(()=>ENTRIES))
+    + statCell('📔','записей в дневнике',entriesCount())
     + statCell('🌱','сортов в справочнике',cntOf(()=>VARIETIES))
     + statCell('🔥','дней ухода подряд',(S.streak||0)+'');
   const r=$('pfRec');
@@ -4906,10 +5268,13 @@ function harvestKg(){
   ENTRIES.forEach(e=>{ const h=e&&e.harvest; if(h&&+h.kg>0) s+=+h.kg; });
   return s>0?(s%1?s.toFixed(1).replace('.',','):s)+' кг':'—';
 }
-function bedCount(){
-  try{ const pl=planOf(); const arr=(pl&&Array.isArray(pl.objs))?pl.objs:[]; return arr.length+''; }
-  catch(e){ return '0'; }
+function entriesCount(){ return ENTRIES.length; }
+function bedsInWork(){
+  let n=0;
+  try{ const arr=(planOf().objs||[]); arr.forEach(o=>{ if(o&&o.kind==='bed') n++; }); }catch(e){}
+  return n;
 }
+function bedCount(){ return bedsInWork()+''; }
 /* шторка открывается классом .on — пересчитываем при каждом открытии */
 if($('profileModal')) new MutationObserver(()=>{ if($('profileModal').classList.contains('on')){ renderProfile(); renderAchCard(); renderPetStages(); renderBackupNote(); } })
   .observe($('profileModal'),{attributes:true,attributeFilter:['class']});
@@ -5021,6 +5386,7 @@ function applyBackup(d){
   if(Array.isArray(d.plants)&&d.plants.length){ VARIETIES.length=0; d.plants.forEach(v=>VARIETIES.push(v)); }
   if(d.plan&&typeof d.plan==='object') S.plan2027=d.plan;
   else if(d.rotation&&typeof d.rotation==='object') S.plan2027=d.rotation;   /* сторы после переименования */
+  if(d.profile&&typeof d.profile==='object') S.profile={...(S.profile||{}),name:String(d.profile.name||'')};
   syncToday(); demoBanner();
   S.filter='all'; S.jMonth='all'; S.jq='';
   if($('jSearch')) $('jSearch').value='';
@@ -5518,9 +5884,9 @@ function catWire(){
       if(hero.dataset.season!==ps){ ps=hero.dataset.season; catSpeak('season_'+ps); }
       if(hero.dataset.time!==pt){ pt=hero.dataset.time; if(catNight()&&CAT.mode!=='sleep') catSet('sleep'); }
     }).observe(hero,{attributes:true,attributeFilter:['data-season','data-time']});
-    /* заморозки: алерт на главной → кот нюхает и предупреждает */
+    /* заморозки: алерт на главной → кот нюхает и предупреждает (только если алерт виден) */
     const al=document.querySelector('.alert');
-    if(al&&/замороз/i.test(al.textContent)) setTimeout(()=>catSpeak('frost'),7200);
+    if(al&&al.style.display!=='none'&&/замороз/i.test(al.textContent)) setTimeout(()=>catSpeak('frost'),7200);
   }
 }
 function catSetMode(m){
@@ -5538,6 +5904,9 @@ window.GDCAT={CAT,CAT_BOX,CAT_FLOW,CAT_LINES,catSpeak,catSet,catInit,catStep,cat
 /* =====================================================
    ПЕРВЫЙ ЗАПУСК (+ ?tab= / ?bed= для скриншотов и deep-link)
    ===================================================== */
+/* C4: ?date=YYYY-MM-DD — фиксирует «сегодня» для QA и скриншотов (в демо не действует) */
+(function(){ const dq=new URLSearchParams(location.search).get('date');
+  if(dq&&/^\d{4}-\d{2}-\d{2}$/.test(dq)) window.__GD_NOW=dq+'T12:00:00'; })();
 const restored=Store.load();
 /* --- C0: режим данных. ?demo=1 → демо принудительно (QA/скриншоты);
    ?mine=1 → свой сад; восстановленный стор → TODAY по сохранённому режиму;
@@ -5551,8 +5920,12 @@ if(S.avatar) applyAvatar();   /* 📷 аватар: своё фото после
 if(S.units) renderUnits();   /* 📏 шаг 3.6: после load() — подсветить сохранённые единицы */
 const consentOk=consentLoad();
 parseEntryMonths();
-applyPlot(S.plot,true);
+if(!(S.plot>=0&&S.plot<PLOTS.length)) S.plot=0;
+syncPlotChips();
+if(PLOTS[S.plot]) $('plotSwitch').textContent=PLOTS[S.plot].name+' ▾';
+renderPlotCover(); renderCare();
 renderHome(); renderJournal(); renderCal(); renderRot(); renderPet(); renderJMonths(); renderHero(); renderHeroCap(); syncHeroPet(); renderPlants(); renderProfile(); renderAchCard();
+if(TITLES[S.tab]){ $('barTitle').textContent=TITLES[S.tab][0]; $('barSub').textContent=subtitleFor(S.tab); }
 layApply(); layMode(); vkBoot();
 /* ⏸ law: sync-кнопка скрыта — сервер не трогаем до подтверждения */
 /* UX-14: сброс отложенного save() при уходе со страницы */
@@ -5573,7 +5946,7 @@ if(Q.get('consent')==='1') consentOpen();
 if(Q.get('tab')&&TITLES[Q.get('tab')]) setTab(Q.get('tab'));
 if(Q.get('sec')==='rot'&&Q.get('tab')!=='plot'){ setTab('plot'); setSec('rot'); }
 else if(Q.get('sec')==='rot'){ setSec('rot'); }
-if(Q.get('bed')&&BED_DATA[Q.get('bed')]){ setTab('plot'); openSheet(Q.get('bed')); }
+if(Q.get('bed')){ setTab('plot'); openSheet(Q.get('bed')); }
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&$('obWrap').classList.contains('on')) obClose(); });
 </script>
 </body>
