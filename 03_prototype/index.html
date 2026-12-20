@@ -966,9 +966,9 @@ window.__gdErrs=[];
         <button class="qbtn" data-act="photo"><span class="ic">📷</span>Фото</button>
         <button class="qbtn alt" data-act="water"><span class="ic">💧</span>Полив</button>
       </div>
-      <div class="sec">Цель месяца</div>
-      <div class="card goal"><span id="goalText">Подкормить томаты дважды за июнь</span><b id="goalVal">1 / 2</b></div>
-      <div class="sec">На неделе</div>
+      <div class="sec" id="goalSec">Цель месяца</div>
+      <div class="card goal" id="goalCard"><span id="goalText">Подкормить томаты дважды за июнь</span><b id="goalVal">1 / 2</b></div>
+      <div class="sec" id="weekSec">На неделе</div>
       <div class="card" id="weekTasks"></div>
       <div class="card petcard" id="petCard">
         <div class="petemo" id="petEmo">🪴</div>
@@ -1651,7 +1651,7 @@ const S={ tab:'home', plot:0, filter:'all', jMonth:'all', jq:'', calMonth:5, cal
   consent:true, consentAt:null,  /* ⏸ law: пока accepted по умолчанию — сервер не трогаем */
   plantQ:'', plantFilter:'all', plan2027:{}, editId:null,
   region:'mid', layout:{}, layEdit:false, plans:{}, units:'m', avatar:null, tourSeen:false,
-  mode:'demo', modeAsk:false }; /* 'demo' = демо-профиль v0.5, 'mine' = свой сад */
+  mode:'demo', modeAsk:false, profile:{name:'Мария Садководова'} }; /* 'demo' = демо-профиль v0.5, 'mine' = свой сад */
 
 /* =====================================================
    РЕГИОНАЛЬНЫЙ КАЛЕНДАРЬ РАБОТ
@@ -1763,15 +1763,17 @@ function demoStart(){
   S.mode='demo'; S.modeAsk=false; S.calMonth=DEMO_TODAY.m; S.calYear=DEMO_TODAY.y;
   S.calSel={...DEMO_TODAY}; S.rotSel='2';
   S.streak=6; S.frozen=false; S.pet={xp:64,stage:3};
+  S.profile={name:'Мария Садководова'};
   S.plot=0; S.sec='map'; S.shKey=null; S.plans={}; S.plan2027={}; S.layout={};
 }
 function mineStart(){
   const n=now(); TODAY={m:n.getMonth(),y:n.getFullYear(),day:n.getDate()};
   S.mode='mine'; S.modeAsk=false; S.calMonth=TODAY.m; S.calYear=TODAY.y; S.calSel={...TODAY};
   S.rotSel=String(TODAY.y); S.streak=0; S.frozen=false; S.pet={xp:0,stage:0};
+  S.profile={name:''};
   PLOTS.length=0;
-  PLOTS.push({id:'mine', name:'🌱 Мой участок', area:'6 соток', cover:'summer',
-    desc:'', meta:{soil:'', sun:'', water:'', planted:''}, size:{w:0,h:0}});
+  PLOTS.push({id:'mine', name:'🌱 Мой участок', area:'', cover:'summer',
+    desc:'', meta:{soil:'', sun:'', water:'', planted:''}, size:null});
   TASKS.splice(0,TASKS.length);
   ENTRIES.splice(0,ENTRIES.length);
   VARIETIES.splice(0,VARIETIES.length);
@@ -1856,6 +1858,7 @@ function icalExport(){
 function refreshAll(){
   parseEntryMonths();
   renderHome(); renderJMonths(); renderJournal(); renderCal(); renderRot(); renderPet(); renderPlants();
+  renderHero(); renderProfile(); renderAchCard();
   renderUnits(); layApply(); layMode(); renderWorkCal(); applyPlot(S.plot,true);
   demoBanner(); renderBackupNote();
 }
@@ -2149,14 +2152,30 @@ function renderHome(){
   renderReminders();
   const today=TASKS.filter(t=>t.where==='home');
   const done=today.filter(t=>t.done).length;
+  const emptyMine=S.mode==='mine'&&!TASKS.length&&!ENTRIES.length&&!VARIETIES.length;
   $('homeCount').textContent='Сегодня · '+today.length+' '+plural(today.length,'задача','задачи','задач');
   $('homeCounter').textContent=done+'/'+today.length+' готово';
-  $('todayTasks').innerHTML=today.map(taskRow).join('');
+  $('todayTasks').innerHTML=today.length?today.map(taskRow).join('')
+    :(S.mode==='mine'
+      ?'<div class="ts" style="padding:8px 2px;color:var(--ink2)">Пока ни одной задачи — добавь первую, и сад начнёт жить.</div>'
+        +'<button type="button" class="sbtn main" id="homeFirstTask" style="width:100%;margin-top:8px">＋ Первая задача</button>'
+      :'<div class="ts" style="padding:8px 2px">Задач на сегодня нет 🌿</div>');
   const week=TASKS.filter(t=>t.where==='week');
   $('weekTasks').innerHTML=week.map(taskRow).join('')||'<div class="ts" style="padding:8px 2px">Задач на неделе нет 🌿</div>';
-  const goalDone=MONTH_GOAL.ids.filter(id=>{ const t=TASKS.find(x=>x.id===id); return t&&t.done; }).length;
-  if($('goalText')) $('goalText').textContent=MONTH_GOAL.title;
-  $('goalVal').textContent=Math.min(goalDone,MONTH_GOAL.need)+' / '+MONTH_GOAL.need;
+  /* C3: в своём саду не показываем демо-цель из июня и пустые блоки, пока нет данных */
+  const showGoal=S.mode==='demo';
+  if($('goalSec')) $('goalSec').style.display=showGoal?'':'none';
+  if($('goalCard')) $('goalCard').style.display=showGoal?'':'none';
+  const showWeek=S.mode==='demo'||week.length>0;
+  if($('weekSec')) $('weekSec').style.display=showWeek?'':'none';
+  if($('weekTasks')) $('weekTasks').style.display=showWeek?'':'none';
+  if($('petCard')) $('petCard').style.display=emptyMine?'none':'';
+  if(showGoal){
+    const goalDone=MONTH_GOAL.ids.filter(id=>{ const t=TASKS.find(x=>x.id===id); return t&&t.done; }).length;
+    if($('goalText')) $('goalText').textContent=MONTH_GOAL.title;
+    $('goalVal').textContent=Math.min(goalDone,MONTH_GOAL.need)+' / '+MONTH_GOAL.need;
+  }
+  const ft=$('homeFirstTask'); if(ft) ft.addEventListener('click',()=>openTaskModal());
   document.querySelectorAll('#todayTasks .cb,#weekTasks .cb').forEach(cb=>{
     cb.addEventListener('click',()=>toggleTask(cb.closest('.task').dataset.id));
   });
@@ -2209,7 +2228,7 @@ document.querySelectorAll('.qbtn').forEach(b=>b.addEventListener('click',()=>{
   if(a==='water'){ logWater(); petAddXp('полив'); save(); }
 }));
 /* переключение участка (шапка главной ↔ чипы на «Участке») */
-function plotSub(){ const p=PLOTS[S.plot]; return p.area; }
+function plotSub(){ const p=PLOTS[S.plot]; if(!p) return ''; return p.area||(p.id==='mine'?'площадь не задана':''); }
 /* 📐 шаг 3.6: текст площади для шапки — берём size из плана если есть */
 function plotArea(){
   const p=PLOTS[S.plot]; if(!p) return '';
@@ -2799,6 +2818,7 @@ function initials(name){
 function setVKUser(u){
   if(!u||!u.id) return;
   const name=[u.first_name,u.last_name].filter(Boolean).join(' ')||'Садовод';
+  S.profile={...(S.profile||{}),name:name};
   $('profName').textContent=name;
   $('profSub').textContent='ВКонтакте · id '+u.id;
   $('profAva').textContent=initials(name).toUpperCase()||'ВК';
@@ -2851,7 +2871,8 @@ $('profAvaFile').addEventListener('change',e=>{
 });
 $('avatarBtn').addEventListener('click',()=>{
   openProfile();
-  toast('👩‍🌾 Мария Садководова\nпрофиль открыт');
+  const nm=String((S.profile&&S.profile.name)||'').trim()||'Садовод';
+  toast('👩‍🌾 '+nm+'\nпрофиль открыт');
 });
 $('avatarBtn').addEventListener('keydown',e=>{
   if(e.key==='Enter'||e.key===' '){ e.preventDefault(); openProfile(); }
@@ -4852,6 +4873,14 @@ const statCell=(ic,label,val)=>'<div class="stat"><i>'+ic+'</i><b>'+val+'</b><sp
 function renderProfile(){
   const g=$('pfGrid'); if(!g) return;
   applyAvatar();   /* 📷 своё фото аватара поверх инициалов/ВК */
+  /* C3: имя из профиля (в своём саду — «Садовод», без Марии) */
+  const nm=String((S.profile&&S.profile.name)||'').trim()||'Садовод';
+  if($('profName')) $('profName').textContent=nm;
+  if(!S.avatar&&$('profAva')&&!VK_CTX.userID){
+    const ini=initials(nm).toUpperCase()||'🌱';
+    $('profAva').textContent=ini;
+    if($('avatarBtn')) $('avatarBtn').textContent=ini;
+  }
   g.innerHTML=statCell('✅','выполнено задач',cntOf(()=>TASKS.filter(t=>t.done)))
     + statCell('📔','записей в дневнике',cntOf(()=>ENTRIES))
     + statCell('🌱','сортов в справочнике',cntOf(()=>VARIETIES))
@@ -5189,16 +5218,41 @@ function heroCrop(fam,x,y,w,h){
   }
   return out;
 }
+function heroFamOf(o){
+  if(o&&o.fam&&FAM[o.fam]) return o.fam;
+  const c=String((o&&o.crop)||'');
+  if(/огур|кабач|тыкв|дын|патиссон/.test(c)) return 'cuc';
+  if(/томат|помидор|перец|баклаж|картоф/.test(c)) return 'sol';
+  if(/фасол|горох|боб/.test(c)) return 'fab';
+  if(/лук|чеснок/.test(c)) return 'ama';
+  return 'oth';
+}
 function renderHero(){
   renderHeroLit(); renderHeroHarvest();
   const g=$('heroBeds'); if(!g) return;
-  g.innerHTML=HERO_BEDS.map(b=>{
-    const d=BED_DATA[b.k]; if(!d) return '';
-    return `<g class="h-bed" data-hbed="${b.k}" tabindex="0" role="button" aria-label="Открыть карточку: ${esc(d.title)}">
-      <title>${esc(d.title)}: ${esc(d.current)}</title>
-      <rect class="body" x="${b.x}" y="${b.y}" width="${b.w}" height="${b.h}" rx="5" fill="#cfa878" stroke="#ab8556" stroke-width="1.2"/>
-      <rect x="${b.x+2}" y="${b.y+2}" width="${b.w-4}" height="${b.h-4}" rx="4" fill="#b98f5f" opacity=".38"/>
-      ${heroCrop(d.family,b.x,b.y,b.w,b.h)}
+  const isDemo=S.mode==='demo';
+  let beds=[];
+  if(isDemo){
+    beds=HERO_BEDS.map(b=>{
+      const d=BED_DATA[b.k]; if(!d) return null;
+      return {key:b.k,slot:b,title:d.title,current:d.current,family:d.family};
+    }).filter(Boolean);
+  } else {
+    /* C3: в своём саду миниатюра показывает объекты плана, а не демо-грядки */
+    let objs=[];
+    try{ objs=(planOf().objs||[]).filter(o=>o.kind==='bed'); }catch(e){ objs=[]; }
+    beds=objs.slice(0,HERO_BEDS.length).map((o,i)=>({
+      key:o.bkey||o.id, slot:HERO_BEDS[i], title:o.name||('Грядка № '+(i+1)),
+      current:o.crop||o.name||'грядка', family:heroFamOf(o)
+    }));
+  }
+  g.innerHTML=beds.map(b=>{
+    const s=b.slot;
+    return `<g class="h-bed" data-hbed="${esc(b.key)}" tabindex="0" role="button" aria-label="Открыть карточку: ${esc(b.title)}">
+      <title>${esc(b.title)}: ${esc(b.current)}</title>
+      <rect class="body" x="${s.x}" y="${s.y}" width="${s.w}" height="${s.h}" rx="5" fill="#cfa878" stroke="#ab8556" stroke-width="1.2"/>
+      <rect x="${s.x+2}" y="${s.y+2}" width="${s.w-4}" height="${s.h-4}" rx="4" fill="#b98f5f" opacity=".38"/>
+      ${heroCrop(b.family,s.x,s.y,s.w,s.h)}
     </g>`;
   }).join('');
   g.querySelectorAll('.h-bed').forEach(el=>{
@@ -5208,8 +5262,10 @@ function renderHero(){
     });
   });
   /* зелень в теплице — цветом семьи её грядки */
-  const tc=BED_DATA['Теплица'], col=tc&&tc.family==='cuc'?'#6fae56':'#8fbf6f';
-  document.querySelectorAll('.h-gcrop').forEach(c=>c.setAttribute('fill',col));
+  if(isDemo){
+    const tc=BED_DATA['Теплица'], col=tc&&tc.family==='cuc'?'#6fae56':'#8fbf6f';
+    document.querySelectorAll('.h-gcrop').forEach(c=>c.setAttribute('fill',col));
+  }
   syncHeroPet();
 }
 /* сезон берём из демо-даты (приложение живёт в июне), ?season= перекрывает */
@@ -5495,7 +5551,8 @@ if(S.avatar) applyAvatar();   /* 📷 аватар: своё фото после
 if(S.units) renderUnits();   /* 📏 шаг 3.6: после load() — подсветить сохранённые единицы */
 const consentOk=consentLoad();
 parseEntryMonths();
-renderHome(); renderJournal(); renderCal(); renderRot(); renderPet(); renderJMonths(); renderHero(); renderHeroCap(); syncHeroPet(); renderPlants();
+applyPlot(S.plot,true);
+renderHome(); renderJournal(); renderCal(); renderRot(); renderPet(); renderJMonths(); renderHero(); renderHeroCap(); syncHeroPet(); renderPlants(); renderProfile(); renderAchCard();
 layApply(); layMode(); vkBoot();
 /* ⏸ law: sync-кнопка скрыта — сервер не трогаем до подтверждения */
 /* UX-14: сброс отложенного save() при уходе со страницы */

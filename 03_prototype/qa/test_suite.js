@@ -15,6 +15,9 @@ function t(name,fn){
 const has=(s,sub)=>s&&s.includes(sub)?{ok:1}:{ok:0,got:String(s).slice(0,110),sub};
 
 function boot(query=''){ 
+  /* C0: тесты по умолчанию живут в демо-режиме (сиды v0.5 + 13.06.2026).
+     ?mine=1 / ?fresh=1 — явные исключения (свой сад, холодный первый запуск) */
+  if(!/[?&](mine|fresh)=/.test(query)) query+=(query.includes('?')?'&':'?')+'demo=1';
   const dom=new JSDOM(html,{url:'https://app.local/index.html'+query,runScripts:'dangerously',pretendToBeVisual:true,
     beforeParse(w){ w.matchMedia=w.matchMedia||(()=>({matches:false,addListener(){},removeListener(){},addEventListener(){},removeEventListener(){}}));
       w.URL.createObjectURL=()=>'blob:x'; w.URL.revokeObjectURL=()=>{};
@@ -3545,7 +3548,7 @@ t('44.2 ?demo=1 → демо: сиды, 13.06.2026, баннер виден',()=
     ?{ok:1}:{ok:0,got:'mode='+mode+' today='+today+' banner='+banner+' tasks='+tasks+' calM='+calM+' plots='+plots};
 });
 t('44.3 первый запуск → modeAsk, шаг 0 онбординга: «Свой сад» / «Посмотреть демо»',()=>{
-  const {d,$}=boot('');
+  const {d,$}=boot('?fresh=1');
   const ask=d.getElementById('obWrap').classList.contains('on');
   const title=$('obTitle').textContent;
   const next=$('obNext').textContent;
@@ -3555,7 +3558,7 @@ t('44.3 первый запуск → modeAsk, шаг 0 онбординга: «
     ?{ok:1}:{ok:0,got:'on='+ask+' title='+title+' next='+next+' skip='+skip+' dots='+dots};
 });
 t('44.4 шаг 0 «Свой сад» → mine + шаг 1 + модалка участка открыта',()=>{
-  const {d,w,click,$}=boot('');
+  const {d,w,click,$}=boot('?fresh=1');
   click('obNext');   /* шаг 0 → Свой сад */
   const mode=w.eval('S.mode');
   const tasks=w.eval('TASKS.length');
