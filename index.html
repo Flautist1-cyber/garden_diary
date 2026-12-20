@@ -65,7 +65,7 @@ window.__gdErrs=[];
   .screen.active{display:block}
   /* ---------- tabbar ---------- */
   .tabbar{position:absolute; bottom:0; left:0; right:0; height:82px; background:#fffdf8; border-top:1px solid var(--line);
-          display:flex; z-index:50; padding-bottom:14px}
+          display:flex; z-index:90; padding-bottom:14px} /* L43: tabbar ВЫШЕ шита (80) и бэкдропа (70) — иначе шит на 78% высоты перекрывает вкладки и палец тапает «etxt» вместо таба */
   .tab{flex:1; border:0; background:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:3px;
        font-size:11.5px; color:var(--ink2); cursor:pointer; font-family:inherit}
   .tab .ic{font-size:20px; line-height:1; filter:grayscale(1); opacity:.78}
@@ -328,6 +328,28 @@ window.__gdErrs=[];
   .cat-bubble.show{opacity:1; transform:translateY(0)}
   .cat-bubble::after{content:''; position:absolute; bottom:-6.5px; left:22px; width:0; height:0;
     border:6px solid transparent; border-top-color:#3d3226; border-bottom-width:0}
+  /* ---------- 🐱 КОТОПЫТ — UI-маскот в углу ---------- */
+  .buddy{position:absolute; right:9px; bottom:92px; width:54px; height:54px; z-index:79;
+          cursor:pointer; opacity:0; visibility:hidden; transform:translateY(10px); pointer-events:none;
+          transition:opacity .35s, transform .35s, visibility .35s; -webkit-tap-highlight-color:transparent}
+  .buddy.on{opacity:1; visibility:visible; transform:none; pointer-events:auto}
+  .buddy img{width:100%; height:100%; display:block;
+          box-shadow:0 4px 14px rgba(30,40,25,.18); animation:buddy-breathe 3.4s ease-in-out infinite}
+  .buddy img.pop{animation:buddy-pop .45s cubic-bezier(.34,1.56,.64,1), buddy-breathe 3.4s ease-in-out .45s infinite}
+  .buddy img.wig{animation:buddy-wig .6s ease-in-out, buddy-breathe 3.4s ease-in-out .6s infinite}
+  @keyframes buddy-breathe{0%,100%{transform:translateY(0)}50%{transform:translateY(-1.8px)}}
+  @keyframes buddy-pop{0%{transform:scale(.8)}60%{transform:scale(1.08)}100%{transform:scale(1)}}
+  @keyframes buddy-wig{0%,100%{transform:rotate(0)}25%{transform:rotate(-7deg)}50%{transform:rotate(6deg)}75%{transform:rotate(-4deg)}}
+  .buddy-say{position:absolute; bottom:calc(100% + 7px); right:0; width:max-content; max-width:186px;
+          background:#fffdf6; border:1.5px solid #3d3226; border-radius:10px; padding:6px 10px;
+          font-size:11px; font-weight:700; line-height:1.32; color:var(--ink);
+          box-shadow:0 3px 10px rgba(30,40,25,.2); opacity:0; transform:translateY(4px);
+          transition:opacity .3s, transform .3s; pointer-events:none}
+  .buddy-say.show{opacity:1; transform:translateY(0)}
+  .buddy-say::after{content:''; position:absolute; bottom:-6.5px; right:20px; width:0; height:0;
+          border:6px solid transparent; border-top-color:#3d3226; border-bottom-width:0}
+  @media (prefers-reduced-motion:reduce){ .buddy img, .obcard .obcat{animation:none} }
+  html.vk .buddy, html.embed .buddy{bottom:calc(108px + max(env(safe-area-inset-bottom,0px), var(--vk-bottom)))}
   /* ---------- участок ---------- */
   .plan{background:#fff; border:1px solid var(--line); border-radius:var(--radius); padding:8px; margin-bottom:12px}
   .plan svg{width:100%; display:block; border-radius:10px}
@@ -342,7 +364,7 @@ window.__gdErrs=[];
   .backdrop{position:absolute; inset:0; background:rgba(20,26,18,.42); opacity:0; pointer-events:none; transition:.25s; z-index:70}
   .backdrop.on{opacity:1; pointer-events:auto}
   .sheet{position:absolute; left:0; right:0; bottom:0; background:#fffdf8; border-radius:26px 26px 0 0; z-index:80;
-         transform:translateY(105%); transition:transform .28s cubic-bezier(.2,.8,.25,1); padding:10px 18px 26px; max-height:78%; overflow-y:auto}
+         transform:translateY(105%); transition:transform .28s cubic-bezier(.2,.8,.25,1); padding:10px 18px 26px; max-height:calc(100% - 96px); overflow-y:auto} /* L43: 78%→фикс: шит поднимается до appbar, но таббар (z90) остаётся видим и кликабельным */
   .sheet.on{transform:translateY(0)}
   .grab{width:44px; height:5px; border-radius:3px; background:#d8dcd2; margin:4px auto 12px}
   .sheet h3{font-size:17px; font-weight:800}
@@ -445,6 +467,8 @@ window.__gdErrs=[];
   .obcard{background:#fffdf8; border-radius:22px; padding:22px 20px; width:100%; max-width:320px; text-align:center; max-height:88vh; overflow-y:auto}
   .pm-morebtn{width:100%; margin-top:10px}
   .obcard .oic{font-size:44px; margin-bottom:10px}
+  .obcard .oic .obcat{width:112px; height:112px; border-radius:22px; display:inline-block;
+          box-shadow:0 4px 16px rgba(30,40,25,.2); animation:buddy-breathe 3.4s ease-in-out infinite}
   .obcard h3{font-size:17px; font-weight:800; margin-bottom:7px}
   .obcard p{font-size:13px; color:var(--ink2); line-height:1.5; margin-bottom:14px}
   .obdots{display:flex; gap:6px; justify-content:center; margin-bottom:14px}
@@ -759,6 +783,14 @@ window.__gdErrs=[];
   html.vk main, html.embed main{top:calc(78px + max(env(safe-area-inset-top,0px), var(--vk-top)))}
   html.vk .tabbar, html.embed .tabbar{padding-bottom:calc(12px + max(env(safe-area-inset-bottom,0px), var(--vk-bottom))); height:calc(84px + max(env(safe-area-inset-bottom,0px), var(--vk-bottom)))}
   @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation-duration:.01ms!important; transition-duration:.01ms!important}}
+
+/* 🐱 Котопыт: 12 стадий + праздник роста + тап по панеле */
+.petcard.pulse{ animation:petPulse .9s ease 2; }
+@keyframes petPulse{ 0%{transform:scale(1)} 40%{transform:scale(1.035)} 100%{transform:scale(1)} }
+.petcard{ cursor:pointer; }
+#pfStages .pstage{ cursor:pointer; -webkit-tap-highlight-color:transparent; transition:transform .12s ease; }
+#pfStages .pstage:active{ transform:scale(.94); }
+#pfStages .pstage.lock{ opacity:.55; filter:grayscale(.65); }
 </style>
 </head>
 <body>
@@ -1503,6 +1535,12 @@ window.__gdErrs=[];
     </div>
   </div>
 
+  <!-- ---------- 🐱 КОТОПЫТ — UI-маскот (домовой-гид в углу) ---------- -->
+  <div class="buddy" id="buddy" role="button" tabindex="0" aria-label="Котопыт — домовой садовый. Нажми, чтобы услышать реплику">
+    <div class="buddy-say" id="buddySay" aria-live="polite"></div>
+    <img id="buddyImg" src="" alt="" draggable="false">
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-msg" id="toastMsg"></span><button type="button" class="toast-btn" id="toastActBtn" hidden></button></div>
 </div>
 
@@ -1946,9 +1984,9 @@ function obRender(){
   /* C0 шаг 0: режим данных. Обёртка поверх обычных шагов: modeAsk — первый запуск,
      обI=0 — мы на первом шаге. Обработчики ниже смотрят на те же два условия */
   if(S.modeAsk&&obI===0){
-    $('obIc').textContent='🌱';
+    $('obIc').innerHTML='<img class="obcat" src="'+(BUDDY.petPose&&BUDDY.petPose!=='idle'?BUDDY.petPose:'idle')+'" alt="Котопыт — домовой садовый">'; /* 🐱 вместо эмодзи — сам маскот (со своей стадией) */
     $('obTitle').textContent='Добро пожаловать в Дневник садовода!';
-    $('obText').textContent='Это не просто электронный дневник, а твой гид по саду и огороду: план посадок, севооборот и результаты по годам — всё в одном месте. Начни со своего сада или загляни в демо — сад потом легко перенести на другое устройство: Профиль → «💾 Данные».';
+    $('obText').textContent='Это не просто электронный дневник, а твой гид по саду и огороду: план посадок, севооборот и результаты по годам — всё в одном месте. А в углу живёт Котопыт — домовой садовый: жми на него, он всё объяснит. Сад потом легко перенести на другое устройство: Профиль → «💾 Данные».';
     $('obDots').innerHTML='';
     $('obSkip').textContent='👀 Посмотреть демо';
     $('obNext').textContent='🌱 Свой сад';
@@ -1957,14 +1995,18 @@ function obRender(){
   }
   const s=OB_STEPS[obI];
   $('obSkip').textContent='Пропустить';
-  $('obIc').textContent=s.ic; $('obTitle').textContent=s.t; $('obText').textContent=s.p;
+  $('obIc').innerHTML=s.ic; $('obTitle').textContent=s.t; $('obText').textContent=s.p;
   $('obDots').innerHTML=OB_STEPS.map((_,i)=>'<i class="'+(i===obI?'on':'')+'"></i>').join('');
   const last=obI===OB_STEPS.length-1;
   $('obNext').textContent=last?'🌱 Настроить участок':'Дальше';
   $('obNext').classList.toggle('cta',last);
 }
 function obOpen(){ obI=0; obRender(); modalOpened('obWrap'); $('obWrap').classList.add('on'); }
-function obClose(){ $('obWrap').classList.remove('on'); modalClosed('obWrap'); S.obSeen=true; S.modeAsk=false; save(); Store.flush(); }
+function obClose(){ $('obWrap').classList.remove('on'); modalClosed('obWrap'); S.obSeen=true; S.modeAsk=false; save(); Store.flush();
+  /* 🐱 Котопыт здоровается после онбординга (один раз на устройство) */
+  if(!BUDDY.hi){ BUDDY.hi=true; try{ localStorage.setItem('gd_buddyHi','1'); }catch(e){} }
+  setTimeout(()=>buddySay('hello'),700);
+}
 $('obNext').addEventListener('click',()=>{
   /* C0 шаг 0: «Свой сад» — пустой сад, живой календарь; дальше сразу к настройке участка */
   if(S.modeAsk&&obI===0){
@@ -2160,6 +2202,7 @@ function toggleTask(id){
   renderCalDots();
   if(S.tab==='cal') renderCalTasks();
   if(t.done) petAddXp('задача'); else petSubXp('задача');
+  if(t.done) buddyParty('task'); /* 🐱 Котопыт празднует закрытую задачу */
   /* фаза 2: сбор/урожай — деревце в миниатюре растёт; фаза 2a — лампочки в окне */
   renderHeroHarvest(); renderHeroLit();
   save();
@@ -2240,6 +2283,7 @@ function setTab(id){
   if(id==='cal'){ renderCal(); if(S.csec==='season') renderSeason(S.cseason||'spring'); }
   if(id==='plants'){ renderPlants(); renderCare(); }
   if(id==='plot'){ syncPlotChips(); setSec(S.sec); $('barSub').textContent=plotSub(); }
+  buddyTab(id); /* 🐱 Котопыт: поза под вкладку */
 }
 document.querySelectorAll('.tab').forEach(t=>t.addEventListener('click',()=>setTab(t.dataset.s)));
 
@@ -2332,6 +2376,7 @@ function logWater(){
       water:{day:TODAY.day, month:TODAY.m, year:TODAY.y, plot:S.plot, n:1}});
   }
   renderJMonths(); renderJournal();
+  buddySay('water'); /* 🐱 Котопыт: полив засчитан */
 }
 /* быстрые действия */
 document.querySelectorAll('.qbtn').forEach(b=>b.addEventListener('click',()=>{
@@ -3032,7 +3077,7 @@ function renderAchCard(){
   const done=TASKS.filter(t=>t.done).length;
   const el=$('achCard'); if(!el) return;
   el.innerHTML=
-    '<div class="ach-emoji">'+cur.emo+'</div>'
+    '<div class="ach-emoji">'+(cur.img?'<img src="'+BUDDY_IMG[cur.img]+'" alt="'+cur.name+'" style="width:56px;height:56px;border-radius:14px;display:inline-block">':cur.emo)+'</div>'
     +'<div class="ach-title">'+name+'</div>'
     +'<div class="ach-sub">'+cur.name+' · '+S.streak+' '+plural(S.streak,'день','дня','дней')+' ухода</div>'
     +'<div class="ach-stats">'
@@ -3050,13 +3095,23 @@ function renderPetStages(){
   const el=$('pfStages'); if(!el) return;
   const st=PET.stage();
   el.innerHTML=PET.stages.map((s,i)=>{
-    const done=i<st, cur=i===st;
-    return '<div class="pstage'+(done?' done':'')+(cur?' cur':'')+'">'
-      +'<div class="ps-emo">'+(done||cur?s.emo:'🔒')+'</div>'
-      +'<div class="ps-name">'+s.name+'</div>'
+    const done=i<st, cur=i===st, unlocked=done||cur;
+    return '<div class="pstage'+(done?' done':'')+(cur?' cur':'')+(!unlocked?' lock':'')+'" data-i="'+i+'" role="button" tabindex="0" title="'+s.name+'">'
+      +'<div class="ps-emo">'+(unlocked&&s.img&&BUDDY_IMG[s.img]
+        ?'<img src="'+BUDDY_IMG[s.img]+'" alt="'+s.name+'" style="width:26px;height:26px;border-radius:7px;display:inline-block">'
+        :unlocked?s.emo:'🔒')+'</div>'
+      +'<div class="ps-name">'+(unlocked?s.name:'???')+'</div>'
       +'<div class="ps-need">'+s.need+' '+plural(s.need,'день','дня','дней')+'</div>'
     +'</div>';
   }).join('');
+  el.querySelectorAll('.pstage').forEach(t=>{
+    t.addEventListener('click',()=>{
+      const i=+t.dataset.i, sp=PET.stages[i];
+      if(i<=st) toast((i===st?'🏆 ':'✅ ')+sp.emo+' «'+sp.name+'» — '+sp.desc);
+      else toast('🔒 «'+sp.name+'» — нужен стрик '+sp.need+' '+plural(sp.need,'день','дня','дней'));
+      const img=$('buddyImg'); if(img&&i<=st){ img.classList.remove('wig'); void img.offsetWidth; img.classList.add('wig'); }
+    });
+  });
 }
 /* ---------- 📤 Текст достижений ---------- */
 function achBuildText(){
@@ -3372,6 +3427,7 @@ $('journalList').addEventListener('click',e=>{
   const b=e.target.closest('.del'); if(!b) return;
   const i=+b.dataset.e; if(!(i>=0)||i>=ENTRIES.length) return;
   const gone=ENTRIES.splice(i,1)[0];
+  buddyReact('sad','del',3200); /* 🐱 Котопыт огрустил (есть отмена в тосте!) */
   renderJMonths(); renderJournal(); renderPlants(); save();
   toastAct('📔 Запись удалена',()=>{
     ENTRIES.splice(i,0,gone);
@@ -4772,12 +4828,18 @@ function renderStreak(){
 }
 const PET={
   stages:[
-    {emo:'🌱', name:'Росток',     desc:'Проклюнулся! Каждый день ухода — и он вытянется.',        need:1},
-    {emo:'🌿', name:'Взрослый куст', desc:'Ветвится. Уже можно срезать зелень для чая.',          need:3},
-    {emo:'🪴', name:'Куст',       desc:'Крепнет. Ещё немного ухода — и зацветёт.',                need:5},
-    {emo:'🌸', name:'Цветение',   desc:'Пахнет! Осталось дождаться плодов.',                       need:8},
-    {emo:'🍅', name:'Плодоношение', desc:'Плоды! Собери урожай и сохрани семена на следующий год.', need:12},
-    {emo:'🎍', name:'Полный сад', desc:'Урожай, семена и история грядок — всё твоё.',             need:16}
+    {img:'st_dirt',    emo:'🟫', name:'Грядки',            desc:'Голая земля. Но дневник-то уже начат — значит, что-то прорастёт.', need:0},
+    {img:'st_seed',    emo:'🌰', name:'Зерно',             desc:'Ты завёл дневник — и в земле уже что-то щёлкает.', need:1},
+    {img:'st_sprout',  emo:'🌱', name:'Росток',            desc:'Проклюнулся! Каждый день ухода — и он вытянется.', need:2},
+    {img:'st_leaf2',   emo:'🌿', name:'Двулистик',         desc:'Два листика. Два дела. Уже не так пусто.', need:3},
+    {img:'st_kitten',  emo:'🐱', name:'Котёнок',           desc:'Появился котёнок. Помогает. Говорят, мурчит.', need:4},
+    {img:'st_kleaf',   emo:'🍃', name:'Кот с листиком',    desc:'Котёнок нашёл первый листик. Теперь он кот-садовод.', need:5},
+    {img:'st_teen',    emo:'🪴', name:'Подросток',         desc:'Вырос из ростка. Носит лейку и делает вид, что взрослый.', need:6},
+    {img:'st_can',     emo:'🚿', name:'Садовод',           desc:'Неделя! Лейка в лапах. Почти как ты, только без планшета.', need:7},
+    {img:'st_crown',   emo:'🌸', name:'Венок',             desc:'Венок из одуванчиков. Не спрашивай. Красивый же.', need:8},
+    {img:'st_hat',     emo:'👒', name:'Шляпа',             desc:'Соломенная шляпа. Защита от солнца и осуждения.', need:9},
+    {img:'st_lantern', emo:'🏮', name:'Фонарь',            desc:'Фонарь! Теперь и ночью найдёт, что полить.', need:10},
+    {img:'st_spirit',  emo:'👻', name:'Дух сада',          desc:'Легенда. Призрак садовода с косой. Редкость уровня «ботаник».', need:11}
   ],
   stage(){
     const n=S.streak; let st=0;
@@ -4785,31 +4847,57 @@ const PET={
     return st;
   }
 };
+function petStageUpFx(now){
+  const card=$('petCard'); if(card){ card.classList.remove('pulse'); void card.offsetWidth; card.classList.add('pulse'); }
+  if($('buddy')){ buddyPose(PET.stages[now].img); buddyParty('stage'); }
+  setTimeout(()=>{ buddySay('stage'); if(typeof catSpeak==='function') catSpeak('stage'); },1400);
+}
 function petAddXp(why){
-  S.streak += 1;                     /* каждый уход — день серии */
+  S.streak += 1;
+  const was=PET.stage();
   renderPet();
-  toast((why==='полив'?'💧 Полив в дневнике · ':'🌱 Уход засчитан · ')+'серия '+S.streak+' дн.');
+  const now=PET.stage();
+  toast((why==='полив'?'💧 Полив в дневнике · ':'🌱 Уход засчитан · ')+'серия '+S.streak+' дн.'+(now>was?' · 🏆 «'+PET.stages[now].name+'»!' : ''));
+  if(now>was) petStageUpFx(now);
 }
 function petSubXp(why){
-  S.streak = Math.max(0, S.streak - 1); /* снятие галочки — откат серии */
+  S.streak = Math.max(0, S.streak - 1);
+  const was=PET.stage();
   renderPet();
+  const now=PET.stage();
   toast((why==='полив'?'💧 ':'🌱 ')+'Откат · серия '+S.streak+' дн.');
+  if(now<was&&$('buddy')) buddyPose(PET.stages[now].img);
 }
 function renderPet(){
-  const st=PET.stage(), cur=PET.stages[st], nxt=PET.stages[st+1]||null;
+  const st0=PET.stage();
+  let st=st0;
+  try{ const v=new URLSearchParams(location.search).get('stage'); if(v!==null){ const n=+v; if(Number.isFinite(n)&&n>=0&&n<PET.stages.length) st=n; } }catch(e){} /* ?stage=N — предпросмотр стадии */
+  const cur=PET.stages[st], nxt=PET.stages[st+1]||null;
   const prev=st>0?PET.stages[st-1].need:0;
   const nextN=nxt?nxt.need:PET.stages[PET.stages.length-1].need;
   const prog=nxt?Math.min(100,Math.max(6,Math.round((S.streak-prev)/(nextN-prev)*100))):100;
-  $('petEmo').textContent=cur.emo;
+  const pe=$('petEmo');
+  if(cur.img&&BUDDY_IMG[cur.img]){ pe.innerHTML='<img src="'+BUDDY_IMG[cur.img]+'" alt="'+cur.name+'" style="width:46px;height:46px;border-radius:12px;display:block">'; }
+  else{ pe.textContent=cur.emo; }
   $('petName').textContent=cur.name;
   $('petDesc').textContent=cur.desc;
   $('petBar').style.width=prog+'%';
   $('petStage').textContent=nxt
-    ?('Стадия '+(st+1)+' из 6 · до «'+nxt.name+'»: '+(nxt.need-S.streak)+' '+(nxt.need-S.streak===1?'день':(nxt.need-S.streak<5?'дня':'дней'))+' ухода')
-    :'Стадия 6 из 6 · полный сад 🎉';
+    ?('Стадия '+(st+1)+' из 12 · до «'+nxt.name+'»: '+(nxt.need-S.streak)+' '+plural(nxt.need-S.streak,'день','дня','дней')+' ухода')
+    :'Стадия 12 из 12 · дух сада 🎉';
   renderStreak();
+  /* 🐱 кот-маскот: поза = стадия питомца (4+); смена стадии — праздник */
+  const BP=PET.stages[st0].img||'idle';
+  if(BUDDY.petPose!==BP){
+    const up=BUDDY.petPose!=null&&st0>BUDDY.petStage;
+    BUDDY.petPose=BP; BUDDY.petStage=st0;
+    if(up&&$('buddy')){ buddyPose(BP); buddyParty('stage'); }
+    else if($('buddy')&&BUDDY.pose==='idle') buddyPose(BP);
+  }
   syncHeroPet();
 }
+/* 🐱 тап по карточке питомца → профиль, к панеле стадий */
+(()=>{ const pc=$('petCard'); if(pc) pc.addEventListener('click',()=>{ openProfile(); setTimeout(()=>{ const el=$('pfStages'); if(el) el.scrollIntoView({behavior:'smooth',block:'center'}); },180); }); })();
 /* =====================================================
    NIGHT-UPTADE: персистентность, модалки, фото, импорт, офлайн
    ===================================================== */
@@ -5232,6 +5320,7 @@ $('entrySave').addEventListener('click',()=>{
   renderJMonths(); renderJournal(); renderPlants();
   closeEntryModal(); save();
   toast('📔 Запись добавлена в дневник');
+  buddyParty('saved'); /* 🐱 Котопыт: запись сохранена */
 });
 $('jNew').addEventListener('click',()=>openEntryModal(false));
 
@@ -5304,6 +5393,385 @@ function bedsInWork(){
 }
 function bedCount(){ return bedsInWork()+''; }
 /* шторка открывается классом .on — пересчитываем при каждом открытии */
+function renderHeroCap(){
+  const cap=$('heroCap'), hero=$('gardenHero'); if(!cap||!hero) return;
+  const s=heroSeason(); hero.dataset.season=s;
+  cap.textContent=HERO_SEASON[s];
+}
+/* время суток: утро/день/вечер/ночь — по часам, ?time= для демо и QA */
+function applyHeroTime(force){
+  const hero=$('gardenHero'); if(!hero) return;
+  const h=new Date().getHours();
+  hero.dataset.time=force||(h>=6&&h<19?'day':(h>=19&&h<22?'eve':'night'));
+  /* дым из трубы: прохладные часы 19–11; при ?time= — берём час из форса */
+  const th=force==='day'?13:force==='eve'?20:force==='night'?23:h;
+  hero.dataset.smoke=(th>=19||th<11)?'1':'0';
+}
+
+/* =====================================================
+   🏡 ФАЗА 2a — СТРИК-СВЕТ
+   В окне дома загораются светлячки: по одному за каждый день серии
+   (максимум 12 = все стадии питомца). Ночью мерцают, днём — тёплые точки.
+   A/B: ?ab=0 — старая версия сцены; по умолчанию в проде 50/50, показ
+   фиксируется в localStorage (fd_ab) — счётчик готов под реальный эксперимент.
+   ===================================================== */
+/* позиции: 4 в квадратном окне, 4 в круглом (крест-накрест),
+   4 — вдоль двери, как лампочки-гирлянда */
+const LAMP_POS=[[42,58.5],[48,58.5],[42,64.5],[48,64.5],[65,32.9],[61.9,38],[65,43.1],[68.1,38],[36.6,52],[36.6,59],[36.6,66],[36.6,73]];
+function heroAb(){
+  try{
+    const q=new URLSearchParams(location.search).get('ab');
+    if(q==='0'||q==='1') return q;              /* явный override для демо и QA */
+    const v=localStorage.getItem('fd_ab');
+    if(v==='0'||v==='1') return v;
+    const r=Math.random()<.5?'1':'0';
+    localStorage.setItem('fd_ab',r);
+    return r;
+  }catch(e){ return '1'; }
+}
+function renderHeroLit(){
+  const hero=$('gardenHero'); if(!hero) return;
+  const g=hero.querySelector('.h-lamps'); if(!g) return;
+  hero.dataset.ab=heroAb();
+  const n=Math.min(12,Math.max(0,S.streak));
+  g.innerHTML=LAMP_POS.slice(0,n).map(([x,y])=>
+    `<g class="h-lamp"><circle cx="${x}" cy="${y}" r="4" fill="#ffd98a" opacity=".3"/><circle cx="${x}" cy="${y}" r="2.2" fill="#ffc45e" stroke="#e8a23d" stroke-width=".5"/></g>`).join('');
+}
+
+/* =====================================================
+   🍎 ФАЗА 2b — УРОЖАЙ ОТ ЗАДАЧ
+   Задачи со словом «сбор»/«урожай» (закрытые) подсаживают у плетня
+   плодовые деревца: 0 — ямка, 1 — саженец, 2 — цвет, 3 — малые плоды,
+   4 — полный куст с падающими плодами. ?hv=NN перекрывает для демо.
+   ===================================================== */
+const HV_X=[100,240,256];   /* три места вдоль плетня */
+function harvestCount(){
+  return TASKS.filter(t=>t.done&&/сбор|урожай/i.test(t.title)).length;
+}
+function renderHeroHarvest(){
+  const hero=$('gardenHero'); if(!hero) return;
+  const q=new URLSearchParams(location.search).get('hv');
+  const n=q!=null?Math.min(4,Math.max(0,+q||0)):Math.min(harvestCount(),HV_X.length);
+  /* одно деревце у плетня (правее компоста, x≈285), стадии = 0..4 */
+  const g=hero.querySelector('.h-harvest');
+  if(g){
+    g.dataset.hv=String(n);
+    const berry=n>=3?'#d4453f':n>=2?'#e8a7b4':'#7fae56';
+    g.innerHTML=n===0
+      ? `<ellipse class="h-hv-hollow" cx="0" cy="7" rx="7" ry="2.6" fill="#a58a5e" opacity=".55"/>`
+      : `<rect class="h-hv-sap" x="-.8" y="-3" width="1.6" height="10" rx=".8" fill="#8a5a33"/>
+         <circle class="h-hv-leaf" cx="-3.6" cy="1" r="3" fill="#7fb069" stroke="#4c7a3d" stroke-width=".8"/>
+         <circle class="h-hv-leaf" cx="3.6" cy="-1" r="3.2" fill="#8fbf6f" stroke="#4c7a3d" stroke-width=".8"/>
+         <circle class="h-hv-fruit" cx="-3.4" cy="-3.4" r="2" fill="${berry}"/>
+         <circle class="h-hv-fruit" cx="3.8" cy="-4.6" r="2.1" fill="${berry}"/>
+         <circle class="h-hv-fruit" cx="0" cy="-7.4" r="1.8" fill="${berry}"/>
+         ${n>=4?`<circle class="h-hv-drop" cx="-6" cy="6" r="1.4" fill="${berry}"/>
+                 <circle class="h-hv-drop" cx="5.5" cy="7" r="1.3" fill="${berry}" style="animation-delay:.5s"/>`:''}`;
+  }
+  /* чип-подпись на сцене: сколько урожаев закрыто и что растёт */
+  const chip=$('heroChip');
+  if(chip) chip.textContent = n>0
+    ? '🍎 '+n+' '+plural(n,'урожайная задача','урожайные задачи','урожайных задач')+' · деревце растёт'
+    : '🍎 закрой «сбор урожая» — посадим деревце';
+}
+/* питомец на сцене: до цветения — росток, после — цветущий куст */
+function syncHeroPet(){
+  const a=$('heroPetPlant'), b=$('heroPetPlant2'); if(!a) return;
+  const flower=PET.stage()>=7; /* 12 стадий: куст цветёт со второй половины (streak 7+, «Садовод») */
+  a.style.display=flower?'none':'';
+  if(b) b.style.display=flower?'':'none';
+  renderHeroLit(); /* серия выросла — мог загореться ещё один светлячок */
+}
+$('gardenHero').addEventListener('click',()=>setTab('plot'));
+/* без setInterval: пересчитываем время при возврате в приложение */
+document.addEventListener('visibilitychange',()=>{ if(!document.hidden) applyHeroTime(null); });
+window.addEventListener('focus',()=>applyHeroTime(null));
+
+/* =====================================================
+   🐱 ПИКСЕЛЬНЫЙ КОТ-ДОМОВОЙ (фазы 1–2: спрайт + речь)
+   State machine: idle → walk → sniff → sit → sleep
+   Реакции: задача/полив, серия, заморозки, сезон, тап
+   Kill-switch: профиль → «Бодрый / Тихий / Спит"
+   ===================================================== */
+const BUDDY_IMG={
+  idle:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3EIDLE%3C%2Ftext%3E%3C%2Fsvg%3E",
+  writing:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3EWRITING%3C%2Ftext%3E%3C%2Fsvg%3E",
+  thinking:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3ETHINKING%3C%2Ftext%3E%3C%2Fsvg%3E",
+  sad:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2250%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2250%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2252%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2252%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Cpath%20d%3D%22M50%2047%20L60%2049%20M78%2047%20L68%2049%22%20stroke%3D%22%23c96f1e%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M58%2064%20Q64%2060%2070%2064%22%20stroke%3D%22%238a6a3a%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M50%2056%20Q48%2060%2050%2061%20Q52%2060%2050%2056Z%22%20fill%3D%22%237ab8e8%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3ESAD%3C%2Ftext%3E%3C%2Fsvg%3E",
+  party:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cpath%20d%3D%22M50%2047%20Q55%2043%2060%2047%22%20stroke%3D%22%233a2b1a%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2250%22%20cy%3D%2256%22%20rx%3D%225%22%20ry%3D%223%22%20fill%3D%22%23f2a0a8%22%20opacity%3D%22.6%22%2F%3E%3Cellipse%20cx%3D%2278%22%20cy%3D%2256%22%20rx%3D%225%22%20ry%3D%223%22%20fill%3D%22%23f2a0a8%22%20opacity%3D%22.6%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3EPARTY%3C%2Ftext%3E%3C%2Fsvg%3E",
+  sprout:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3ESPROUT%3C%2Ftext%3E%3C%2Fsvg%3E",
+  bush:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3EBUSH%3C%2Ftext%3E%3C%2Fsvg%3E",
+  bloom:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3EBLOOM%3C%2Ftext%3E%3C%2Fsvg%3E",
+  fruit:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3EFRUIT%3C%2Ftext%3E%3C%2Fsvg%3E",
+  garden:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3EGARDEN%3C%2Ftext%3E%3C%2Fsvg%3E",
+  frost:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef4fb%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2250%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2250%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2252%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2252%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Cpath%20d%3D%22M50%2047%20L60%2049%20M78%2047%20L68%2049%22%20stroke%3D%22%23c96f1e%22%20stroke-width%3D%222.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M58%2064%20Q64%2060%2070%2064%22%20stroke%3D%22%238a6a3a%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M50%2056%20Q48%2060%2050%2061%20Q52%2060%2050%2056Z%22%20fill%3D%22%237ab8e8%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3EFROST%3C%2Ftext%3E%3C%2Fsvg%3E",
+  sleep:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2256%22%20cy%3D%2248%22%20rx%3D%224%22%20ry%3D%221.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Cellipse%20cx%3D%2274%22%20cy%3D%2248%22%20rx%3D%224%22%20ry%3D%221.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Cpath%20d%3D%22M58%2058%20Q64%2061%2070%2058%22%20stroke%3D%22%238a6a3a%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2294%22%20rx%3D%227%22%20ry%3D%228%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ctext%20x%3D%2298%22%20y%3D%2226%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2213%22%20fill%3D%22%237cb342%22%3Ez%3C%2Ftext%3E%3Ctext%20x%3D%22106%22%20y%3D%2217%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2210%22%20fill%3D%22%237cb342%22%3Ez%3C%2Ftext%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%229%22%20ry%3D%226%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%229%22%20ry%3D%226%22%20fill%3D%22%23f2a86c%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3ESLEEP%3C%2Ftext%3E%3C%2Fsvg%3E",
+st_dirt:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23f0ece2%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%22100%22%20rx%3D%2234%22%20ry%3D%2212%22%20fill%3D%22%238a6a3a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2298%22%20rx%3D%2226%22%20ry%3D%228%22%20fill%3D%22%236d5230%22%2F%3E%3Cpath%20d%3D%22M56%2096%20L60%20102%20L57%20106%20M72%2096%20L69%20101%22%20stroke%3D%22%235b4326%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3E%3C%2Ftext%3E%3C%2Fsvg%3E",
+  st_seed:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23f0ece2%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%22100%22%20rx%3D%2234%22%20ry%3D%2212%22%20fill%3D%22%238a6a3a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2298%22%20rx%3D%2226%22%20ry%3D%228%22%20fill%3D%22%236d5230%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2297%22%20rx%3D%225.5%22%20ry%3D%224%22%20fill%3D%22%23c99a5b%22%20stroke%3D%22%23a87c44%22%20stroke-width%3D%221.2%22%2F%3E%3Cpath%20d%3D%22M62%2095%20Q64%2093.5%2066%2095%22%20stroke%3D%22%23a87c44%22%20stroke-width%3D%221.1%22%20fill%3D%22none%22%2F%3E%3Cpath%20d%3D%22M56%2096%20L60%20102%20L57%20106%20M72%2096%20L69%20101%22%20stroke%3D%22%235b4326%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3E%3C%2Ftext%3E%3C%2Fsvg%3E",
+  st_sprout:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%22100%22%20rx%3D%2234%22%20ry%3D%2212%22%20fill%3D%22%238a6a3a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2298%22%20rx%3D%2226%22%20ry%3D%228%22%20fill%3D%22%236d5230%22%2F%3E%3Cpath%20d%3D%22M64%20100%20Q62%2085.6%2064%2076%22%20stroke%3D%22%237cb342%22%20stroke-width%3D%223.4%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2256%22%20cy%3D%2276%22%20rx%3D%226.3%22%20ry%3D%223.24%22%20fill%3D%22%237cb342%22%20transform%3D%22rotate%28-35%2056%2076%29%22%2F%3E%3Cellipse%20cx%3D%2272%22%20cy%3D%2276%22%20rx%3D%226.3%22%20ry%3D%223.24%22%20fill%3D%22%237cb342%22%20transform%3D%22rotate%2835%2072%2076%29%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3E%3C%2Ftext%3E%3C%2Fsvg%3E",
+  st_leaf2:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%22100%22%20rx%3D%2234%22%20ry%3D%2212%22%20fill%3D%22%238a6a3a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2298%22%20rx%3D%2226%22%20ry%3D%228%22%20fill%3D%22%236d5230%22%2F%3E%3Cpath%20d%3D%22M64%20100%20Q62%2079.6%2064%2066%22%20stroke%3D%22%237cb342%22%20stroke-width%3D%223.4%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2254%22%20cy%3D%2278%22%20rx%3D%228.049999999999999%22%20ry%3D%224.14%22%20fill%3D%22%237cb342%22%20transform%3D%22rotate%28-38%2054%2078%29%22%2F%3E%3Cellipse%20cx%3D%2274%22%20cy%3D%2272%22%20rx%3D%228.049999999999999%22%20ry%3D%224.14%22%20fill%3D%22%237cb342%22%20transform%3D%22rotate%2838%2074%2072%29%22%2F%3E%3Cpath%20d%3D%22M34%20102%20Q32%2095%2035%2092%22%20stroke%3D%22%237cb342%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M37%20102%20Q35%2095%2038%2092%22%20stroke%3D%22%237cb342%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M40%20102%20Q38%2095%2041%2092%22%20stroke%3D%22%237cb342%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M43%20102%20Q41%2095%2044%2092%22%20stroke%3D%22%237cb342%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M46%20102%20Q44%2095%2047%2092%22%20stroke%3D%22%237cb342%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M82%20102%20Q80%2095%2083%2092%22%20stroke%3D%22%237cb342%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M85%20102%20Q83%2095%2086%2092%22%20stroke%3D%22%237cb342%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M88%20102%20Q86%2095%2089%2092%22%20stroke%3D%22%237cb342%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M91%20102%20Q89%2095%2092%2092%22%20stroke%3D%22%237cb342%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3E%3C%2Ftext%3E%3C%2Fsvg%3E",
+  st_kitten:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%22100%22%20rx%3D%2230%22%20ry%3D%2210%22%20fill%3D%22%238a6a3a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2298%22%20rx%3D%2222%22%20ry%3D%226%22%20fill%3D%22%236d5230%22%2F%3E%3Cpath%20d%3D%22M40%2098%20Q24%2098%2026%2084%20Q28%2072%2038%2070%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2286%22%20rx%3D%2222%22%20ry%3D%2219%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2292%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cpath%20d%3D%22M46%2038%20L42%2018%20L58%2030%20Z%22%20fill%3D%22%23e8913a%22%2F%3E%3Cpath%20d%3D%22M82%2038%20L86%2018%20L70%2030%20Z%22%20fill%3D%22%23e8913a%22%2F%3E%3Cpath%20d%3D%22M48%2036%20L45%2023%20L56%2031%20Z%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M80%2036%20L83%2023%20L72%2031%20Z%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M56%2030%20Q64%2026%2072%2030%22%20stroke%3D%22%23c96f1e%22%20stroke-width%3D%223%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2262%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M64%2057%20Q60%2061%2057%2058%20M64%2057%20Q68%2061%2071%2058%22%20stroke%3D%22%238a6a3a%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2278%22%20cy%3D%2234%22%20rx%3D%225.6000000000000005%22%20ry%3D%222.8800000000000003%22%20fill%3D%22%237cb342%22%20transform%3D%22rotate%2830%2078%2034%29%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3E%3C%2Ftext%3E%3C%2Fsvg%3E",
+  st_kleaf:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%22100%22%20rx%3D%2230%22%20ry%3D%2210%22%20fill%3D%22%238a6a3a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2298%22%20rx%3D%2222%22%20ry%3D%226%22%20fill%3D%22%236d5230%22%2F%3E%3Cpath%20d%3D%22M40%2098%20Q24%2098%2026%2084%20Q28%2072%2038%2070%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2286%22%20rx%3D%2222%22%20ry%3D%2219%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2292%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cpath%20d%3D%22M46%2038%20L42%2018%20L58%2030%20Z%22%20fill%3D%22%23e8913a%22%2F%3E%3Cpath%20d%3D%22M82%2038%20L86%2018%20L70%2030%20Z%22%20fill%3D%22%23e8913a%22%2F%3E%3Cpath%20d%3D%22M48%2036%20L45%2023%20L56%2031%20Z%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M80%2036%20L83%2023%20L72%2031%20Z%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M56%2030%20Q64%2026%2072%2030%22%20stroke%3D%22%23c96f1e%22%20stroke-width%3D%223%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2262%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M64%2057%20Q60%2061%2057%2058%20M64%2057%20Q68%2061%2071%2058%22%20stroke%3D%22%238a6a3a%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M64%2034%20Q60%2028%2064%2024%22%20stroke%3D%22%237cb342%22%20stroke-width%3D%222%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2270%22%20cy%3D%2226%22%20rx%3D%226.3%22%20ry%3D%223.24%22%20fill%3D%22%237cb342%22%20transform%3D%22rotate%28-30%2070%2026%29%22%2F%3E%3Cellipse%20cx%3D%2258%22%20cy%3D%2226%22%20rx%3D%226.3%22%20ry%3D%223.24%22%20fill%3D%22%237cb342%22%20transform%3D%22rotate%2830%2058%2026%29%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3E%3C%2Ftext%3E%3C%2Fsvg%3E",
+  st_teen:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cpath%20d%3D%22M46%2034%20L42%2014%20L58%2026%20Z%22%20fill%3D%22%23e8913a%22%2F%3E%3Cpath%20d%3D%22M82%2034%20L86%2014%20L70%2026%20Z%22%20fill%3D%22%23e8913a%22%2F%3E%3Cpath%20d%3D%22M48%2032%20L45%2019%20L56%2027%20Z%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M80%2032%20L83%2019%20L72%2027%20Z%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M56%2026%20Q64%2022%2072%2026%22%20stroke%3D%22%23c96f1e%22%20stroke-width%3D%223%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M64%2057%20Q60%2061%2057%2058%20M64%2057%20Q68%2061%2071%2058%22%20stroke%3D%22%238a6a3a%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Crect%20x%3D%2252%22%20y%3D%2270%22%20width%3D%2224%22%20height%3D%226%22%20rx%3D%223%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M74%2072%20Q80%2074%2082%2070%22%20stroke%3D%22%23e2707a%22%20stroke-width%3D%224%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3E%3C%2Ftext%3E%3C%2Fsvg%3E",
+  st_can:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cpath%20d%3D%22M46%2034%20L42%2014%20L58%2026%20Z%22%20fill%3D%22%23e8913a%22%2F%3E%3Cpath%20d%3D%22M82%2034%20L86%2014%20L70%2026%20Z%22%20fill%3D%22%23e8913a%22%2F%3E%3Cpath%20d%3D%22M48%2032%20L45%2019%20L56%2027%20Z%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M80%2032%20L83%2019%20L72%2027%20Z%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M56%2026%20Q64%2022%2072%2026%22%20stroke%3D%22%23c96f1e%22%20stroke-width%3D%223%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M64%2057%20Q60%2061%2057%2058%20M64%2057%20Q68%2061%2071%2058%22%20stroke%3D%22%238a6a3a%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Crect%20x%3D%2224%22%20y%3D%2276%22%20width%3D%2216%22%20height%3D%2212%22%20rx%3D%223%22%20fill%3D%22%239db8c8%22%2F%3E%3Cpath%20d%3D%22M40%2080%20L30%2072%22%20stroke%3D%22%239db8c8%22%20stroke-width%3D%223%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2229%22%20cy%3D%2271%22%20r%3D%222.6%22%20fill%3D%22%239db8c8%22%2F%3E%3Cpath%20d%3D%22M46%2070%20Q46%2066%2052%2066%22%20stroke%3D%22%239db8c8%22%20stroke-width%3D%222.4%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2224%22%20cy%3D%2274%22%20r%3D%221.8%22%20fill%3D%22%237ab8e8%22%2F%3E%3Ccircle%20cx%3D%2221%22%20cy%3D%2278%22%20r%3D%221.5%22%20fill%3D%22%237ab8e8%22%2F%3E%3Ccircle%20cx%3D%2219%22%20cy%3D%2282%22%20r%3D%221.2%22%20fill%3D%22%237ab8e8%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3E%3C%2Ftext%3E%3C%2Fsvg%3E",
+  st_crown:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23fdf3f4%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cpath%20d%3D%22M46%2034%20L42%2014%20L58%2026%20Z%22%20fill%3D%22%23e8913a%22%2F%3E%3Cpath%20d%3D%22M82%2034%20L86%2014%20L70%2026%20Z%22%20fill%3D%22%23e8913a%22%2F%3E%3Cpath%20d%3D%22M48%2032%20L45%2019%20L56%2027%20Z%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M80%2032%20L83%2019%20L72%2027%20Z%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M56%2026%20Q64%2022%2072%2026%22%20stroke%3D%22%23c96f1e%22%20stroke-width%3D%223%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M64%2057%20Q60%2061%2057%2058%20M64%2057%20Q68%2061%2071%2058%22%20stroke%3D%22%238a6a3a%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Ccircle%20cx%3D%2255.6%22%20cy%3D%2230.0%22%20r%3D%222.5%22%20fill%3D%22%23f2a0a8%22%2F%3E%3Ccircle%20cx%3D%2253.3%22%20cy%3D%2233.4%22%20r%3D%222.5%22%20fill%3D%22%23f2a0a8%22%2F%3E%3Ccircle%20cx%3D%2249.1%22%20cy%3D%2232.1%22%20r%3D%222.5%22%20fill%3D%22%23f2a0a8%22%2F%3E%3Ccircle%20cx%3D%2248.7%22%20cy%3D%2227.9%22%20r%3D%222.5%22%20fill%3D%22%23f2a0a8%22%2F%3E%3Ccircle%20cx%3D%2253.1%22%20cy%3D%2226.6%22%20r%3D%222.5%22%20fill%3D%22%23f2a0a8%22%2F%3E%3Ccircle%20cx%3D%2252%22%20cy%3D%2230%22%20r%3D%222.0%22%20fill%3D%22%23f6c945%22%2F%3E%3Ccircle%20cx%3D%2268.5%22%20cy%3D%2226.0%22%20r%3D%223.1%22%20fill%3D%22%23e8b93a%22%2F%3E%3Ccircle%20cx%3D%2265.6%22%20cy%3D%2230.3%22%20r%3D%223.1%22%20fill%3D%22%23e8b93a%22%2F%3E%3Ccircle%20cx%3D%2260.4%22%20cy%3D%2228.6%22%20r%3D%223.1%22%20fill%3D%22%23e8b93a%22%2F%3E%3Ccircle%20cx%3D%2259.8%22%20cy%3D%2223.4%22%20r%3D%223.1%22%20fill%3D%22%23e8b93a%22%2F%3E%3Ccircle%20cx%3D%2265.4%22%20cy%3D%2221.7%22%20r%3D%223.1%22%20fill%3D%22%23e8b93a%22%2F%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2226%22%20r%3D%222.5%22%20fill%3D%22%23f6c945%22%2F%3E%3Ccircle%20cx%3D%2279.6%22%20cy%3D%2230.0%22%20r%3D%222.5%22%20fill%3D%22%23a8c8f0%22%2F%3E%3Ccircle%20cx%3D%2277.3%22%20cy%3D%2233.4%22%20r%3D%222.5%22%20fill%3D%22%23a8c8f0%22%2F%3E%3Ccircle%20cx%3D%2273.1%22%20cy%3D%2232.1%22%20r%3D%222.5%22%20fill%3D%22%23a8c8f0%22%2F%3E%3Ccircle%20cx%3D%2272.7%22%20cy%3D%2227.9%22%20r%3D%222.5%22%20fill%3D%22%23a8c8f0%22%2F%3E%3Ccircle%20cx%3D%2277.1%22%20cy%3D%2226.6%22%20r%3D%222.5%22%20fill%3D%22%23a8c8f0%22%2F%3E%3Ccircle%20cx%3D%2276%22%20cy%3D%2230%22%20r%3D%222.0%22%20fill%3D%22%23f6c945%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3E%3C%2Ftext%3E%3C%2Fsvg%3E",
+  st_hat:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23fdf3d8%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cpath%20d%3D%22M46%2034%20L42%2014%20L58%2026%20Z%22%20fill%3D%22%23e8913a%22%2F%3E%3Cpath%20d%3D%22M82%2034%20L86%2014%20L70%2026%20Z%22%20fill%3D%22%23e8913a%22%2F%3E%3Cpath%20d%3D%22M48%2032%20L45%2019%20L56%2027%20Z%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M80%2032%20L83%2019%20L72%2027%20Z%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M56%2026%20Q64%2022%2072%2026%22%20stroke%3D%22%23c96f1e%22%20stroke-width%3D%223%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M64%2057%20Q60%2061%2057%2058%20M64%2057%20Q68%2061%2071%2058%22%20stroke%3D%22%238a6a3a%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2234%22%20rx%3D%2224%22%20ry%3D%225%22%20fill%3D%22%23e8c97a%22%2F%3E%3Cpath%20d%3D%22M52%2034%20Q52%2018%2064%2016%20Q76%2018%2076%2034%20Z%22%20fill%3D%22%23e8c97a%22%20stroke%3D%22%23c9a85b%22%20stroke-width%3D%221.4%22%2F%3E%3Cpath%20d%3D%22M52%2031%20Q64%2034%2076%2031%22%20stroke%3D%22%23b3541e%22%20stroke-width%3D%222.4%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3E%3C%2Ftext%3E%3C%2Fsvg%3E",
+  st_lantern:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23ece7f2%22%2F%3E%3Cpath%20d%3D%22M38%2096%20Q18%2092%2020%2074%20Q22%2060%2034%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cpath%20d%3D%22M46%2034%20L42%2014%20L58%2026%20Z%22%20fill%3D%22%23e8913a%22%2F%3E%3Cpath%20d%3D%22M82%2034%20L86%2014%20L70%2026%20Z%22%20fill%3D%22%23e8913a%22%2F%3E%3Cpath%20d%3D%22M48%2032%20L45%2019%20L56%2027%20Z%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M80%2032%20L83%2019%20L72%2027%20Z%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M56%2026%20Q64%2022%2072%2026%22%20stroke%3D%22%23c96f1e%22%20stroke-width%3D%223%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Ccircle%20cx%3D%2255%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2273%22%20cy%3D%2246%22%20r%3D%224.5%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2256%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2274%22%20cy%3D%2247%22%20r%3D%222.8%22%20fill%3D%22%233a2b1a%22%2F%3E%3Ccircle%20cx%3D%2257%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Ccircle%20cx%3D%2275%22%20cy%3D%2246%22%20r%3D%221%22%20fill%3D%22%23fff%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M64%2057%20Q60%2061%2057%2058%20M64%2057%20Q68%2061%2071%2058%22%20stroke%3D%22%238a6a3a%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M84%2058%20Q92%2056%2092%2048%22%20stroke%3D%22%23f2a86c%22%20stroke-width%3D%224%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2235%22%20r%3D%2210%22%20fill%3D%22%23f6c945%22%20opacity%3D%22.28%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2235%22%20r%3D%2216%22%20fill%3D%22%23f6c945%22%20opacity%3D%22.14%22%2F%3E%3Cpath%20d%3D%22M92%2030%20Q92%2026%2096%2026%22%20stroke%3D%22%238a6a3a%22%20stroke-width%3D%221.6%22%20fill%3D%22none%22%2F%3E%3Crect%20x%3D%2290%22%20y%3D%2228%22%20width%3D%2212%22%20height%3D%2214%22%20rx%3D%223%22%20fill%3D%22%23f6c945%22%20stroke%3D%22%23c9971e%22%20stroke-width%3D%221.4%22%2F%3E%3Ccircle%20cx%3D%2296%22%20cy%3D%2235%22%20r%3D%223%22%20fill%3D%22%23fff8dd%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3E%3C%2Ftext%3E%3C%2Fsvg%3E",
+  st_spirit:"data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%22128%22%20height%3D%22128%22%20viewBox%3D%220%200%20128%20128%22%3E%3Crect%20width%3D%22128%22%20height%3D%22128%22%20rx%3D%2224%22%20fill%3D%22%23eef3e8%22%2F%3E%3Cpath%20d%3D%22M40%2096%20Q18%2088%2024%2070%20Q28%2058%2038%2058%22%20fill%3D%22none%22%20stroke%3D%22%23e8913a%22%20stroke-width%3D%229%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2284%22%20rx%3D%2226%22%20ry%3D%2222%22%20fill%3D%22%23e8913a%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2290%22%20rx%3D%2216%22%20ry%3D%2214%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cpath%20d%3D%22M46%2034%20L42%2014%20L58%2026%20Z%22%20fill%3D%22%23e8913a%22%2F%3E%3Cpath%20d%3D%22M82%2034%20L86%2014%20L70%2026%20Z%22%20fill%3D%22%23e8913a%22%2F%3E%3Cpath%20d%3D%22M48%2032%20L45%2019%20L56%2027%20Z%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M80%2032%20L83%2019%20L72%2027%20Z%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cpath%20d%3D%22M56%2026%20Q64%2022%2072%2026%22%20stroke%3D%22%23c96f1e%22%20stroke-width%3D%223%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2258%22%20rx%3D%2213%22%20ry%3D%2210%22%20fill%3D%22%23f7e8c8%22%2F%3E%3Cpath%20d%3D%22M50%2046%20Q55%2042%2060%2046%22%20stroke%3D%22%233a2b1a%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M68%2046%20Q73%2042%2078%2046%22%20stroke%3D%22%233a2b1a%22%20stroke-width%3D%222.6%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M61%2054%20Q64%2052%2067%2054%20Q64%2058%2061%2054Z%22%20fill%3D%22%23e2707a%22%2F%3E%3Cpath%20d%3D%22M57%2058%20Q64%2064%2071%2058%22%20stroke%3D%22%238a6a3a%22%20stroke-width%3D%221.8%22%20fill%3D%22none%22%20stroke-linecap%3D%22round%22%2F%3E%3Cpath%20d%3D%22M46%2054%20L34%2052%20M46%2058%20L35%2060%20M82%2054%20L94%2052%20M82%2058%20L93%2060%22%20stroke%3D%22%23b8935f%22%20stroke-width%3D%221.4%22%20stroke-linecap%3D%22round%22%2F%3E%3Cellipse%20cx%3D%2252%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Cellipse%20cx%3D%2276%22%20cy%3D%22102%22%20rx%3D%228%22%20ry%3D%225%22%20fill%3D%22%23f2a86c%22%2F%3E%3Ccircle%20cx%3D%2253.2%22%20cy%3D%2228.0%22%20r%3D%222.2%22%20fill%3D%22%23f2a0a8%22%2F%3E%3Ccircle%20cx%3D%2251.2%22%20cy%3D%2231.1%22%20r%3D%222.2%22%20fill%3D%22%23f2a0a8%22%2F%3E%3Ccircle%20cx%3D%2247.4%22%20cy%3D%2229.9%22%20r%3D%222.2%22%20fill%3D%22%23f2a0a8%22%2F%3E%3Ccircle%20cx%3D%2247.0%22%20cy%3D%2226.1%22%20r%3D%222.2%22%20fill%3D%22%23f2a0a8%22%2F%3E%3Ccircle%20cx%3D%2251.0%22%20cy%3D%2224.9%22%20r%3D%222.2%22%20fill%3D%22%23f2a0a8%22%2F%3E%3Ccircle%20cx%3D%2250%22%20cy%3D%2228%22%20r%3D%221.8%22%20fill%3D%22%23f6c945%22%2F%3E%3Ccircle%20cx%3D%2268.0%22%20cy%3D%2224.0%22%20r%3D%222.7%22%20fill%3D%22%23e8b93a%22%2F%3E%3Ccircle%20cx%3D%2265.4%22%20cy%3D%2227.8%22%20r%3D%222.7%22%20fill%3D%22%23e8b93a%22%2F%3E%3Ccircle%20cx%3D%2260.8%22%20cy%3D%2226.3%22%20r%3D%222.7%22%20fill%3D%22%23e8b93a%22%2F%3E%3Ccircle%20cx%3D%2260.3%22%20cy%3D%2221.7%22%20r%3D%222.7%22%20fill%3D%22%23e8b93a%22%2F%3E%3Ccircle%20cx%3D%2265.2%22%20cy%3D%2220.2%22%20r%3D%222.7%22%20fill%3D%22%23e8b93a%22%2F%3E%3Ccircle%20cx%3D%2264%22%20cy%3D%2224%22%20r%3D%222.2%22%20fill%3D%22%23f6c945%22%2F%3E%3Ccircle%20cx%3D%2281.2%22%20cy%3D%2228.0%22%20r%3D%222.2%22%20fill%3D%22%23a8c8f0%22%2F%3E%3Ccircle%20cx%3D%2279.2%22%20cy%3D%2231.1%22%20r%3D%222.2%22%20fill%3D%22%23a8c8f0%22%2F%3E%3Ccircle%20cx%3D%2275.4%22%20cy%3D%2229.9%22%20r%3D%222.2%22%20fill%3D%22%23a8c8f0%22%2F%3E%3Ccircle%20cx%3D%2275.0%22%20cy%3D%2226.1%22%20r%3D%222.2%22%20fill%3D%22%23a8c8f0%22%2F%3E%3Ccircle%20cx%3D%2279.0%22%20cy%3D%2224.9%22%20r%3D%222.2%22%20fill%3D%22%23a8c8f0%22%2F%3E%3Ccircle%20cx%3D%2278%22%20cy%3D%2228%22%20r%3D%221.8%22%20fill%3D%22%23f6c945%22%2F%3E%3Cellipse%20cx%3D%2264%22%20cy%3D%2226%22%20rx%3D%2220%22%20ry%3D%225%22%20fill%3D%22none%22%20stroke%3D%22%23f6c945%22%20stroke-width%3D%222.6%22%20opacity%3D%22.9%22%2F%3E%3Ccircle%20cx%3D%2236%22%20cy%3D%2234%22%20r%3D%222%22%20fill%3D%22%23f6c945%22%2F%3E%3Ccircle%20cx%3D%2292%22%20cy%3D%2230%22%20r%3D%222.4%22%20fill%3D%22%23f6c945%22%2F%3E%3Ccircle%20cx%3D%2230%22%20cy%3D%2260%22%20r%3D%221.6%22%20fill%3D%22%23f6c945%22%2F%3E%3Ccircle%20cx%3D%2298%22%20cy%3D%2262%22%20r%3D%221.8%22%20fill%3D%22%23f6c945%22%2F%3E%3Ccircle%20cx%3D%2246%22%20cy%3D%2220%22%20r%3D%221.4%22%20fill%3D%22%23f6c945%22%2F%3E%3Ccircle%20cx%3D%2284%22%20cy%3D%2218%22%20r%3D%221.6%22%20fill%3D%22%23f6c945%22%2F%3E%3Ctext%20x%3D%2264%22%20y%3D%22126%22%20font-family%3D%22sans-serif%22%20font-weight%3D%22800%22%20font-size%3D%2211%22%20fill%3D%22%238a9a7b%22%20text-anchor%3D%22middle%22%20letter-spacing%3D%221%22%3E%3C%2Ftext%3E%3C%2Fsvg%3E",
+};
+const BUDDY_LINES={
+  hello:['Мур! Я — Котопыт, домовой садовый. Живу в углу и комментирую всё. Нажми на меня — объясню.','П-р-р. Я Котопыт. Слежу за дневником, чтобы без меня никто не записывал.'],
+  tap:['Мур? Это не лень — это дозор.','Я тут весь день работаю. Заслужил.','Погладь за ухом. Серьёзно.','Лапу почешешь — задачу закроешь.','Я не толстый. Я плюшевый.','Я все грядки понюхал. Мышей нет. Пока.','Домовой с углу не спорит.'],
+  saved:['Записано! Я припомню за тебя.','📔 В дневник — и в мою лапу.','П-р-р, хорошая запись. Я впечатлён.'],
+  task:['Засчитано! Записал в лапую тетрадь. ✅','Задача упала. Я немного горжусь.','Дневник всё помнит, я — всё. Почти шутка.'],
+  water:['💧 Полив засчитан. Пахнет влажной землёй.','П-р-р, мокрая земля. Лучший запах.'],
+  empty:['Дневник пуст. Напиши строчку — я понюхаю.','Тут пока ничего нет… даже про помидоры.'],
+  emptyGarden:['Сад пустой. Заложи грядку — я за ней прослежу.','Пустые грядки, пустой дневник. Поправим оба — я помогу.'],
+  del:['О… удалил? …Ничего. Кнопка отмены есть.','Грустный котопыт. Но запись-то вернётся, п-р-р.'],
+  frost:['❄ Заморозка. Я под одеялом — но не сдался.','Холод! П-р-р, ёжусь… но серия цела.'],
+  stage:['Мур! Я вырос! Стадия повышена — посмотри на лапы 🎉','П-р-р… что-то не так. О! Я тоже подрос. Стадия выше!','Растём вместе! Смотри, какая я стала форма. Мур!']
+};
+const BUDDY={pose:'', hi:(()=>{ try{ return localStorage.getItem('gd_buddyHi')==='1'; }catch(e){ return false; } })(),
+  shown:[], sayT:0, popT:0, eg:false, petPose:null, petStage:0};
+function buddyEl(){ return $('buddy'); }
+function buddyPose(p){
+  const img=$('buddyImg'); if(!img||!BUDDY_IMG[p]) return;
+  BUDDY.pose=p; img.src=BUDDY_IMG[p];
+  img.classList.remove('pop','wig'); void img.offsetWidth;
+  img.classList.add(p==='party'?'wig':'pop');
+}
+function buddySay(key,ms){
+  const b=$('buddySay'); if(!b) return;
+  let pool=(BUDDY_LINES[key]||BUDDY_LINES.tap).slice();
+  let avail=pool.filter(l=>!BUDDY.shown.includes(l));
+  if(!avail.length){ BUDDY.shown=BUDDY.shown.filter(l=>!pool.includes(l)); avail=pool; }
+  const line=avail[Math.floor(Math.random()*avail.length)];
+  if(!BUDDY.shown.includes(line)) BUDDY.shown.push(line);
+  b.textContent=line; b.classList.add('show');
+  clearTimeout(BUDDY.sayT);
+  BUDDY.sayT=setTimeout(()=>b.classList.remove('show'),ms||4600);
+}
+function buddyPoseByTab(){
+  return BUDDY.petPose||PET.stages[PET.stage()].img||'idle'; /* 🐱 кот растёт с первого дня */
+  const id=S.tab||'home';
+  if(id==='journal') return ENTRIES.length?'writing':'thinking';
+  if(id==='plants'||id==='cal') return 'thinking';
+  if(id==='home'&&S.mode==='mine'&&!TASKS.length&&!ENTRIES.length&&!VARIETIES.length) return 'thinking';
+  return 'idle';
+}
+function buddyReact(pose,key,dur){
+  buddyPose(pose); buddySay(key);
+  clearTimeout(BUDDY.popT);
+  BUDDY.popT=setTimeout(()=>buddyPose(buddyPoseByTab()),dur||2800);
+}
+function buddyParty(key){ buddyReact('party',key,2600); }
+function buddyTab(id){
+  const el=buddyEl(); if(el) el.classList.add('on');
+  buddyPose(buddyPoseByTab());
+  if(id==='journal'&&!ENTRIES.length) buddySay('empty');
+  if(id==='home'&&!BUDDY.eg&&S.mode==='mine'&&!TASKS.length&&!ENTRIES.length&&!VARIETIES.length){ BUDDY.eg=true; buddySay('emptyGarden'); }
+}
+function buddyInit(){
+  const el=buddyEl(); if(!el) return;
+  buddyPose(buddyPoseByTab());
+  el.classList.add('on');
+  el.addEventListener('click',e=>{
+    e.stopPropagation();
+    buddySay('tap');
+    const img=$('buddyImg'); if(img){ img.classList.remove('wig'); void img.offsetWidth; img.classList.add('wig'); }
+  });
+  el.addEventListener('keydown',e=>{ if(e.key==='Enter'||e.key===' '){ e.preventDefault(); el.click(); } });
+  const Qb=new URLSearchParams(location.search);
+  const qp=Qb.get('pose'); if(qp&&BUDDY_IMG[qp]) buddyPose(qp);
+  if(Qb.get('buddy')==='1'){ setTimeout(()=>buddySay('hello'),1200); return; } /* QA: ?buddy=1 — хелло при каждом запуске */
+  if(!BUDDY.hi){
+    BUDDY.hi=true; try{ localStorage.setItem('gd_buddyHi','1'); }catch(e){}
+    setTimeout(()=>{ const ow=$('obWrap'); if(ow&&ow.classList.contains('on')) return; buddySay('hello'); },2400);
+  }
+}
+
+const HERO_SEASON={'winter':'❄️ Зима','spring':'🌱 Весна','summer':'☀️ Лето','autumn':'🍂 Осень'};
+
+const CAT={
+  x:62, dir:1, state:'idle', mode:'active',
+  lastSpeak:0, shown:[], quiet:{d:'',n:0},
+  greeted:(()=>{ try{ return localStorage.getItem('gd_catHi')==='1'; }catch(e){ return false; } })()
+};
+const CAT_BOX={minX:46,maxX:138,gy:109.5};
+const CAT_FLOW={
+  idle: {dur:[5,11],  next:['walk','walk','sit','idle']},
+  walk: {dur:[6,10],  next:['sniff','idle','sit','walk']},
+  sniff:{dur:[4,7],   next:['walk','sit','idle']},
+  sit:  {dur:[8,16],  next:['walk','idle','sleep']},
+  sleep:{dur:[14,26], next:['sit','idle']}
+};
+const CAT_LINES={
+  hello:['Мур. Это я, домовой. Тебя ждали.','П-р-р. Хорошая дорожка, а я тут живу.'],
+  done:['Мур. Засчитано.','Ладно. Я впечатлён.','Задачка. Я бы на твоём месте тоже.','Земля мокрые следы. Кто-то полил до тебя.'],
+  water:['💧 По грядкам пошёл запах воды. Молодец.','П-р-р, полила. Томаты скажут спасибо.'],
+  streak:['Серия растёт. Я немного горжусь.','Неплохо. Я бы устал, а ты нет.'],
+  week:['Целая неделя! Я бы не выдержал.','7 дней. Я записываю тебя в свои.'],
+  frost:['Нюх-нюх… ночью прижмёт. Рассаду к плетню!','⚠️ Нос знает: заморозки. Укрой рассаду!'],
+  harvest:['Урожай! Я, если что, тоже участвовал.','Помидоры, кабачки — всё понюхал.'],
+  sniff:['Ню-ню. Земля сегодня пахнет хорошо.','Хм. Пахнет кабачком.','Нюх… тут, значит, копали.'],
+  tap:['Мур? Это не лень. Это дозор.','Чего хлопот-то? Я тут работал.','П-р-р-р…','Эй. Я занят. Ну, почти.','Погладь за ухом. Серьёзно.','Я весь день на дорожке. Заслужил.'],
+  sleep:['Тш-ш-ш. Кот спит.','Это не лень — это дозор. (спит)'],
+  season_winter:['Зимой я в домике. Свет в окне — это я.','❄️ Холодно. Я согрел дорожку пузом.'],
+  season_spring:['Весна. Земля пахнет обещаниями.','🌱 Всё просыпается. И я, если честно.'],
+  season_summer:['☀️ Лето. Сезон кабачков.','Жарко. Я лежу на дорожке. Это science.'],
+  season_autumn:['Осень. Пора убирать. И кабачки.','🍂 Листья. Я их все понюхал.'],
+  cinema:['Роза… это жизнь.','Эти семечки видели смерть…','Летучие грядки!','Кабачок — лучшее после каникул…','Сила — это всё. Мяу.','Здесь был я. Мыши — тоже. Я победил.','Домовой с дорожкой не спорит.','П-р-р. Я наблюдаю. За тобой.']
+};
+function catHero(){ return $('gardenHero'); }
+function catG(){ return $('pixelCat'); }
+function catNight(){
+  const h=catHero(); if(!h) return false;
+  return h.dataset.time==='night'||h.dataset.season==='winter';
+}
+function catSet(s){
+  const g=catG(); if(!g) return;
+  CAT.state=s; g.setAttribute('data-state',s);
+  if(s==='walk') catWalk();
+}
+function catWalk(){
+  const g=catG(); if(!g) return;
+  let tx=CAT.x+(Math.random()*90-45);
+  tx=Math.max(CAT_BOX.minX,Math.min(CAT_BOX.maxX,tx));
+  if(Math.abs(tx-CAT.x)<12) tx=CAT.x+(tx>CAT.x?-30:30);
+  CAT.dir=tx>CAT.x?1:-1;
+  const flip=g.querySelector('.h-cat-flip');
+  if(flip) flip.style.transform=CAT.dir<0?'scaleX(-1)':'scaleX(1)';
+  const dur=Math.max(3,Math.min(8,Math.abs(tx-CAT.x)*0.09));
+  g.style.transition='transform '+dur+'s linear';
+  CAT.x=tx;
+  g.style.transform='translate('+CAT.x+'px,'+CAT_BOX.gy+'px)';
+}
+function catStep(){
+  clearTimeout(catStep._t);
+  if(CAT.mode==='sleep'){ catSet('sleep'); return; }
+  if(catNight()){ catSet('sleep'); catStep._t=setTimeout(catStep,(14+Math.random()*12)*1000); return; }
+  const f=CAT_FLOW[CAT.state]||CAT_FLOW.idle;
+  let next=f.next[Math.floor(Math.random()*f.next.length)];
+  if(CAT.mode==='quiet'&&next==='sniff') next='sit';
+  catSet(next);
+  if(next==='sniff'&&Math.random()<.4) catSpeak('sniff');
+  else if(Math.random()<.3) catChatter();
+  catStep._t=setTimeout(catStep,(f.dur[0]+Math.random()*(f.dur[1]-f.dur[0]))*1000);
+}
+function catChatter(){
+  if(Date.now()-CAT.lastSpeak<30000) return;
+  const h=catHero();
+  const season=h?h.dataset.season:'summer';
+  const pool=['tap','sniff','streak','season_'+season];
+  catSpeak(pool[Math.floor(Math.random()*pool.length)]);
+}
+function catSpeak(key){
+  if(CAT.mode==='sleep'&&key!=='tap') return;
+  if(key!=='tap'&&Date.now()-CAT.lastSpeak<2500) return; /* анти-дубль */
+  if(CAT.mode==='quiet'&&key!=='tap'){
+    const today=new Date().toISOString().slice(0,10);
+    if(CAT.quiet.d!==today) CAT.quiet={d:today,n:0};
+    if(CAT.quiet.n>=3) return;
+    CAT.quiet.n++;
+  }
+  let pool=(CAT_LINES[key]||CAT_LINES.hello).slice();
+  if(key!=='tap'&&key!=='hello'&&key.indexOf('season_')!==0&&Math.random()<.2) pool=CAT_LINES.cinema.slice();
+  let avail=pool.filter(l=>!CAT.shown.includes(l));
+  if(!avail.length){ CAT.shown=CAT.shown.filter(l=>!pool.includes(l)); avail=pool; }
+  const line=avail[Math.floor(Math.random()*avail.length)];
+  if(!CAT.shown.includes(line)) CAT.shown.push(line);
+  CAT.lastSpeak=Date.now();
+  const b=$('catBubble'); if(!b) return;
+  b.textContent=line;
+  b.style.left=Math.max(2,Math.min(50,(CAT.x+8)/358*100))+'%';
+  b.classList.add('show');
+  clearTimeout(catSpeak._t);
+  catSpeak._t=setTimeout(()=>b.classList.remove('show'),4500);
+}
+function catInit(){
+  const g=catG(); if(!g) return;
+  let mm=null; try{ mm=localStorage.getItem('gd_catMode'); }catch(e){}
+  if(mm==='quiet'||mm==='sleep') CAT.mode=mm;
+  const chips=$('catModeChips');
+  if(chips) [...chips.children].forEach(c=>c.classList.toggle('on',c.dataset.m===CAT.mode));
+  g.style.transform='translate('+CAT.x+'px,'+CAT_BOX.gy+'px)';
+  g.addEventListener('click',e=>{
+    e.stopPropagation();
+    clearTimeout(catStep._t);
+    CAT.state='idle'; g.setAttribute('data-state','idle');
+    catSpeak('tap');
+    catStep._t=setTimeout(catStep,6000);
+  });
+  if(CAT.mode==='sleep') catSet('sleep');
+  else if(catNight()) catSet('sleep');
+  else catSet('idle');
+  catStep._t=setTimeout(catStep,4000);
+  if(!CAT.greeted){
+    CAT.greeted=true;
+    try{ localStorage.setItem('gd_catHi','1'); }catch(e){}
+    setTimeout(()=>{ if(!catNight()&&CAT.mode!=='sleep') catSpeak('hello'); },2200);
+  }
+}
+function catWire(){
+  /* уход/задача → кот комментирует (обёртка petAddXp) */
+  const _petAddXp=petAddXp;
+  petAddXp=function(why){ _petAddXp(why); setTimeout(()=>catSpeak(why==='полив'?'water':'done'),1100); };
+  /* недельная серия → отдельная реплика */
+  let prev=S.streak;
+  const chip=$('streakChip');
+  if(chip) new MutationObserver(()=>{
+    if(S.streak>prev&&S.streak%7===0) catSpeak('week');
+    prev=S.streak;
+  }).observe(chip,{childList:true,subtree:true,characterData:true});
+  /* сезон и время суток → атрибуты героя */
+  const hero=catHero();
+  if(hero){
+    let ps=hero.dataset.season, pt=hero.dataset.time;
+    new MutationObserver(()=>{
+      if(hero.dataset.season!==ps){ ps=hero.dataset.season; catSpeak('season_'+ps); }
+      if(hero.dataset.time!==pt){ pt=hero.dataset.time; if(catNight()&&CAT.mode!=='sleep') catSet('sleep'); }
+    }).observe(hero,{attributes:true,attributeFilter:['data-season','data-time']});
+    /* заморозки: алерт на главной → кот нюхает и предупреждает (только если алерт виден) */
+    const al=document.querySelector('.alert');
+    if(al&&al.style.display!=='none'&&/замороз/i.test(al.textContent)) setTimeout(()=>catSpeak('frost'),7200);
+  }
+}
+function catSetMode(m){
+  CAT.mode=m;
+  try{ localStorage.setItem('gd_catMode',m); }catch(e){}
+  clearTimeout(catStep._t);
+  if(m==='sleep'){ catSet('sleep'); return; }
+  catSet('idle');
+  catStep._t=setTimeout(catStep,3000);
+}
+/* 🐱 наружу: живой тест и диагностика дергают кота из консоли
+   (GDCAT.catSetMode('sleep'), GDCAT.CAT.mode, GDCAT.catSpeak('week')) */
+window.GDCAT={CAT,CAT_BOX,CAT_FLOW,CAT_LINES,catSpeak,catSet,catInit,catStep,catNight,catSetMode,catWire,catHero};
+
+/* =====================================================
+   ПЕРВЫЙ ЗАПУСК (+ ?tab= / ?bed= для скриншотов и deep-link)
+   ===================================================== */
+/* C4: ?date=YYYY-MM-DD — фиксирует «сегодня» для QA и скриншотов (в демо не действует) */
+(function(){ const dq=new URLSearchParams(location.search).get('date');
+  if(dq&&/^\d{4}-\d{2}-\d{2}$/.test(dq)) window.__GD_NOW=dq+'T12:00:00'; })();
+const restored=Store.load();
+/* --- C0: режим данных. ?demo=1 → демо принудительно (QA/скриншоты);
+   ?mine=1 → свой сад; восстановленный стор → TODAY по сохранённому режиму;
+   первый запуск → modeAsk, выбор на шаге 0 онбординга --- */
+if(new URLSearchParams(location.search).get('demo')==='1') demoStart();
+else if(new URLSearchParams(location.search).get('mine')==='1') mineStart();
+else if(restored){ if(S.mode!=='mine') S.mode='demo'; syncToday(); }
+else S.modeAsk=true;
+demoBanner(); renderBackupNote();
+if(S.avatar) applyAvatar();   /* 📷 аватар: своё фото после загрузки Store */
+if(S.units) renderUnits();   /* 📏 шаг 3.6: после load() — подсветить сохранённые единицы */
+const consentOk=consentLoad();
+parseEntryMonths();
+if(!(S.plot>=0&&S.plot<PLOTS.length)) S.plot=0;
+syncPlotChips();
+if(PLOTS[S.plot]) $('plotSwitch').textContent=PLOTS[S.plot].name+' ▾';
+renderPlotCover(); renderCare();
+
 if($('profileModal')) new MutationObserver(()=>{ if($('profileModal').classList.contains('on')){ renderProfile(); renderAchCard(); renderPetStages(); renderBackupNote(); } })
   .observe($('profileModal'),{attributes:true,attributeFilter:['class']});
 renderProfile(); renderAchCard(); renderPetStages();
@@ -5672,286 +6140,6 @@ function heroSeason(){
   if(m<=7) return 'summer';
   return 'autumn';
 }
-const HERO_SEASON={'winter':'❄️ Зима','spring':'🌱 Весна','summer':'☀️ Лето','autumn':'🍂 Осень'};
-function renderHeroCap(){
-  const cap=$('heroCap'), hero=$('gardenHero'); if(!cap||!hero) return;
-  const s=heroSeason(); hero.dataset.season=s;
-  cap.textContent=HERO_SEASON[s];
-}
-/* время суток: утро/день/вечер/ночь — по часам, ?time= для демо и QA */
-function applyHeroTime(force){
-  const hero=$('gardenHero'); if(!hero) return;
-  const h=new Date().getHours();
-  hero.dataset.time=force||(h>=6&&h<19?'day':(h>=19&&h<22?'eve':'night'));
-  /* дым из трубы: прохладные часы 19–11; при ?time= — берём час из форса */
-  const th=force==='day'?13:force==='eve'?20:force==='night'?23:h;
-  hero.dataset.smoke=(th>=19||th<11)?'1':'0';
-}
-
-/* =====================================================
-   🏡 ФАЗА 2a — СТРИК-СВЕТ
-   В окне дома загораются светлячки: по одному за каждый день серии
-   (максимум 12 = все стадии питомца). Ночью мерцают, днём — тёплые точки.
-   A/B: ?ab=0 — старая версия сцены; по умолчанию в проде 50/50, показ
-   фиксируется в localStorage (fd_ab) — счётчик готов под реальный эксперимент.
-   ===================================================== */
-/* позиции: 4 в квадратном окне, 4 в круглом (крест-накрест),
-   4 — вдоль двери, как лампочки-гирлянда */
-const LAMP_POS=[[42,58.5],[48,58.5],[42,64.5],[48,64.5],[65,32.9],[61.9,38],[65,43.1],[68.1,38],[36.6,52],[36.6,59],[36.6,66],[36.6,73]];
-function heroAb(){
-  try{
-    const q=new URLSearchParams(location.search).get('ab');
-    if(q==='0'||q==='1') return q;              /* явный override для демо и QA */
-    const v=localStorage.getItem('fd_ab');
-    if(v==='0'||v==='1') return v;
-    const r=Math.random()<.5?'1':'0';
-    localStorage.setItem('fd_ab',r);
-    return r;
-  }catch(e){ return '1'; }
-}
-function renderHeroLit(){
-  const hero=$('gardenHero'); if(!hero) return;
-  const g=hero.querySelector('.h-lamps'); if(!g) return;
-  hero.dataset.ab=heroAb();
-  const n=Math.min(12,Math.max(0,S.streak));
-  g.innerHTML=LAMP_POS.slice(0,n).map(([x,y])=>
-    `<g class="h-lamp"><circle cx="${x}" cy="${y}" r="4" fill="#ffd98a" opacity=".3"/><circle cx="${x}" cy="${y}" r="2.2" fill="#ffc45e" stroke="#e8a23d" stroke-width=".5"/></g>`).join('');
-}
-
-/* =====================================================
-   🍎 ФАЗА 2b — УРОЖАЙ ОТ ЗАДАЧ
-   Задачи со словом «сбор»/«урожай» (закрытые) подсаживают у плетня
-   плодовые деревца: 0 — ямка, 1 — саженец, 2 — цвет, 3 — малые плоды,
-   4 — полный куст с падающими плодами. ?hv=NN перекрывает для демо.
-   ===================================================== */
-const HV_X=[100,240,256];   /* три места вдоль плетня */
-function harvestCount(){
-  return TASKS.filter(t=>t.done&&/сбор|урожай/i.test(t.title)).length;
-}
-function renderHeroHarvest(){
-  const hero=$('gardenHero'); if(!hero) return;
-  const q=new URLSearchParams(location.search).get('hv');
-  const n=q!=null?Math.min(4,Math.max(0,+q||0)):Math.min(harvestCount(),HV_X.length);
-  /* одно деревце у плетня (правее компоста, x≈285), стадии = 0..4 */
-  const g=hero.querySelector('.h-harvest');
-  if(g){
-    g.dataset.hv=String(n);
-    const berry=n>=3?'#d4453f':n>=2?'#e8a7b4':'#7fae56';
-    g.innerHTML=n===0
-      ? `<ellipse class="h-hv-hollow" cx="0" cy="7" rx="7" ry="2.6" fill="#a58a5e" opacity=".55"/>`
-      : `<rect class="h-hv-sap" x="-.8" y="-3" width="1.6" height="10" rx=".8" fill="#8a5a33"/>
-         <circle class="h-hv-leaf" cx="-3.6" cy="1" r="3" fill="#7fb069" stroke="#4c7a3d" stroke-width=".8"/>
-         <circle class="h-hv-leaf" cx="3.6" cy="-1" r="3.2" fill="#8fbf6f" stroke="#4c7a3d" stroke-width=".8"/>
-         <circle class="h-hv-fruit" cx="-3.4" cy="-3.4" r="2" fill="${berry}"/>
-         <circle class="h-hv-fruit" cx="3.8" cy="-4.6" r="2.1" fill="${berry}"/>
-         <circle class="h-hv-fruit" cx="0" cy="-7.4" r="1.8" fill="${berry}"/>
-         ${n>=4?`<circle class="h-hv-drop" cx="-6" cy="6" r="1.4" fill="${berry}"/>
-                 <circle class="h-hv-drop" cx="5.5" cy="7" r="1.3" fill="${berry}" style="animation-delay:.5s"/>`:''}`;
-  }
-  /* чип-подпись на сцене: сколько урожаев закрыто и что растёт */
-  const chip=$('heroChip');
-  if(chip) chip.textContent = n>0
-    ? '🍎 '+n+' '+plural(n,'урожайная задача','урожайные задачи','урожайных задач')+' · деревце растёт'
-    : '🍎 закрой «сбор урожая» — посадим деревце';
-}
-/* питомец на сцене: до цветения — росток, после — цветущий куст */
-function syncHeroPet(){
-  const a=$('heroPetPlant'), b=$('heroPetPlant2'); if(!a) return;
-  const flower=PET.stage()>=3;
-  a.style.display=flower?'none':'';
-  if(b) b.style.display=flower?'':'none';
-  renderHeroLit(); /* серия выросла — мог загореться ещё один светлячок */
-}
-$('gardenHero').addEventListener('click',()=>setTab('plot'));
-/* без setInterval: пересчитываем время при возврате в приложение */
-document.addEventListener('visibilitychange',()=>{ if(!document.hidden) applyHeroTime(null); });
-window.addEventListener('focus',()=>applyHeroTime(null));
-
-/* =====================================================
-   🐱 ПИКСЕЛЬНЫЙ КОТ-ДОМОВОЙ (фазы 1–2: спрайт + речь)
-   State machine: idle → walk → sniff → sit → sleep
-   Реакции: задача/полив, серия, заморозки, сезон, тап
-   Kill-switch: профиль → «Бодрый / Тихий / Спит"
-   ===================================================== */
-const CAT={
-  x:62, dir:1, state:'idle', mode:'active',
-  lastSpeak:0, shown:[], quiet:{d:'',n:0},
-  greeted:(()=>{ try{ return localStorage.getItem('gd_catHi')==='1'; }catch(e){ return false; } })()
-};
-const CAT_BOX={minX:46,maxX:138,gy:109.5};
-const CAT_FLOW={
-  idle: {dur:[5,11],  next:['walk','walk','sit','idle']},
-  walk: {dur:[6,10],  next:['sniff','idle','sit','walk']},
-  sniff:{dur:[4,7],   next:['walk','sit','idle']},
-  sit:  {dur:[8,16],  next:['walk','idle','sleep']},
-  sleep:{dur:[14,26], next:['sit','idle']}
-};
-const CAT_LINES={
-  hello:['Мур. Это я, домовой. Тебя ждали.','П-р-р. Хорошая дорожка, а я тут живу.'],
-  done:['Мур. Засчитано.','Ладно. Я впечатлён.','Задачка. Я бы на твоём месте тоже.','Земля мокрые следы. Кто-то полил до тебя.'],
-  water:['💧 По грядкам пошёл запах воды. Молодец.','П-р-р, полила. Томаты скажут спасибо.'],
-  streak:['Серия растёт. Я немного горжусь.','Неплохо. Я бы устал, а ты нет.'],
-  week:['Целая неделя! Я бы не выдержал.','7 дней. Я записываю тебя в свои.'],
-  frost:['Нюх-нюх… ночью прижмёт. Рассаду к плетню!','⚠️ Нос знает: заморозки. Укрой рассаду!'],
-  harvest:['Урожай! Я, если что, тоже участвовал.','Помидоры, кабачки — всё понюхал.'],
-  sniff:['Ню-ню. Земля сегодня пахнет хорошо.','Хм. Пахнет кабачком.','Нюх… тут, значит, копали.'],
-  tap:['Мур? Это не лень. Это дозор.','Чего хлопот-то? Я тут работал.','П-р-р-р…','Эй. Я занят. Ну, почти.','Погладь за ухом. Серьёзно.','Я весь день на дорожке. Заслужил.'],
-  sleep:['Тш-ш-ш. Кот спит.','Это не лень — это дозор. (спит)'],
-  season_winter:['Зимой я в домике. Свет в окне — это я.','❄️ Холодно. Я согрел дорожку пузом.'],
-  season_spring:['Весна. Земля пахнет обещаниями.','🌱 Всё просыпается. И я, если честно.'],
-  season_summer:['☀️ Лето. Сезон кабачков.','Жарко. Я лежу на дорожке. Это science.'],
-  season_autumn:['Осень. Пора убирать. И кабачки.','🍂 Листья. Я их все понюхал.'],
-  cinema:['Роза… это жизнь.','Эти семечки видели смерть…','Летучие грядки!','Кабачок — лучшее после каникул…','Сила — это всё. Мяу.','Здесь был я. Мыши — тоже. Я победил.','Домовой с дорожкой не спорит.','П-р-р. Я наблюдаю. За тобой.']
-};
-function catHero(){ return $('gardenHero'); }
-function catG(){ return $('pixelCat'); }
-function catNight(){
-  const h=catHero(); if(!h) return false;
-  return h.dataset.time==='night'||h.dataset.season==='winter';
-}
-function catSet(s){
-  const g=catG(); if(!g) return;
-  CAT.state=s; g.setAttribute('data-state',s);
-  if(s==='walk') catWalk();
-}
-function catWalk(){
-  const g=catG(); if(!g) return;
-  let tx=CAT.x+(Math.random()*90-45);
-  tx=Math.max(CAT_BOX.minX,Math.min(CAT_BOX.maxX,tx));
-  if(Math.abs(tx-CAT.x)<12) tx=CAT.x+(tx>CAT.x?-30:30);
-  CAT.dir=tx>CAT.x?1:-1;
-  const flip=g.querySelector('.h-cat-flip');
-  if(flip) flip.style.transform=CAT.dir<0?'scaleX(-1)':'scaleX(1)';
-  const dur=Math.max(3,Math.min(8,Math.abs(tx-CAT.x)*0.09));
-  g.style.transition='transform '+dur+'s linear';
-  CAT.x=tx;
-  g.style.transform='translate('+CAT.x+'px,'+CAT_BOX.gy+'px)';
-}
-function catStep(){
-  clearTimeout(catStep._t);
-  if(CAT.mode==='sleep'){ catSet('sleep'); return; }
-  if(catNight()){ catSet('sleep'); catStep._t=setTimeout(catStep,(14+Math.random()*12)*1000); return; }
-  const f=CAT_FLOW[CAT.state]||CAT_FLOW.idle;
-  let next=f.next[Math.floor(Math.random()*f.next.length)];
-  if(CAT.mode==='quiet'&&next==='sniff') next='sit';
-  catSet(next);
-  if(next==='sniff'&&Math.random()<.4) catSpeak('sniff');
-  else if(Math.random()<.3) catChatter();
-  catStep._t=setTimeout(catStep,(f.dur[0]+Math.random()*(f.dur[1]-f.dur[0]))*1000);
-}
-function catChatter(){
-  if(Date.now()-CAT.lastSpeak<30000) return;
-  const h=catHero();
-  const season=h?h.dataset.season:'summer';
-  const pool=['tap','sniff','streak','season_'+season];
-  catSpeak(pool[Math.floor(Math.random()*pool.length)]);
-}
-function catSpeak(key){
-  if(CAT.mode==='sleep'&&key!=='tap') return;
-  if(key!=='tap'&&Date.now()-CAT.lastSpeak<2500) return; /* анти-дубль */
-  if(CAT.mode==='quiet'&&key!=='tap'){
-    const today=new Date().toISOString().slice(0,10);
-    if(CAT.quiet.d!==today) CAT.quiet={d:today,n:0};
-    if(CAT.quiet.n>=3) return;
-    CAT.quiet.n++;
-  }
-  let pool=(CAT_LINES[key]||CAT_LINES.hello).slice();
-  if(key!=='tap'&&key!=='hello'&&key.indexOf('season_')!==0&&Math.random()<.2) pool=CAT_LINES.cinema.slice();
-  let avail=pool.filter(l=>!CAT.shown.includes(l));
-  if(!avail.length){ CAT.shown=CAT.shown.filter(l=>!pool.includes(l)); avail=pool; }
-  const line=avail[Math.floor(Math.random()*avail.length)];
-  if(!CAT.shown.includes(line)) CAT.shown.push(line);
-  CAT.lastSpeak=Date.now();
-  const b=$('catBubble'); if(!b) return;
-  b.textContent=line;
-  b.style.left=Math.max(2,Math.min(50,(CAT.x+8)/358*100))+'%';
-  b.classList.add('show');
-  clearTimeout(catSpeak._t);
-  catSpeak._t=setTimeout(()=>b.classList.remove('show'),4500);
-}
-function catInit(){
-  const g=catG(); if(!g) return;
-  let mm=null; try{ mm=localStorage.getItem('gd_catMode'); }catch(e){}
-  if(mm==='quiet'||mm==='sleep') CAT.mode=mm;
-  const chips=$('catModeChips');
-  if(chips) [...chips.children].forEach(c=>c.classList.toggle('on',c.dataset.m===CAT.mode));
-  g.style.transform='translate('+CAT.x+'px,'+CAT_BOX.gy+'px)';
-  g.addEventListener('click',e=>{
-    e.stopPropagation();
-    clearTimeout(catStep._t);
-    CAT.state='idle'; g.setAttribute('data-state','idle');
-    catSpeak('tap');
-    catStep._t=setTimeout(catStep,6000);
-  });
-  if(CAT.mode==='sleep') catSet('sleep');
-  else if(catNight()) catSet('sleep');
-  else catSet('idle');
-  catStep._t=setTimeout(catStep,4000);
-  if(!CAT.greeted){
-    CAT.greeted=true;
-    try{ localStorage.setItem('gd_catHi','1'); }catch(e){}
-    setTimeout(()=>{ if(!catNight()&&CAT.mode!=='sleep') catSpeak('hello'); },2200);
-  }
-}
-function catWire(){
-  /* уход/задача → кот комментирует (обёртка petAddXp) */
-  const _petAddXp=petAddXp;
-  petAddXp=function(why){ _petAddXp(why); setTimeout(()=>catSpeak(why==='полив'?'water':'done'),1100); };
-  /* недельная серия → отдельная реплика */
-  let prev=S.streak;
-  const chip=$('streakChip');
-  if(chip) new MutationObserver(()=>{
-    if(S.streak>prev&&S.streak%7===0) catSpeak('week');
-    prev=S.streak;
-  }).observe(chip,{childList:true,subtree:true,characterData:true});
-  /* сезон и время суток → атрибуты героя */
-  const hero=catHero();
-  if(hero){
-    let ps=hero.dataset.season, pt=hero.dataset.time;
-    new MutationObserver(()=>{
-      if(hero.dataset.season!==ps){ ps=hero.dataset.season; catSpeak('season_'+ps); }
-      if(hero.dataset.time!==pt){ pt=hero.dataset.time; if(catNight()&&CAT.mode!=='sleep') catSet('sleep'); }
-    }).observe(hero,{attributes:true,attributeFilter:['data-season','data-time']});
-    /* заморозки: алерт на главной → кот нюхает и предупреждает (только если алерт виден) */
-    const al=document.querySelector('.alert');
-    if(al&&al.style.display!=='none'&&/замороз/i.test(al.textContent)) setTimeout(()=>catSpeak('frost'),7200);
-  }
-}
-function catSetMode(m){
-  CAT.mode=m;
-  try{ localStorage.setItem('gd_catMode',m); }catch(e){}
-  clearTimeout(catStep._t);
-  if(m==='sleep'){ catSet('sleep'); return; }
-  catSet('idle');
-  catStep._t=setTimeout(catStep,3000);
-}
-/* 🐱 наружу: живой тест и диагностика дергают кота из консоли
-   (GDCAT.catSetMode('sleep'), GDCAT.CAT.mode, GDCAT.catSpeak('week')) */
-window.GDCAT={CAT,CAT_BOX,CAT_FLOW,CAT_LINES,catSpeak,catSet,catInit,catStep,catNight,catSetMode,catWire,catHero};
-
-/* =====================================================
-   ПЕРВЫЙ ЗАПУСК (+ ?tab= / ?bed= для скриншотов и deep-link)
-   ===================================================== */
-/* C4: ?date=YYYY-MM-DD — фиксирует «сегодня» для QA и скриншотов (в демо не действует) */
-(function(){ const dq=new URLSearchParams(location.search).get('date');
-  if(dq&&/^\d{4}-\d{2}-\d{2}$/.test(dq)) window.__GD_NOW=dq+'T12:00:00'; })();
-const restored=Store.load();
-/* --- C0: режим данных. ?demo=1 → демо принудительно (QA/скриншоты);
-   ?mine=1 → свой сад; восстановленный стор → TODAY по сохранённому режиму;
-   первый запуск → modeAsk, выбор на шаге 0 онбординга --- */
-if(new URLSearchParams(location.search).get('demo')==='1') demoStart();
-else if(new URLSearchParams(location.search).get('mine')==='1') mineStart();
-else if(restored){ if(S.mode!=='mine') S.mode='demo'; syncToday(); }
-else S.modeAsk=true;
-demoBanner(); renderBackupNote();
-if(S.avatar) applyAvatar();   /* 📷 аватар: своё фото после загрузки Store */
-if(S.units) renderUnits();   /* 📏 шаг 3.6: после load() — подсветить сохранённые единицы */
-const consentOk=consentLoad();
-parseEntryMonths();
-if(!(S.plot>=0&&S.plot<PLOTS.length)) S.plot=0;
-syncPlotChips();
-if(PLOTS[S.plot]) $('plotSwitch').textContent=PLOTS[S.plot].name+' ▾';
-renderPlotCover(); renderCare();
 renderHome(); renderJournal(); renderCal(); renderRot(); renderPet(); renderJMonths(); renderHero(); renderHeroCap(); syncHeroPet(); renderPlants(); renderProfile(); renderAchCard();
 if(TITLES[S.tab]){ $('barTitle').textContent=TITLES[S.tab][0]; $('barSub').textContent=subtitleFor(S.tab); }
 layApply(); layMode(); vkBoot();
@@ -5962,7 +6150,8 @@ document.addEventListener('visibilitychange',()=>{ if(document.hidden) Store.flu
 /* первый запуск: онбординг (в preview не показываем — ?ob=1 принудительно) */
 const Q=new URLSearchParams(location.search);
 applyHeroTime(Q.get('time')||null); /* ?time=day|eve|night — для демо и QA */
-catInit(); catWire(); /* 🐱 кот-домовой: старт и реакции */
+
+catInit(); catWire(); buddyInit(); /* 🐱 кот-домовой в сцене + Котопыт-маскот в углу */
 /* C0: ?ob=1 при первом запуске — показываем шаг 0 выбора режима, даже если
    режим уже решён флагом ?mine=1/?demo=1 (QA и скриншоты приветствия) */
 if(Q.get('ob')==='1' && !S.obSeen && !restored) S.modeAsk=true;

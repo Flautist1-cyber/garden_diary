@@ -288,21 +288,19 @@ t('2.9 Быстрые действия — модалка записи + пол�
 });
 
 /* ============ 3. ПИТОМЕЦ ============ */
-t('3.1 Старт: Куст / 🔥6 / 3 из 6 / бар живой',()=>{
+t('3.1 Старт: Подросток / 🔥6 / 7 из 12 / бар живой',()=>{
   const {$}=boot('');
   const bar=$('petBar').style.width;
-  // renderPet: (6-5)/(8-5)=33%? нет: prev=st>0?stages[st-1].need:0 → stages[2].need=5, nextN=8 → (6-5)/(8-5)*100=33%
-  // но в файле старт xp:64... renderPet использует S.streak=6 → (6-5)/(8-5)=33%.
-  // В живом превью было 40% (инлайн из HTML). jsdom даёт пересчитанное.
-  return ($('petName').textContent==='Куст'&&$('streakChip').textContent.includes('6 дн.')
-    &&$('petStage').textContent.includes('Стадия 3 из 6')&&bar.length>0)?{ok:1}:{ok:0,got:bar};
+  // 12 стадий, need=i → streak 6 = стадия 7 «Подросток», prev=6, nextN=7 → (6-6)/(7-6)*100=0→min6=6%
+  return ($('petName').textContent==='Подросток'&&$('streakChip').textContent.includes('6 дн.')
+    &&$('petStage').textContent.includes('Стадия 7 из 12')&&bar.length>0)?{ok:1}:{ok:0,got:bar};
 });
-t('3.2 Полив ×2 → 8 дн. → Цветение (стадия 4)',()=>{
+t('3.2 Полив ×2 → 8 дн. → Венок (стадия 9)',()=>{
   const {d,click}=boot('');
   click(d.querySelector('.qbtn[data-act="water"]'));
   click(d.querySelector('.qbtn[data-act="water"]'));
-  return (d.getElementById('streakChip').textContent.includes('8 дн.')&&d.getElementById('petName').textContent==='Цветение'
-    &&d.getElementById('petStage').textContent.includes('Стадия 4 из 6'))?{ok:1}:{ok:0,got:d.getElementById('petStage').textContent};
+  return (d.getElementById('streakChip').textContent.includes('8 дн.')&&d.getElementById('petName').textContent==='Венок'
+    &&d.getElementById('petStage').textContent.includes('Стадия 9 из 12'))?{ok:1}:{ok:0,got:d.getElementById('petStage').textContent};
 });
 t('3.3 done задачи → +1 к серии (клик по cb)',()=>{
   const {d,click}=boot('');
@@ -315,17 +313,19 @@ t('3.4 Снятие галочки → xp откатывается',()=>{
   click(d.querySelector('#todayTasks .task[data-id="t-home-3"] .cb'));
   return d.getElementById('streakChip').textContent.includes('6 дн.')?{ok:1}:{ok:0,got:d.getElementById('streakChip').textContent};
 });
-t('3.5 streak≥16 → «Полный сад», 6 из 6',()=>{
+t('3.5 streak≥16 → «Дух сада», 12 из 12',()=>{
   const {d,click}=boot('');
   for(let i=0;i<10;i++) click(d.querySelector('.qbtn[data-act="water"]'));
-  return (d.getElementById('petName').textContent==='Полный сад'&&d.getElementById('petStage').textContent.includes('Стадия 6 из 6'))?{ok:1}:{ok:0,got:d.getElementById('petStage').textContent};
+  return (d.getElementById('petName').textContent==='Дух сада'&&d.getElementById('petStage').textContent.includes('Стадия 12 из 12'))?{ok:1}:{ok:0,got:d.getElementById('petStage').textContent};
 });
-t('3.6 Склонения «дня/день»',()=>{
-  const {d,click}=boot('');
+t('3.6 Склонения «дня/день» + текст стадии',()=>{
+  const {d,w,click}=boot('');
+  // need=i → разрыв всегда 1 день; склонения проверяем через plural() напрямую
   const s3=d.getElementById('petStage').textContent;
   click(d.querySelector('.qbtn[data-act="water"]'));
   const s4=d.getElementById('petStage').textContent;
-  return (s3.includes('2 дня')&&s4.includes('1 день'))?{ok:1}:{ok:0,got:{s3,s4}};
+  const p1=w.eval("plural(1,'день','дня','дней')"), p2=w.eval("plural(2,'день','дня','дней')"), p5=w.eval("plural(5,'день','дня','дней')");
+  return (s3.includes('1 день')&&s4.includes('Венок')&&p1==='день'&&p2==='дня'&&p5==='дней')?{ok:1}:{ok:0,got:{s3,s4,p1,p2,p5}};
 });
 
 /* ============ 4. КАЛЕНДАРЬ ============ */
@@ -796,7 +796,7 @@ t('12.6 applyBackup: восстановление из бэкапа',()=>{
   const {d,w}=boot('');
   w.eval("applyBackup({tasks:[{id:'b1',title:'Задача из бэкапа',sub:'сегодня',done:false,where:'home',day:13,month:5,year:2026,status:'новая'}],entries:[{when:'13 июня · Теплица',text:'Бэкап',tags:['запись'],photos:[],month:5,year:2026}],s:{streak:1}})");
   return (w.eval('TASKS.length')===1&&d.getElementById('todayTasks').textContent.includes('бэкапа')
-    &&d.getElementById('petName').textContent==='Росток')?{ok:1}:{ok:0,got:[w.eval('TASKS.length'),d.getElementById('petName').textContent]};
+    &&d.getElementById('petName').textContent==='Зерно')?{ok:1}:{ok:0,got:[w.eval('TASKS.length'),d.getElementById('petName').textContent]};
 });
 t('12.7 Офлайн-баннер: событие offline → on',()=>{
   const {d,w}=boot('');
@@ -951,7 +951,7 @@ t('14.6 Сезон из демо-даты = лето, ?season= перекрыв�
   return (a==='summer'&&b.getElementById('gardenHero').dataset.season==='autumn'
     &&b.getElementById('heroCap').textContent.includes('Осень'))?{ok:1}:{ok:0,got:a};
 });
-t('14.7 Питомец на сцене: streak 6 → росток, 8 → цветущий куст',()=>{
+t('14.7 Питомец на сцене: streak 6 → подросток, 8 → венок',()=>{
   const {d,click}=boot('');
   const a=d.getElementById('heroPetPlant'), b=d.getElementById('heroPetPlant2');
   const small=a.style.display!=='none'&&b.style.display==='none';
