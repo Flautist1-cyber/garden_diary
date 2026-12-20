@@ -3768,6 +3768,67 @@ t('44.25 C3: mine скрыты демо-цель/неделя/питомец п�
   return (hide&&open)?{ok:1}:{ok:0,got:'hide='+hide+' modal='+open};
 });
 
+t('44.26 C4: демо — подзаголовки от 13.06.2026 (главная/дневник/календарь/сорта)',()=>{
+  const {d,w,tab}=boot('?demo=1');
+  const today=w.eval('JSON.stringify(TODAY)');
+  tab('home'); const h=d.getElementById('barSub').textContent;
+  tab('journal'); const j=d.getElementById('barSub').textContent;
+  tab('cal'); const c=d.getElementById('barSub').textContent;
+  tab('plants'); const p=d.getElementById('barSub').textContent;
+  const ok=JSON.parse(today).day===13&&JSON.parse(today).m===5&&JSON.parse(today).y===2026
+    &&h==='сегодня, 13 июня'&&j==='4 записи за июнь'&&c==='июнь 2026'&&/^4 сорта · 3 в списке покупок$/.test(p);
+  return ok?{ok:1}:{ok:0,got:[today,h,j,c,p].join(' | ')};
+});
+t('44.27 C4: ?mine=1&date=2026-12-18 → реальная дата из ?date, декабрь 2026, календарь на декабре',()=>{
+  const {d,w,tab}=boot('?mine=1&date=2026-12-18');
+  const today=w.eval('JSON.stringify(TODAY)');
+  const cal={m:d.getElementById('calMonth').textContent,cm:w.eval('S.calMonth'),cy:w.eval('S.calYear')};
+  tab('home'); const h=d.getElementById('barSub').textContent;
+  tab('journal'); const j=d.getElementById('barSub').textContent;
+  tab('cal'); const c=d.getElementById('barSub').textContent;
+  const marked=[...d.querySelectorAll('#calDays .day')].filter(x=>x.textContent.includes('сегодня'));
+  const ok=JSON.parse(today).day===18&&JSON.parse(today).m===11&&JSON.parse(today).y===2026
+    &&cal.m==='Декабрь 2026'&&cal.cm===11&&cal.cy===2026
+    &&h==='сегодня, 18 декабря'&&j==='0 записей за декабрь'&&c==='декабрь 2026'
+    &&marked.length===1&&marked[0].textContent.startsWith('18');
+  return ok?{ok:1}:{ok:0,got:[today,JSON.stringify(cal),h,j,c,marked.length].join(' | ')};
+});
+t('44.28 C4: mine ?date=2026-03-05&tab=cal → март, сегодня 5-е, работы месяца от марта',()=>{
+  const {d,w}=boot('?mine=1&date=2026-03-05&tab=cal');
+  const cm=w.eval('S.calMonth'), cy=w.eval('S.calYear');
+  const works=w.eval('worksFor(S.region, S.calMonth).map(x=>x.t).join("|")');
+  const first=works.split('|')[0];
+  const marked=[...d.querySelectorAll('#calDays .day')].filter(x=>x.textContent.includes('сегодня'));
+  const ok=cm===2&&cy===2026&&d.getElementById('calMonth').textContent==='Март 2026'
+    &&first&&d.getElementById('wcList').textContent.includes(first)
+    &&marked.length===1&&marked[0].textContent.startsWith('5');
+  return ok?{ok:1}:{ok:0,got:[cm,cy,marked.length,first].join(' | ')};
+});
+t('44.29 C4: сезон героя от TODAY (mine декабрь → зима, апрель → весна)',()=>{
+  const {d,w}=boot('?mine=1&date=2026-12-18');
+  const s1=w.eval("heroSeason()"), ds1=d.getElementById('gardenHero').dataset.season, cap1=d.getElementById('heroCap').textContent;
+  const b2=boot('?mine=1&date=2026-04-10');
+  const s2=b2.w.eval("heroSeason()"), ds2=b2.d.getElementById('gardenHero').dataset.season;
+  const ok=s1==='winter'&&ds1==='winter'&&/Зима/.test(cap1)&&s2==='spring'&&ds2==='spring';
+  return ok?{ok:1}:{ok:0,got:[s1,ds1,cap1,s2,ds2].join(' | ')};
+});
+t('44.30 C4: план севооборота подписан следующим годом от TODAY (mine 2030 → 2031)',()=>{
+  const {d,w}=boot('?mine=1&date=2030-05-10&tab=plot&sec=rot');
+  const head=d.getElementById('planHead').textContent;
+  const btn=d.getElementById('shPlan').textContent;
+  const warn=d.getElementById('rotWarn').textContent;
+  const b2=boot('?demo=1');
+  const dh=b2.d.getElementById('planHead').textContent;
+  const ok=/2031/.test(head)&&/2031/.test(btn)&&/2031/.test(warn)&&! /2027/.test(head)&&/2027/.test(dh);
+  return ok?{ok:1}:{ok:0,got:[head,btn,warn.slice(0,90),dh].join(' | ')};
+});
+t('44.31 C4: ?date не действует в демо (демо всегда 13.06.2026)',()=>{
+  const {w,d}=boot('?demo=1&date=2026-12-18');
+  const today=JSON.parse(w.eval('JSON.stringify(TODAY)'));
+  const ok=today.day===13&&today.m===5&&today.y===2026&&d.getElementById('barSub').textContent==='сегодня, 13 июня';
+  return ok?{ok:1}:{ok:0,got:JSON.stringify(today)+' / '+d.getElementById('barSub').textContent};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);

@@ -1754,8 +1754,9 @@ function now(){
   return new Date();
 }
 function syncToday(){
-  if(S.mode==='demo'){ TODAY={...DEMO_TODAY}; return; }
-  const n=now(); TODAY={m:n.getMonth(),y:n.getFullYear(),day:n.getDate()};
+  if(S.mode==='demo') TODAY={...DEMO_TODAY};
+  else { const n=now(); TODAY={m:n.getMonth(),y:n.getFullYear(),day:n.getDate()}; }
+  S.calMonth=TODAY.m; S.calYear=TODAY.y; S.calSel={...TODAY};
 }
 function demoStart(){
   restoreDemoSeeds();
@@ -1769,8 +1770,7 @@ function demoStart(){
 function mineStart(){
   const n=now(); TODAY={m:n.getMonth(),y:n.getFullYear(),day:n.getDate()};
   S.mode='mine'; S.modeAsk=false; S.calMonth=TODAY.m; S.calYear=TODAY.y; S.calSel={...TODAY};
-  S.rotSel=String(TODAY.y); S.streak=0; S.frozen=false; S.pet={xp:0,stage:0};
-  S.profile={name:''};
+  S.rotSel='2'; S.streak=0; S.frozen=false; S.pet={xp:0,stage:0}; S.profile={name:''};
   PLOTS.length=0;
   PLOTS.push({id:'mine', name:'🌱 Мой участок', area:'', cover:'summer',
     desc:'', meta:{soil:'', sun:'', water:'', planted:''}, size:null});
@@ -1868,10 +1868,10 @@ function migrateFromDemo(){
   if(S.mode!=='demo'){ toast('🌱 Свой сад','Демо-режим не выбран'); return; }
   const n=now(); TODAY={m:n.getMonth(),y:n.getFullYear(),day:n.getDate()};
   S.mode='mine'; S.calMonth=TODAY.m; S.calYear=TODAY.y; S.calSel={...TODAY};
-  S.rotSel=String(TODAY.y); S.streak=0; S.frozen=false; S.pet={xp:0,stage:0};
+  S.rotSel='2'; S.streak=0; S.frozen=false; S.pet={xp:0,stage:0};
   PLOTS.length=0;
-  PLOTS.push({id:'mine', name:'🌱 Мой участок', area:'6 соток', cover:'summer',
-    desc:'', meta:{soil:'', sun:'', water:'', planted:''}, size:{w:0,h:0}});
+  PLOTS.push({id:'mine', name:'🌱 Мой участок', area:'', cover:'summer',
+    desc:'', meta:{soil:'', sun:'', water:'', planted:''}, size:null});
   /* переносим записи и сорта; демо-задачи, грядки и планы убираем */
   TASKS.splice(0,TASKS.length);
   S.plans={}; S.plan2027={}; S.layout={}; S.shKey=null; S.plot=0; S.sec='map';
@@ -2108,6 +2108,24 @@ const TITLES={
   plants:["Растения и сорта","4 сорта · 3 в списке покупок"],
   cal:["Календарь","июнь 2026"]
 };
+/* C4: подзаголовок вкладки считается от TODAY и живых данных, не из константы */
+function planYear(){ return TODAY.y+1; }
+function subtitleFor(id){
+  if(id==='home') return 'сегодня, '+TODAY.day+' '+MONgen[TODAY.m];
+  if(id==='plot') return plotSub();
+  if(id==='journal'){
+    const n=ENTRIES.filter(e=>e.month===TODAY.m).length;
+    return n+' '+plural(n,'запись','записи','записей')+' за '+MON[TODAY.m].toLowerCase();
+  }
+  if(id==='plants'){
+    const n=VARIETIES.length;
+    return S.mode==='mine'
+      ? n+' '+plural(n,'сорт','сорта','сортов')
+      : n+' '+plural(n,'сорт','сорта','сортов')+' · '+SHOP.length+' в списке покупок';
+  }
+  if(id==='cal') return MON[TODAY.m].toLowerCase()+' '+TODAY.y;
+  const t=TITLES[id]; return t?t[1]:'';
+}
 /* под-секции вкладки «Участок»: карта или севооборот */
 function setSec(sec){
   S.sec=sec;
@@ -2133,7 +2151,7 @@ function setTab(id){
   document.querySelectorAll('.tab').forEach(x=>{ const on=x.dataset.s===id; x.classList.toggle('on',on); x.setAttribute('aria-selected',on?'true':'false'); });
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id==='s-'+id));
   $('barTitle').textContent=TITLES[id][0];
-  $('barSub').textContent=TITLES[id][1];
+  $('barSub').textContent=subtitleFor(id);
   $('main').scrollTop=0;
   if(id==='cal'){ renderCal(); if(S.csec==='season') renderSeason(S.cseason||'spring'); }
   if(id==='plants'){ renderPlants(); renderCare(); }
@@ -3243,7 +3261,7 @@ function renderJournal(){
     : (ENTRIES.length
         ? '<div class="card" style="text-align:center;color:var(--ink2);font-size:13px">По фильтру записей нет</div>'
         : '<div class="card"><div class="ss" style="font-weight:800">📔 Дневник пока пуст</div><div class="ss" style="color:var(--ink2);font-size:12.5px;line-height:1.5;margin-top:4px">Записывай, что заметила: «первая кисть», «полила по влажной» — фото, теги, места. Это твой сад в деталях.</div><button type="button" class="sbtn main" id="jFirst" style="width:100%;margin-top:10px">＋ Первая запись</button></div>');
-  if(S.tab==='journal') $('barSub').textContent=ENTRIES.length+' '+plural(ENTRIES.length,'запись','записи','записей');
+  if(S.tab==='journal') $('barSub').textContent=subtitleFor('journal');
 }
 /* удаление записи с отменой: тап по тосту возвращает */
 $('journalList').addEventListener('click',e=>{
@@ -3455,7 +3473,7 @@ function renderPlants(){
     :'<div class="shopline" style="color:var(--ink2)">'+(q?'В списке покупок совпадений нет':'Список пуст')+'</div>';
   const wrap=$('plantSearchWrap');
   if(wrap) wrap.classList.toggle('has',!!($('plantSearch').value||'').length);
-  if(S.tab==='plants') $('barSub').textContent=vis.length+' '+plural(vis.length,'сорт','сорта','сортов')+' · '+SHOP.length+' в списке покупок';
+  if(S.tab==='plants') $('barSub').textContent=subtitleFor('plants');
 }
 $('plantSearch').addEventListener('input',e=>{ S.plantQ=e.target.value; renderPlants(); });
 $('plantSearchClear').addEventListener('click',()=>{ $('plantSearch').value=''; S.plantQ=''; renderPlants(); $('plantSearch').focus(); });
@@ -4309,8 +4327,8 @@ $('shPlan').addEventListener('click',()=>{
   closeSheet(); setTab('plot'); setSec('rot');
   const bed=ROT.beds.find(b=>b.key===S.shKey||b.title.replace('Грядка ','')===S.shKey
     ||( S.shKey&&BED_DATA[S.shKey]&&b.title.replace('Грядка ','')===S.shKey));
-  if(bed){ S.rotSel=bed.key; renderRot(); toast('План 2027 — редактируется в «Севообороте»'); }
-  else toast('План на 2027: добавь культуру в матрицу\n(теплица/компостер не в матрице грядок)');
+  if(bed){ S.rotSel=bed.key; renderRot(); toast('План '+planYear()+' — редактируется в «Севообороте»'); }
+  else toast('План на '+planYear()+': добавь культуру в матрицу\n(теплица/компостер не в матрице грядок)');
 });
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
@@ -4325,7 +4343,7 @@ document.addEventListener('keydown',e=>{
 function renderCal(){
   const m=S.calMonth, y=S.calYear;
   $('calMonth').textContent=MON[m]+' '+y;
-  if(S.tab==='cal') $('barSub').textContent=MONgen[m]+' '+y;
+  if(S.tab==='cal') $('barSub').textContent=MON[m].toLowerCase()+' '+y;
   const first=(new Date(y,m,1).getDay()+6)%7; // пн=0
   const dim=new Date(y,m+1,0).getDate();
   const wrap=$('calDays'); wrap.innerHTML='';
@@ -4399,6 +4417,9 @@ $('calToday').addEventListener('click',()=>{
    ===================================================== */
 function renderRot(){
   if(!document.getElementById('rotChips')) return;
+  const py=planYear();
+  if($('planHead')) $('planHead').textContent='🔄 План на '+py;
+  if($('shPlan')) $('shPlan').textContent='План на '+py;
   const chips=$('rotChips');
   if(chips) chips.scrollIntoView({block:'nearest'});
   chips.innerHTML=ROT.beds.map(b=>`<span class="chip${b.key===S.rotSel?' on':''}" data-k="${b.key}">${b.title}</span>`).join('');
@@ -4420,7 +4441,7 @@ function renderRot(){
   const pl=S.plan2027[S.rotSel];
   $('rotWarn').innerHTML='<div class="t">'+(ROT_RECS[S.rotSel]||'ℹ️ <b>Выбери грядку</b> — покажу историю и рекомендацию.')+'</div>'
     +'<div class="ts" style="font-size:12px;color:var(--ink2);margin-top:7px;line-height:1.5">'
-    +(rec?'Рекомендация на 2027: <b>'+FAM_EMO[rec.fam]+' '+FAM[rec.fam]+'</b>'+(rec.twice?' (два года подряд — сначала фиксация азота)':''):'—')
+    +(rec?'Рекомендация на '+py+': <b>'+FAM_EMO[rec.fam]+' '+FAM[rec.fam]+'</b>'+(rec.twice?' (два года подряд — сначала фиксация азота)':''):'—')
     +(pl?'<br>В плане: <b style="color:var(--'+pl.fam+')">'+FAM_EMO[pl.fam]+' '+FAM[pl.fam]+'</b>'+(pl.reason?' · «'+esc(pl.reason)+'»':'')+' · <span id="rotUnplan" style="color:var(--green-d);cursor:pointer;text-decoration:underline">убрать</span>':'')
     +'</div>'
     +'<div class="wbtns"><button class="sbtn main" id="rotAccept">Принять рекомендацию</button><button class="sbtn" id="rotReason">У меня своя причина</button></div>';
@@ -4428,7 +4449,7 @@ function renderRot(){
     if(!rec){ toast('ℹ️ Сначала выбери грядку'); return; }
     S.plan2027[S.rotSel]={fam:rec.fam, reason:''};
     renderRot(); save();
-    toast('✅ План на 2027: '+FAM_EMO[rec.fam]+' '+FAM[rec.fam]+'\n'+((ROT.beds.find(b=>b.key===S.rotSel)||{}).title||'Грядка')+' · рекомендация принята');
+    toast('✅ План на '+py+': '+FAM_EMO[rec.fam]+' '+FAM[rec.fam]+'\n'+((ROT.beds.find(b=>b.key===S.rotSel)||{}).title||'Грядка')+' · рекомендация принята');
   });
   $('rotReason').addEventListener('click',()=>{
     toast('💬 Причина своя — выбери семейство\nи запиши, почему так');
@@ -4437,10 +4458,10 @@ function renderRot(){
   const un=$('rotUnplan');
   if(un) un.addEventListener('click',()=>{
     delete S.plan2027[S.rotSel]; renderRot(); save();
-    toast('↩ План 2027 для грядки убран');
+    toast('↩ План '+py+' для грядки убран');
   });
 }
-/* полоса плана на 2027 под матрицей */
+/* полоса плана на следующий год под матрицей */
 function renderRotPlan(){
   const box=$('rotPlan'); if(!box) return;
   box.innerHTML=ROT.beds.map(b=>{
@@ -4473,12 +4494,12 @@ $('planSave').addEventListener('click',()=>{
   const ch=$('planFams').querySelector('.chip.on'); if(!ch){ toast('🔄 Выбери семейство'); return; }
   S.plan2027[S.rotSel]={fam:ch.dataset.f, reason:$('planReason').value.trim()};
   closePlanModal(); renderRot(); save();
-  toast('✅ План на 2027: '+FAM_EMO[ch.dataset.f]+' '+FAM[ch.dataset.f]+'\nпричина сохранена в историю грядки');
+  toast('✅ План на '+planYear()+': '+FAM_EMO[ch.dataset.f]+' '+FAM[ch.dataset.f]+'\nпричина сохранена в историю грядки');
 });
 $('planReset').addEventListener('click',()=>{
   delete S.plan2027[S.rotSel];
   closePlanModal(); renderRot(); save();
-  toast('↩ План 2027 для грядки убран');
+  toast('↩ План '+planYear()+' для грядки убран');
 });
 
 /* =====================================================
@@ -4555,6 +4576,7 @@ const Store={
       plan:S.plan2027,   /* севооборот по грядкам; план участка живёт в S.plans */
       plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden',desc:p.desc||'',cover:p.cover||'',size:p.size||null})),
       plans:S.plans,
+      profile:S.profile,
       s:{plot:S.plot,filter:S.filter,jMonth:S.jMonth,calMonth:S.calMonth,calYear:S.calYear,calSel:S.calSel,
          rotSel:S.rotSel,sec:S.sec,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,units:S.units,
          plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout,avatar:S.avatar,tourSeen:S.tourSeen,mode:S.mode}};
@@ -4608,6 +4630,7 @@ const Store={
       if(!(S.plot>=0&&S.plot<PLOTS.length)) S.plot=0;
     }
     if(d.s) Object.keys(d.s).forEach(k=>{ if(d.s[k]!==undefined) S[k]=d.s[k]; });
+    if(d.profile&&typeof d.profile==='object') S.profile={...(S.profile||{}),name:String(d.profile.name||'')};
     /* распознаём только известные регионы и безопасные смещения */
     if(!REGIONS.some(r=>r.key===S.region)) S.region='mid';
     S.plans=sanitizePlans(d.plans||{});
@@ -5023,6 +5046,7 @@ function applyBackup(d){
   if(Array.isArray(d.plants)&&d.plants.length){ VARIETIES.length=0; d.plants.forEach(v=>VARIETIES.push(v)); }
   if(d.plan&&typeof d.plan==='object') S.plan2027=d.plan;
   else if(d.rotation&&typeof d.rotation==='object') S.plan2027=d.rotation;   /* сторы после переименования */
+  if(d.profile&&typeof d.profile==='object') S.profile={...(S.profile||{}),name:String(d.profile.name||'')};
   syncToday(); demoBanner();
   S.filter='all'; S.jMonth='all'; S.jq='';
   if($('jSearch')) $('jSearch').value='';
@@ -5540,6 +5564,9 @@ window.GDCAT={CAT,CAT_BOX,CAT_FLOW,CAT_LINES,catSpeak,catSet,catInit,catStep,cat
 /* =====================================================
    ПЕРВЫЙ ЗАПУСК (+ ?tab= / ?bed= для скриншотов и deep-link)
    ===================================================== */
+/* C4: ?date=YYYY-MM-DD — фиксирует «сегодня» для QA и скриншотов (в демо не действует) */
+(function(){ const dq=new URLSearchParams(location.search).get('date');
+  if(dq&&/^\d{4}-\d{2}-\d{2}$/.test(dq)) window.__GD_NOW=dq+'T12:00:00'; })();
 const restored=Store.load();
 /* --- C0: режим данных. ?demo=1 → демо принудительно (QA/скриншоты);
    ?mine=1 → свой сад; восстановленный стор → TODAY по сохранённому режиму;
@@ -5558,6 +5585,7 @@ syncPlotChips();
 if(PLOTS[S.plot]) $('plotSwitch').textContent=PLOTS[S.plot].name+' ▾';
 renderPlotCover(); renderCare();
 renderHome(); renderJournal(); renderCal(); renderRot(); renderPet(); renderJMonths(); renderHero(); renderHeroCap(); syncHeroPet(); renderPlants(); renderProfile(); renderAchCard();
+if(TITLES[S.tab]){ $('barTitle').textContent=TITLES[S.tab][0]; $('barSub').textContent=subtitleFor(S.tab); }
 layApply(); layMode(); vkBoot();
 /* ⏸ law: sync-кнопка скрыта — сервер не трогаем до подтверждения */
 /* UX-14: сброс отложенного save() при уходе со страницы */
