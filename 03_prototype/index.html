@@ -1782,6 +1782,8 @@ function mineStart(){
 function demoBanner(){
   const b=$('demoBanner'); if(!b) return;
   b.hidden=(S.mode!=='demo');
+  /* C3: статичные демо-карточки грядок не показываем в своём саду */
+  document.querySelectorAll('.bedcard').forEach(c=>{ c.style.display=(S.mode==='demo'?'':'none'); });
 }
 /* --- К-11: страховка бэкапа (SCHEMA_V + последний бэкап) --- */
 const SCHEMA_V=1;
@@ -5551,7 +5553,10 @@ if(S.avatar) applyAvatar();   /* 📷 аватар: своё фото после
 if(S.units) renderUnits();   /* 📏 шаг 3.6: после load() — подсветить сохранённые единицы */
 const consentOk=consentLoad();
 parseEntryMonths();
-applyPlot(S.plot,true);
+if(!(S.plot>=0&&S.plot<PLOTS.length)) S.plot=0;
+syncPlotChips();
+if(PLOTS[S.plot]) $('plotSwitch').textContent=PLOTS[S.plot].name+' ▾';
+renderPlotCover(); renderCare();
 renderHome(); renderJournal(); renderCal(); renderRot(); renderPet(); renderJMonths(); renderHero(); renderHeroCap(); syncHeroPet(); renderPlants(); renderProfile(); renderAchCard();
 layApply(); layMode(); vkBoot();
 /* ⏸ law: sync-кнопка скрыта — сервер не трогаем до подтверждения */

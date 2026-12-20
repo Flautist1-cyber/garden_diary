@@ -3571,7 +3571,7 @@ t('44.4 шаг 0 «Свой сад» → mine + шаг 1 + модалка уча
     ?{ok:1}:{ok:0,got:'mode='+mode+' tasks='+tasks+' closed='+closed+' plot='+plotOpen+' tab='+tab+' banner='+banner+' ask='+ask};
 });
 t('44.5 шаг 0 «Посмотреть демо» → demo + сиды + баннер',()=>{
-  const {d,w,click,$}=boot('');
+  const {d,w,click,$}=boot('?fresh=1');
   click('obSkip');   /* шаг 0 → демо */
   const mode=w.eval('S.mode');
   const today=w.eval('JSON.stringify(TODAY)');
@@ -3721,6 +3721,51 @@ t('44.20 C0: demoBanner скрыт в mine и виден в demo (переклю
   w.eval('S.mode="demo"; demoBanner()');
   const v3=!d.getElementById('demoBanner').hidden;
   return (v1&&v2&&v3)?{ok:1}:{ok:0,got:'demo='+v1+' mine='+v2+' back='+v3};
+});
+
+t('44.21 C3: ?mine=1 → профиль «Садовод», без Марии; подпись участка не демо',()=>{
+  const {d,w}=boot('?mine=1');
+  const name=d.getElementById('profName').textContent;
+  const ava=d.getElementById('profAva').textContent;
+  const sw=d.getElementById('plotSwitch').textContent;
+  const pc=d.getElementById('pcName').textContent;
+  const btn=w.eval("$('avatarBtn').textContent");
+  return (name==='Садовод'&&ava==='С'&&btn==='С'&&/Мой участок/.test(sw)&&!/Липки/.test(sw)&&/Мой участок/.test(pc))
+    ?{ok:1}:{ok:0,got:'name='+name+' ava='+ava+' btn='+btn+' sw='+sw+' pc='+pc};
+});
+t('44.22 C3: в mine нет демо-строк на главной/участке/профиле',()=>{
+  const {d,w}=boot('?mine=1');
+  const parts=['plotSwitch','pcName','profName','homeCount','todayTasks','firstSteps','pfRec','pfGrid','weekTasks']
+    .map(id=>{ const el=d.getElementById(id); return el?el.textContent:''; }).join(' ');
+  const heroTitles=[...d.querySelectorAll('#heroBeds .h-bed title')].map(x=>x.textContent).join(' ');
+  const forbidden=['Мария','128 кг','24 фото','Дача «Липки»','4 записи за июнь','июнь · 34','5 грядок','Чёрный принц','Мунц'];
+  const hit=forbidden.filter(s=>parts.includes(s)||heroTitles.includes(s));
+  const empty=/Сегодня · 0 задач/.test(d.getElementById('homeCount').textContent)
+    &&d.getElementById('firstSteps').querySelectorAll('.fsrow').length===3;
+  const bedcards=[...d.querySelectorAll('.bedcard')].every(c=>c.style.display==='none');
+  return (!hit.length&&empty&&bedcards)?{ok:1}:{ok:0,got:'hit='+hit.join(',')+' empty='+empty+' bedcards='+bedcards+' hero='+heroTitles.slice(0,80)};
+});
+t('44.23 C3: mine пустой дневник/сорта — пустые состояния, а не «по фильтру»',()=>{
+  const {d,w}=boot('?mine=1');
+  w.eval("S.tab='journal'; renderJournal(); S.tab='plants'; S.plantQ=''; renderPlants()");
+  const j=d.getElementById('journalList').textContent;
+  const p=d.getElementById('plantList').textContent;
+  return (/Дневник пока пуст/.test(j)&&/Своих сортов пока нет/.test(p))?{ok:1}:{ok:0,got:j.slice(0,50)+' / '+p.slice(0,50)};
+});
+t('44.24 C3: mine hero — грядки из плана, не BED_DATA; удалили все — карточек нет',()=>{
+  const {d,w}=boot('?mine=1');
+  const n0=d.querySelectorAll('#heroBeds .h-bed').length;
+  w.eval("var pl=planOf(); pl.objs.length=0; renderHero();");
+  const n1=d.querySelectorAll('#heroBeds .h-bed').length;
+  const scene=!!d.querySelector('#gardenHero svg');
+  return (n0>0&&n1===0&&scene)?{ok:1}:{ok:0,got:'n0='+n0+' n1='+n1+' scene='+scene};
+});
+t('44.25 C3: mine скрыты демо-цель/неделя/питомец при пустом саде; кнопка первой задачи открывает модалку',()=>{
+  const {d,click}=boot('?mine=1');
+  const hide=['goalSec','goalCard','petCard','weekSec'].every(id=>d.getElementById(id).style.display==='none');
+  click('homeFirstTask');
+  const open=d.getElementById('taskModal').classList.contains('on');
+  return (hide&&open)?{ok:1}:{ok:0,got:'hide='+hide+' modal='+open};
 });
 
 console.log('\n================ ИТОГ ================');
