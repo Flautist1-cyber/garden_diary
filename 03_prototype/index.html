@@ -442,7 +442,8 @@ window.__gdErrs=[];
   .obwrap{position:absolute; inset:0; background:rgba(20,26,18,.5); z-index:95; display:none;
           align-items:center; justify-content:center; padding:26px}
   .obwrap.on{display:flex}
-  .obcard{background:#fffdf8; border-radius:22px; padding:22px 20px; width:100%; max-width:320px; text-align:center}
+  .obcard{background:#fffdf8; border-radius:22px; padding:22px 20px; width:100%; max-width:320px; text-align:center; max-height:88vh; overflow-y:auto}
+  .pm-morebtn{width:100%; margin-top:10px}
   .obcard .oic{font-size:44px; margin-bottom:10px}
   .obcard h3{font-size:17px; font-weight:800; margin-bottom:7px}
   .obcard p{font-size:13px; color:var(--ink2); line-height:1.5; margin-bottom:14px}
@@ -532,7 +533,7 @@ window.__gdErrs=[];
   .jnew{flex:0 0 auto; padding:7px 12px; font-size:12px}
   .mwrap{position:absolute; inset:0; z-index:85; background:rgba(20,26,18,.48); display:none; align-items:flex-end; justify-content:center}
   .mwrap.on{display:flex}
-  .mcard{background:#fffdf8; border-radius:22px 22px 0 0; width:100%; padding:14px 16px 24px; max-height:84%; overflow-y:auto}
+  .mcard{background:#fffdf8; border-radius:22px 22px 0 0; width:100%; padding:14px 16px 24px; max-height:84%; overflow-y:auto; overscroll-behavior:contain}
   /* главная кнопка модалки всегда видна: липнет к низу прокручиваемой карточки */
   #plotModal .mcard{padding-bottom:0}
   #plotModal .pmfoot{position:sticky; bottom:0; z-index:2; background:#fffdf8; margin-top:10px;
@@ -990,8 +991,8 @@ window.__gdErrs=[];
       <!-- 🧭 UX-2: только уникальные контексты; календарь, растения и дневник — нижние вкладки -->
       <div class="navgrid" id="navGrid" role="navigation" aria-label="Особые разделы">
         <button class="navtile hot" data-nav="plot"><span class="nic" aria-hidden="true">🗺️</span>Мои участки<span class="nsub" id="navPlots">3 участка</span></button>
-        <button class="navtile" data-nav="kind:home"><span class="nic" aria-hidden="true">🍅</span>Домашний огород<span class="nsub" id="navSub_home">создать</span></button>
-        <button class="navtile" data-nav="kind:houseplant"><span class="nic" aria-hidden="true">🪴</span>Комнатные<span class="nsub" id="navSub_houseplant">создать</span></button>
+        <button class="navtile" data-nav="kind:home"><span class="nic" aria-hidden="true">🍅</span>Домашний огород<span class="nsub" id="navSub_home">новый сад</span></button>
+        <button class="navtile" data-nav="kind:houseplant"><span class="nic" aria-hidden="true">🪴</span>Комнатные<span class="nsub" id="navSub_houseplant">новый сад</span></button>
       </div>
     </section>
 
@@ -1015,7 +1016,7 @@ window.__gdErrs=[];
         <span class="chip on">🏡 Дача</span><span class="chip">🌿 Теплица</span><span class="chip">👵 Огород родителей</span>
       </div>
       <div class="laybar" id="layBar">
-        <button class="sbtn" id="layEdit">✥ Расставить</button>
+        <button class="sbtn" id="layEdit">✥ Переместить</button>
         <button class="sbtn" id="layAdd" style="display:none">➕ Объект</button>
         <button class="sbtn" id="layReset" style="display:none">↩ Сбросить</button>
         <button class="sbtn main" id="layDone" style="display:none">✓ Готово</button>
@@ -1024,7 +1025,7 @@ window.__gdErrs=[];
       <div class="unitrow" id="unitRow" role="group" aria-label="Единицы измерения">
         <button data-unit="m" class="on" aria-label="Метры">м</button>
         <button data-unit="ft" aria-label="Футы">фт</button>
-        <button data-unit="sm" aria-label="Сантиметры">см</button>
+        <button data-unit="sm" aria-label="Сантиметры (для горшков)">см</button>
       </div>
       <div class="layhint" id="layHint" style="display:none">Тяни объекты пальцем или мышью. Клавиатура: Tab до объекта, стрелки — сдвиг на 1 м, с Shift — на 0,25 м.</div>
       <!-- ➕ шаг 3.3: палитра объектов в режиме расстановки + удаление выбранного -->
@@ -1214,18 +1215,6 @@ window.__gdErrs=[];
       <div class="row" style="justify-content:space-between"><h3 id="pmHead">Участок</h3><button class="carnav" id="pmClose" aria-label="Закрыть">✕</button></div>
       <label for="pmName">Название</label>
       <input id="pmName" type="text" maxlength="42">
-      <label for="pmDesc">Описание</label>
-      <textarea id="pmDesc" maxlength="180" style="min-height:56px"></textarea>
-      <label>Обложка</label>
-      <div class="arthumbs" id="pmArts"></div>
-      <div class="mrow" style="margin-top:8px">
-        <button class="sbtn" id="pmPhoto">📷 Своё фото</button>
-        <button class="sbtn" id="pmPhotoDel">🎨 Иллюстрация</button>
-      </div>
-      <div class="note" style="margin-top:6px">Обложка сохранится вместе с остальными изменениями.</div>
-      <input type="file" id="pmFile" accept="image/*" hidden>
-      <label>Параметры</label>
-      <div class="mrow" style="margin-top:5px"><input id="pmSoil" type="text" maxlength="18"><input id="pmSun" type="text" maxlength="18"></div>
       <label>Размер участка</label>
       <div class="mrow" style="margin-top:5px">
         <div class="fld"><span>Ширина, м</span><input id="pmSizeW" type="number" min="1" max="200" step="0.5" placeholder="напр. 25" inputmode="decimal"></div>
@@ -1238,7 +1227,23 @@ window.__gdErrs=[];
         <button type="button" class="shp" data-shape="trap">◺ Трапеция</button>
         <button type="button" class="shp" data-shape="custom">✏️ Своя форма</button>
       </div>
-      <div class="mrow" style="margin-top:8px"><input id="pmWater" type="text" maxlength="18"><input id="pmPlanted" type="text" maxlength="18"></div>
+      <!-- D-UX D2 (аудит 19.12): первый экран — название+размер+форма; остальное под «Ещё параметры» -->
+      <button type="button" class="sbtn pm-morebtn" id="pmMoreBtn" aria-expanded="false" aria-controls="pmMore">⚙️ Ещё параметры</button>
+      <div id="pmMore" hidden>
+        <label for="pmDesc">Описание</label>
+        <textarea id="pmDesc" maxlength="180" style="min-height:56px"></textarea>
+        <label>Обложка</label>
+        <div class="arthumbs" id="pmArts"></div>
+        <div class="mrow" style="margin-top:8px">
+          <button class="sbtn" id="pmPhoto">📷 Своё фото</button>
+          <button class="sbtn" id="pmPhotoDel">🎨 Иллюстрация</button>
+        </div>
+        <div class="note" style="margin-top:6px">Обложка сохранится вместе с остальными изменениями.</div>
+        <input type="file" id="pmFile" accept="image/*" hidden>
+        <label>Параметры</label>
+        <div class="mrow" style="margin-top:5px"><input id="pmSoil" type="text" maxlength="18"><input id="pmSun" type="text" maxlength="18"></div>
+        <div class="mrow" style="margin-top:8px"><input id="pmWater" type="text" maxlength="18"><input id="pmPlanted" type="text" maxlength="18"></div>
+      </div>
       <div class="mrow pmfoot"><button class="sbtn main" id="pmSave">Сохранить</button></div>
     </div>
   </div>
@@ -1356,7 +1361,7 @@ window.__gdErrs=[];
       <label>Дата</label>
       <input type="date" id="entryDate" value="2026-06-13">
       <label>Фото</label>
-      <div class="mprev" id="entryPrev"><div class="ts" style="font-size:12px;color:var(--ink2)">Пока без фото — можно добавить</div></div>
+      <div class="mprev" id="entryPrev"><div class="ts" style="font-size:12px;color:var(--ink2)">Фото не прикреплено</div></div>
       <div class="mbtns" style="margin-top:10px"><button class="sbtn" id="entryPhotoBtn">📷 Выбрать фото</button></div>
       <div class="mbtns"><button class="sbtn" id="entryCancel">Отмена</button><button class="sbtn main" id="entrySave">Сохранить</button></div>
     </div>
@@ -1510,7 +1515,7 @@ window.__gdErrs=[];
     <li><b>Дневник</b>: фильтры по тегам и месяцам, запись с фото (сжатие в браузере), удаление записи с отменой — тапни тост, чтобы вернуть.</li>
     <li><b>Растения</b>: живой поиск по сортам и списку покупок, фильтр по статусу, добавление своего сорта.</li>
     <li><b>Севооборот</b>: матрица 2023–2026, рекомендация на 2027 считается по последней культуре, кнопка «Принять рекомендацию» пишет план в данные, «Своя причина» — выбор семейства с объяснением.</li>
-    <li><b>Расстановка участка</b>: вкладка «Участок» → «✥ Расставить» — грядки и теплицу можно двигать мышью, пальцем или стрелками; пересечения запрещены, схема сохраняется в бэкапе.</li>
+    <li><b>Расстановка участка</b>: вкладка «Участок» → «✥ Переместить» — грядки и теплицу можно двигать мышью, пальцем или стрелками; пересечения запрещены, схема сохраняется в бэкапе.</li>
     <li><b>Календарь</b>: точки-маркеры по статусу дня, ⦿ возвращает к сегодняшнему дню, ‹ › листают месяцы. Внизу — «Работы месяца» для юга, средней полосы и севера: «＋» кладёт работу в задачи на сегодня.</li>
     <li><b>ВКонтакте</b>: в iframe приложение разворачивается на весь экран, подтягивает имя и аватар через VK Bridge, а «Поделиться» открывает системное окно VK.</li>
     <li><b>Данные живут локально</b>: localStorage + экспорт/импорт JSON + ☁️ sync с backend. Если хранилище переполнится, фото выкидываются, а текст и задачи сохраняются.</li>
@@ -1701,7 +1706,7 @@ const MONTH_WORKS=[
   [['🌱','Посеять рожь и фацелию'],['🥕','Убрать морковь и свёклу'],['🏠','Укрыть теплицу'],['🧹','Убрать ботву с грядок']],
   [['🧄','Посадить чеснок под зиму'],['🥬','Убрать позднюю капусту'],['🪓','Перекопать грядки'],['🌿','Замульчировать посадки']],
   [['🌹','Укрыть розы и гортензии'],['❄️','Поставить щиты для снегозадержания'],['🧰','Убрать инвентарь'],['🪴','Заготовить грунт на весну']],
-  [['📦','Перебрать хранилище'],['🗓️','Спланировать посадки'],['🧾','Проверить семена'],['❄️','Скинуть снег с теплицы']]
+  [['📦','Разобрать кладовую'],['🗓️','Спланировать посадки'],['🧾','Проверить семена'],['❄️','Скинуть снег с теплицы']]
 ];
 const REGIONS=[
   {key:'south', name:'Юг', zone:'зона 6', shift:1,  emo:'🌞'},
@@ -1943,7 +1948,7 @@ function obRender(){
   if(S.modeAsk&&obI===0){
     $('obIc').textContent='🌱';
     $('obTitle').textContent='Добро пожаловать в Дневник садовода!';
-    $('obText').textContent='Это не просто электронный дневник, а твой гид по растениеводству: план посадок, севооборот и результаты по годам — всё в одном месте. Начни со своего сада или загляни в демо: данные потом перенесутся из «💾 Данные».';
+    $('obText').textContent='Это не просто электронный дневник, а твой гид по саду и огороду: план посадок, севооборот и результаты по годам — всё в одном месте. Начни со своего сада или загляни в демо — сад потом легко перенести на другое устройство: Профиль → «💾 Данные».';
     $('obDots').innerHTML='';
     $('obSkip').textContent='👀 Посмотреть демо';
     $('obNext').textContent='🌱 Свой сад';
@@ -1978,7 +1983,7 @@ $('obSkip').addEventListener('click',()=>{
   /* C0 шаг 0: «Посмотреть демо» — сиды и зафиксированная дата */
   if(S.modeAsk&&obI===0){
     demoStart(); obClose(); demoBanner(); renderBackupNote(); refreshAll();
-    toast('👀 Демо-режим\nДанные 13.06.2026 · свой сад — из «💾 Данные»');
+    toast('👀 Демо-режим\nДанные 13.06.2026 · свой сад можно завести кнопкой на главной');
     return;
   }
   obClose();
@@ -2221,7 +2226,12 @@ function setSec(sec){
 }
 document.querySelectorAll('.seg').forEach(b=>b.addEventListener('click',()=>setSec(b.dataset.sec)));
 function setTab(id){
+  /* D-UX D1 (аудит 19.12): смена вкладки закрывает парящие оверлеи —
+     шит грядки и модалку записи, иначе старый шит висит поверх дневника */
+  if($('sheet').classList.contains('on')) closeSheet();
+  if($('entryModal').classList.contains('on')) closeEntryModal();
   S.tab=id;
+  
   document.querySelectorAll('.tab').forEach(x=>{ const on=x.dataset.s===id; x.classList.toggle('on',on); x.setAttribute('aria-selected',on?'true':'false'); });
   document.querySelectorAll('.screen').forEach(s=>s.classList.toggle('active',s.id==='s-'+id));
   $('barTitle').textContent=TITLES[id][0];
@@ -2444,7 +2454,7 @@ function syncNavCounters(){
   if(el) el.textContent=g+' '+plural(g,'участок','участка','участков');
   Object.keys(PLOT_KIND).forEach(t=>{
     const n=$('navSub_'+t);
-    if(n) n.textContent=plotIdxOfKind(t)>=0?'открыть':'создать';
+    if(n) n.textContent=plotIdxOfKind(t)>=0?'открыть':'новый сад';
   });
 }
 $('navGrid').addEventListener('click',e=>{
@@ -2461,7 +2471,7 @@ $('navGrid').addEventListener('click',e=>{
    ===================================================== */
 const PC_ARTS=[['summer','☀️ Лето'],['autumn','🍂 Осень'],['green','🌿 Теплица'],['home','🏠 Дом'],['plants','🪴 Комнаты']];
 const META_LABEL={soil:'Почва',sun:'Сторона',water:'Полив',planted:'Растений'};
-const META_FIELDS=[['soil','pmSoil','суглинок'],['sun','pmSun','юг'],['water','pmWater','2 раза в нед.'],['planted','pmPlanted','48 растений']];
+const META_FIELDS=[['soil','pmSoil','суглинок'],['sun','pmSun','юг'],['water','pmWater','2 раза в нед.'],['planted','pmPlanted','например, 20']];
 function renderPlotCover(){
   const img=$('pcImg'); if(!img) return;
   const p=PLOTS[S.plot]; if(!p) return;
@@ -2588,6 +2598,10 @@ function pmReadDraft(){
 function openPlotModal(draft){
   const p=PLOTS[S.plot];
   draft=draft||null;
+  /* D-UX D2: при каждом открытии второстепенные поля свёрнуты */
+  const _pm=$('pmMore');
+  if(_pm){ _pm.hidden=true; const b=$('pmMoreBtn');
+    if(b){ b.setAttribute('aria-expanded','false'); b.textContent='⚙️ Ещё параметры'; } }
   $('pmName').value=draft?draft.name:p.name;
   $('pmDesc').value=draft?draft.desc:(p.desc||'');
   /* обложка копится в pmCoverPick и применяется по «Сохранить» */
@@ -2675,6 +2689,12 @@ function savePlotModal(){
 }
 $('pcEdit').addEventListener('click',()=>openPlotModal());
 $('pmClose').addEventListener('click',closePlotModal);
+/* D-UX D2: «Ещё параметры» сворачивает второстепенные поля участка */
+$('pmMoreBtn').addEventListener('click',()=>{
+  const m=$('pmMore'); const open=m.hidden; m.hidden=!open;
+  $('pmMoreBtn').setAttribute('aria-expanded',String(open));
+  $('pmMoreBtn').textContent=open?'⌃ Свернуть параметры':'⚙️ Ещё параметры';
+});
 $('plotModal').addEventListener('click',e=>{ if(e.target===$('plotModal')) closePlotModal(); });
 $('pmSave').addEventListener('click',savePlotModal);
 $('pmShapes').addEventListener('click',e=>{
@@ -2855,7 +2875,7 @@ function drawOk(){
   /* проверить объекты: все внутри? */
   const outside=pl.objs.filter(o=>!boxInsideShape(pl,o));
   if(outside.length){
-    toast('⚠️ '+outside.length+' объект(ов) вне формы\nПеремести их или убери\n(нажми ✏️ Расставить)');
+    toast('⚠️ '+outside.length+' объект(ов) вне формы\nПеремести их или убери\n(нажми ✥ Переместить)');
     /* не блокируем — форма уже сохранена, объект вне просто подсвечен */
   }
   drawMode=false; drawPts=[]; drawDrag=-1;
@@ -3825,13 +3845,14 @@ function planSize(p){
   return t==='home'?{w:3,h:4}:t==='houseplant'?{w:2.5,h:3}:{w:25,h:24};
 }
 /* сетка грядок под произвольный размер: для участков, где нет рисованного плана */
-function defGardenPlan(s){
+function defGardenPlan(s,cap){
+  cap=cap||12;
   const objs=[], bh=2.5, step=3.5, gap=0.5;
   const bw=Math.max(1.5,Math.min(6,+(s.w*0.4).toFixed(2)));
   const cols=Math.max(1,Math.floor(s.w/(bw+gap)));
   const rows=Math.max(1,Math.floor(s.h/step));
   let n=0;
-  for(let c=0;c<cols&&n<12;c++) for(let r=0;r<rows&&n<12;r++){
+  for(let c=0;c<cols&&n<cap;c++) for(let r=0;r<rows&&n<cap;r++){
     const x=+(gap+c*(bw+gap)).toFixed(2), y=+(0.25+r*step).toFixed(2);
     if(x+bw>s.w||y+bh>s.h) continue;
     n++; objs.push({id:'o-bed'+n,kind:'bed',name:'Грядка № '+n,x:x,y:y,w:bw,h:bh});
@@ -3906,8 +3927,10 @@ function boxInsideShape(pl,b){
 function defPlan(p){
   const t=(p&&p.type)||'garden', s=planSize(p);
   /* дача «Липки» — рисованный набор с культурами, остальные сады — сетка */
+  /* D-UX D4: новый «свой сад» стартует с 4 грядок — человек расставит сам;
+     у демо-дачи «Липки» рисованный набор как был */
   const objs=(t==='garden')
-    ? ((p&&p.id==='lipki')?DEFAULT_OBJS.map(o=>({...o})):defGardenPlan(s))
+    ? ((p&&p.id==='lipki')?DEFAULT_OBJS.map(o=>({...o})):defGardenPlan(s,(p&&p.id==='mine')?4:12))
     : defPotPlan(t);
   return {size:{w:s.w,h:s.h}, shape:shapePreset('rect'), objs:objs};
 }
@@ -4337,7 +4360,7 @@ function renderList(){
   const pl=planOf();
   if(!pl.objs.length){
     box.innerHTML='<div class="olrow"><div class="oln"><b>Пока пусто</b>'
-      +'<i>Добавь объекты в режиме «✥ Расставить»</i></div></div>';
+      +'<i>Добавь объекты в режиме «✥ Переместить»</i></div></div>';
     return;
   }
   box.innerHTML=pl.objs.map(o=>{
@@ -5144,7 +5167,7 @@ function renderEntryPrev(){
   const box=$('entryPrev');
   box.innerHTML = entryPhotos.length
     ? entryPhotos.map(p=>'<div class="ph"><img src="'+p.src+'" alt="фото"></div>').join('')
-    : '<div class="ts" style="font-size:12px;color:var(--ink2)">Пока без фото — можно добавить</div>';
+    : '<div class="ts" style="font-size:12px;color:var(--ink2)">Фото не прикреплено</div>';
 }
 /* C6: сорт для записи — из справочника текущего участка */
 function fillEntryVariety(varietyId){
@@ -5229,7 +5252,7 @@ function favCrops(){
       if(word.length>2&&out.indexOf(word)<0) out.push(word);
     });
   }catch(e){}
-  return out.length?out.slice(0,4):['Томат','Огурец'];
+  return out.slice(0,4);
 }
 const statCell=(ic,label,val)=>'<div class="stat"><i>'+ic+'</i><b>'+val+'</b><span>'+label+'</span></div>';
 function renderProfile(){
@@ -5251,7 +5274,12 @@ function renderProfile(){
   if(r) r.innerHTML=statCell('🥇','лучший месяц',bestMonth())+statCell('🌾','собрано урожая',harvestKg())
     + statCell('📐','участков',PLOTS.length+'')+statCell('🛏','грядок в плане',bedCount());
   const f=$('pfFav');
-  if(f) f.innerHTML=favCrops().map(c=>'<span class="pill p-oth">'+c+'</span>').join('')||'<span class="ss">пока пусто</span>';
+  /* D-UX D3: пустой сад — прячем заголовок «Частые культуры» целиком */
+  if(f){
+    const favs=favCrops();
+    const fh=$('pfFavHead'); if(fh) fh.style.display=favs.length?'':'none';
+    f.innerHTML=favs.map(c=>'<span class="pill p-oth">'+c+'</span>').join('');
+  }
   const sub=$('profSub');
   if(sub) sub.textContent=(S.mode==='mine'?'свой сад · ':'демо-профиль · ')+PLOTS.length+' '+plural(PLOTS.length,'участок','участка','участков');
 }

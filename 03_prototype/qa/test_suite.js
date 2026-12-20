@@ -4043,6 +4043,61 @@ t('44.44 C6: entryVariety — только сорта текущего учас�
   return ok?{ok:1}:{ok:0,got:[opts0.join(','),opts.join(','),chip&&chip.dataset.plot,e.varietyId,e.plotId,e.date].join(' | ')};
 });
 
+/* ---- D-UX: интуитивность для обычного человека (UX-аудит 19.12, v0.6.1) ---- */
+t('44.45 D1: смена вкладки закрывает открытый шит',()=>{
+  const {w,$}=boot('');
+  w.eval("S.shKey='o-bed1'; document.getElementById('sheet').classList.add('on');");
+  w.eval("setTab('cal')");
+  return !$('sheet').classList.contains('on')?{ok:1}:{ok:0,got:$('sheet').className};
+});
+t('44.46 D1: смена вкладки закрывает модалку записи',()=>{
+  const {w,$}=boot('');
+  w.eval("document.getElementById('entryModal').classList.add('on');");
+  w.eval("setTab('plants')");
+  return !$('entryModal').classList.contains('on')?{ok:1}:{ok:0,got:'on'};
+});
+t('44.47 D2: модалка участка — «Ещё параметры» свёрнуты, кнопка раскрывает',()=>{
+  const {w,$}=boot('');
+  w.eval("openPlotModal()");
+  const h0=$('pmMore').hidden===true;
+  w.eval("document.getElementById('pmMoreBtn').click()");
+  const h1=$('pmMore').hidden===false&&$('pmMoreBtn').getAttribute('aria-expanded')==='true'&&/Свернуть/.test($('pmMoreBtn').textContent);
+  w.eval("document.getElementById('pmMoreBtn').click()");
+  const h2=$('pmMore').hidden===true;
+  return h0&&h1&&h2?{ok:1}:{ok:0,got:h0+'/'+h1+'/'+h2};
+});
+t('44.48 D3: приветствие ссылается на «Профиль → 💾 Данные»',()=>{
+  const {w,$}=boot('');
+  w.eval("S.modeAsk=true; obI=0; obRender();");
+  const tx=$('obText').textContent;
+  return /Профиль → «💾 Данные»/.test(tx)&&!/растениеводство/.test(tx)?{ok:1}:{ok:0,got:tx.slice(0,80)};
+});
+t('44.49 D4: «свой сад» стартует с 4 грядок',()=>{
+  const {w}=boot('');
+  const n=w.eval("(function(){mineStart(); PLOTS[0].size={w:25,h:24}; S.plans={}; return planOf().objs.filter(function(o){return o.kind==='bed';}).length;})()");
+  return n===4?{ok:1}:{ok:0,got:'грядок='+n};
+});
+t('44.50 D3: пустой сад скрывает «Частые культуры»',()=>{
+  const {w,$}=boot('');
+  w.eval("VARIETIES.length=0; renderProfile();");
+  const hid=$('pfFavHead').style.display==='none';
+  w.eval("VARIETIES.push({name:'Томат'}); renderProfile();");
+  const back=$('pfFavHead').style.display===''&&$('pfFav').children.length>=1;
+  return hid&&back?{ok:1}:{ok:0,got:hid+'/'+back};
+});
+t('44.51 D3: тексты-правницы на месте',()=>{
+  const {w,d}=boot('');
+  const html=d.documentElement.innerHTML;
+  const bad=[];
+  if(/Перебрать хранилище/.test(html)) bad.push('хранилище');
+  if(/Пока без фото/.test(html)) bad.push('фото');
+  if(/pmPlanted','48 растений/.test(html)) bad.push('плейсхолдер48');
+  if(/Расставить/.test(html)) bad.push('расставить');
+  if(!/Разобрать кладовую/.test(html)) bad.push('кладовая');
+  if(!/например, 20/.test(html)) bad.push('плейсхолдер20');
+  return bad.length?{ok:0,got:bad.join(',')}:({ok:1});
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);

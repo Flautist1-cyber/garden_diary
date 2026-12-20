@@ -476,6 +476,37 @@ await t('L41 C3: подписи плана ≥9.5px на реальном рен
   return small.length===0?1:'small='+JSON.stringify(small.slice(0,3));});
 await shot('35_demo_plot');
 
+/* ---- L42 D1: тап по вкладке закрывает шит грядки (v0.6.1) ---- */
+await t('L42 D1: шит закрывается при смене вкладки',async()=>{
+  await p.evaluate(()=>{ if(document.getElementById('obWrap').classList.contains('on')) obClose(); });
+  await p.evaluate(()=>{ setTab('plot'); });
+  await p.waitForTimeout(300);
+  const has=await p.evaluate(()=>!!document.querySelector('#planLayer .bedrect'));
+  if(!has) return 'нет bedrect на плане';
+  await p.evaluate(()=>{ document.querySelector('#planLayer .bedrect').dispatchEvent(new MouseEvent('click',{bubbles:true})); });
+  await p.waitForTimeout(300);
+  const on1=await p.evaluate(()=>document.getElementById('sheet').classList.contains('on'));
+  if(!on1) return 'шит не открылся';
+  /* клик через JS: в живом UX таб-зона закрыта бэкдропом (он гасит шит),
+     а JS-путь = клавиатура/программная смена вкладки — именно её ловит D1 */
+  await p.evaluate(()=>document.querySelector('.tab[data-s="cal"]').click());
+  await p.waitForTimeout(300);
+  const off=await p.evaluate(()=>!document.getElementById('sheet').classList.contains('on'));
+  const onCal=await p.evaluate(()=>document.getElementById('s-cal').classList.contains('active'));
+  return off&&onCal?1:'off='+off+' cal='+onCal;
+});
+/* ---- L42b D2: «Ещё параметры» на реальном рендере ---- */
+await t('L42b D2: «Ещё параметры» раскрывает блок',async()=>{
+  await p.evaluate(()=>{ setTab('plot'); openPlotModal(); });
+  await p.waitForTimeout(300);
+  const h0=await p.evaluate(()=>document.getElementById('pmMore').hidden===true);
+  await p.click('#pmMoreBtn');
+  await p.waitForTimeout(200);
+  const h1=await p.evaluate(()=>document.getElementById('pmMore').hidden===false);
+  await p.keyboard.press('Escape');
+  await p.waitForTimeout(200);
+  return h0&&h1?1:'h0='+h0+' h1='+h1;
+});
 await t('L16 За прогон нет pageerror',()=> errs.length===0?1:errs.join(' | '));
 await b.close();
 const pass=R.filter(r=>r[0]).length, fail=R.length-pass;
