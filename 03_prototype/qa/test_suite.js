@@ -4725,6 +4725,148 @@ t('45.15 D4: демо-фото на диске и в precache, emoji-fallback, �
   return ok?{ok:1}:{ok:0,got:JSON.stringify({filesOk,swOk,depOk,demoOk,imgDom,fbDom,fbViewer,fbClosed,fbAlbum,savedOk,expOk,backOk,totalKb}).slice(0,360)};
 });
 
+t('45.16 D5: «Просрочено»/«Сегодня» ведут к задаче — календарь/главная, фокус и подсветка',()=>{
+  const {d,w,$,click,tab}=boot('?demo=1');
+  const box=$('remBox');
+  const heads=[...box.querySelectorAll('.remh')].map(x=>x.textContent);
+  const rows=[...box.querySelectorAll('.remtask')];
+  const ids=rows.map(r=>r.dataset.task).join(',');
+  const headsOk=/Просрочено · 2/.test(heads.join('|'))&&/Сегодня · 2/.test(heads.join('|'))
+    &&/Работы месяца/.test(heads.join('|'));
+  const rowsOk=ids==='t-cal-11b,t-cal-12,t-home-2,t-home-3'
+    &&rows.every(r=>r.tagName==='BUTTON'&&r.classList.contains('remrow')&&r.querySelector('.remar').textContent==='→')
+    &&/11 июня/.test(rows[0].textContent)&&/12 июня/.test(rows[1].textContent)
+    &&/Теплица/.test(rows[3].textContent)&&box.querySelectorAll('#remNotifyBtn').length===1;
+  rows[0].focus(); click(rows[0]);
+  const calTask=d.querySelector('#calTasks .task[data-id="t-cal-11b"]');
+  const calOk=w.eval('S.tab')==='cal'&&w.eval('S.calMonth')===5&&w.eval('S.calYear')===2026
+    &&w.eval('S.calSel.day')===11&&d.getElementById('s-cal').classList.contains('active')
+    &&/^11 июня/.test($('calSelTitle').textContent)&&!!calTask&&calTask.classList.contains('hit')
+    &&d.activeElement===calTask.querySelector('.tt[data-edit]')
+    &&d.querySelectorAll('#calTasks .task.hit').length===1;
+  tab('home');
+  const trow=d.querySelector('#remBox .remtask[data-task="t-home-2"]');
+  trow.focus(); click(trow);
+  const homeTask=d.querySelector('#todayTasks .task[data-id="t-home-2"]');
+  const homeOk=w.eval('S.tab')==='home'&&d.getElementById('s-home').classList.contains('active')
+    &&!!homeTask&&homeTask.classList.contains('hit')
+    &&d.activeElement===homeTask.querySelector('.tt[data-edit]')
+    &&!d.querySelector('#todayTasks .task[data-id="t-home-3"]').classList.contains('hit');
+  const workBtn=d.querySelector('#remBox [data-go="cal"]');
+  click(workBtn);
+  const worksOk=!!workBtn&&workBtn.tagName==='BUTTON'&&w.eval('S.tab')==='cal';
+  tab('home');
+  w.eval("TASKS.push({id:'t-old-2025',title:'Старая; задача, с запятой',sub:'',done:false,where:'cal',day:31,month:11,year:2025}); renderReminders();");
+  const oldRow=d.querySelector('#remBox .remtask[data-task="t-old-2025"]');
+  const oldRowOk=!!oldRow&&/31 декабря 2025/.test(oldRow.textContent)&&/Старая; задача, с запятой/.test(oldRow.textContent);
+  if(oldRow){ oldRow.focus(); click(oldRow); }
+  const oldTask=d.querySelector('#calTasks .task[data-id="t-old-2025"]');
+  const crossYear=w.eval('S.tab')==='cal'&&w.eval('S.calYear')===2025&&w.eval('S.calMonth')===11&&w.eval('S.calSel.day')===31
+    &&/^31 декабря/.test($('calSelTitle').textContent)&&!!oldTask&&oldTask.classList.contains('hit')
+    &&d.activeElement===oldTask.querySelector('.tt[data-edit]');
+  const missing=w.eval("goToTask('nope')")===false;
+  const ok=headsOk&&rowsOk&&calOk&&homeOk&&worksOk&&oldRowOk&&crossYear&&missing;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({headsOk,rowsOk,calOk,homeOk,worksOk,oldRowOk,crossYear,missing}).slice(0,300)};
+});
+t('45.17 D5: .ics — DTEND на границе месяца/года, DTSTAMP, экранирование и все датированные задачи',()=>{
+  const {w}=boot('?demo=1');
+  const base=JSON.parse(w.eval('JSON.stringify(TASKS)'));
+  const tricky={id:'t-jun30',title:'Последний день июня; запятая, слэш\\и\nстрока',sub:'Теплица · 09:30',place:'Грядка № 3',done:false,where:'cal',day:30,month:5,year:2026};
+  const extra=[tricky,
+    {id:'t-dec31',title:'Канун Нового года',sub:'',done:false,where:'cal',day:31,month:11,year:2026},
+    {id:'t-feb28',title:'Конец февраля',sub:'',done:true,where:'home',day:28,month:1,year:2026},
+    {id:'t-nodate',title:'Без даты',sub:'',done:false,where:'week'}];
+  w.eval('window.__icsTasks='+JSON.stringify(base.concat(extra)));
+  const raw=w.eval("buildICS(window.__icsTasks,'20260613T101112Z')");
+  const noBare=!/[^\r]\n/.test(raw)&&!/\r(?!\n)/.test(raw)&&raw.endsWith('END:VCALENDAR\r\n');
+  const rawLines=raw.split('\r\n').slice(0,-1);
+  const folded=rawLines.every(l=>Buffer.byteLength(l,'utf8')<=75);
+  const unfolded=raw.replace(/\r\n[ \t]/g,'');
+  const lines=unfolded.split('\r\n');
+  const events=[]; let cur=null;
+  for(const l of lines){
+    if(l==='BEGIN:VEVENT') cur={};
+    else if(l==='END:VEVENT'){ if(cur) events.push(cur); cur=null; }
+    else if(cur&&l.indexOf(':')>0){ const i=l.indexOf(':'); cur[l.slice(0,i)]=l.slice(i+1); }
+  }
+  const byUid=id=>events.find(e=>e['UID']===id+'@garden-diary');
+  const start=e=>e&&e['DTSTART;VALUE=DATE'];
+  const end=e=>e&&e['DTEND;VALUE=DATE'];
+  const dayNum=s=>Date.UTC(+s.slice(0,4),+s.slice(4,6)-1,+s.slice(6,8));
+  const oneDay=events.every(e=>{
+    const a=start(e),b=end(e);
+    return /^\d{8}$/.test(a||'')&&/^\d{8}$/.test(b||'')
+      &&dayNum(b)-dayNum(a)===86400000&&e['DTSTAMP']==='20260613T101112Z'
+      &&e['SUMMARY']!==undefined&&e['UID'].endsWith('@garden-diary');
+  });
+  const e30=byUid('t-jun30'), e31=byUid('t-dec31'), e28=byUid('t-feb28');
+  const bounds=start(e30)==='20260630'&&end(e30)==='20260701'
+    &&start(e31)==='20261231'&&end(e31)==='20270101'
+    &&start(e28)==='20260228'&&end(e28)==='20260301';
+  const wantEsc=tricky.title.replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
+  const escOk=!!e30&&e30['SUMMARY']===wantEsc&&e30['SUMMARY'].includes('\\;')&&e30['SUMMARY'].includes('\\,')
+    &&e30['SUMMARY'].includes('\\\\')&&e30['SUMMARY'].includes('\\n')
+    &&e30['DESCRIPTION']==='Теплица · 09:30\\nМесто: Грядка № 3';
+  const allDated=events.length===base.length+3
+    &&events.some(e=>e['SUMMARY']==='Подкормка томатов #1')
+    &&!events.some(e=>e['UID']==='t-nodate@garden-diary')
+    &&lines[0]==='BEGIN:VCALENDAR'&&lines.includes('X-WR-CALNAME:Дневник садовода');
+  const empty=w.eval("buildICS([],'20260613T101112Z')");
+  const emptyOk=empty.startsWith('BEGIN:VCALENDAR\r\n')&&empty.endsWith('END:VCALENDAR\r\n')&&!empty.includes('BEGIN:VEVENT');
+  let cap=null,capType=null;
+  w.Blob=function(parts,opts){ cap=String((parts&&parts[0])||''); capType=opts&&opts.type; };
+  w.eval('icalExport()');
+  const exportOk=!!cap&&cap.includes('BEGIN:VCALENDAR')&&(cap.split('BEGIN:VEVENT').length-1)===base.length
+    &&/DTSTAMP:\d{8}T\d{6}Z/.test(cap)&&/DTSTART;VALUE=DATE:20260613/.test(cap)&&/DTEND;VALUE=DATE:20260614/.test(cap)
+    &&/^text\/calendar/.test(String(capType||''));
+  const ok=noBare&&folded&&oneDay&&bounds&&escOk&&allDated&&emptyOk&&exportOk;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({noBare,folded,events:events.length,oneDay,bounds,escOk,allDated,emptyOk,exportOk}).slice(0,420)};
+});
+t('45.18 D5: Notification по кнопке — только локально, granted/default/denied/без поддержки',()=>{
+  const {d,w,$,click}=boot('?demo=1');
+  const btn=$('remNotifyBtn');
+  const btnOk=!!btn&&btn.tagName==='BUTTON'&&/🔔/.test(btn.textContent)&&btn.closest('#remBox')===d.getElementById('remBox')
+    &&d.querySelectorAll('#remBox #remNotifyBtn').length===1;
+  const toastEl=$('toastMsg');
+  w.Notification=undefined;
+  click(btn);
+  const noSupport=/не поддерживает уведомления/i.test(toastEl.textContent);
+  let calls=[];
+  function FakeNote(title,opts){ calls.push({title,opts}); return {title,opts}; }
+  FakeNote.permission='denied';
+  FakeNote.requestPermission=function(){ return 'denied'; };
+  w.Notification=FakeNote;
+  const deniedRes=w.eval('requestTaskNotify()');
+  const deniedOk=deniedRes===false&&calls.length===0&&/Разреши уведомления/.test(toastEl.textContent);
+  let asked=0;
+  function FakeNote2(title,opts){ calls.push({title,opts}); return {title,opts}; }
+  FakeNote2.permission='default';
+  FakeNote2.requestPermission=function(){ asked++; return {then:function(cb){ cb('granted'); return {catch:function(){}}; }}; };
+  w.Notification=FakeNote2;
+  calls=[];
+  click(btn);
+  const note=calls[0];
+  const defaultOk=asked===1&&calls.length===1&&!!note
+    &&/Сад: 4 задачи · просрочено 2/.test(note.title)
+    &&/Окучивание кабачков/.test(note.opts.body)&&/Проверить влажность компоста/.test(note.opts.body)
+    &&/Прорыхлить почву после полива/.test(note.opts.body)&&/Подкормить огурцы настоем/.test(note.opts.body)
+    &&note.opts.tag==='gd-today'&&/Покажу задачи, пока приложение открыто/.test(toastEl.textContent);
+  calls=[];
+  FakeNote2.permission='granted';
+  const grantedRes=w.eval('requestTaskNotify()');
+  const grantedOk=grantedRes===true&&asked===1&&calls.length===1&&/Сад: 4 задачи/.test(calls[0].title);
+  calls=[];
+  FakeNote2.permission='denied';
+  const directDeny=w.eval('notifyTasksToday()');
+  const directOk=directDeny===false&&calls.length===0;
+  FakeNote2.permission='granted';
+  w.eval('TASKS.forEach(t=>t.done=true)');
+  const noTasks=w.eval('requestTaskNotify()');
+  const noTasksOk=noTasks===false&&calls.length===0&&/На сегодня задач нет/.test(toastEl.textContent);
+  const ok=btnOk&&noSupport&&deniedOk&&defaultOk&&grantedOk&&directOk&&noTasksOk;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({btnOk,noSupport,deniedOk,defaultOk,grantedOk,directOk,noTasksOk}).slice(0,300)};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);

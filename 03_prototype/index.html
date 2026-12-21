@@ -113,11 +113,22 @@ window.__gdErrs=[];
   .rembox{margin:0 0 11px}
   .rembox .remh{font-size:11px; font-weight:800; color:var(--ink2); text-transform:uppercase; letter-spacing:.5px; margin:0 2px 5px}
   .rembox .remwarn{color:#a05a12}
+  .remh-row{display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 2px 5px}
+  .remh-row .remh{margin:0}
+  .rembell{border:1px solid var(--line); background:#fff; color:var(--green-d); border-radius:999px;
+    padding:4px 9px; font:inherit; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap}
+  .rembell:active{transform:scale(.96)}
   .remrow{display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--card);
     border:1px solid var(--line); border-radius:12px; padding:8px 10px; font-size:12.5px; margin-bottom:6px}
+  button.remrow{width:100%; font:inherit; font-size:12.5px; color:inherit; text-align:left; cursor:pointer}
+  .remrow .remtx{flex:1; min-width:0}
+  .remrow .remtx b{display:block; font-size:12.5px; font-weight:600; color:var(--ink)}
+  .remrow .remtx i{display:block; font-style:normal; font-size:11px; color:var(--ink2); margin-top:1px}
+  .remrow .remar{flex:none; color:var(--green-d); font-weight:800}
   .remrow .rmini{border:1px solid var(--line); background:#fff; color:var(--green-d); border-radius:999px;
     min-width:30px; min-height:30px; font:inherit; font-weight:800; cursor:pointer}
   .rmini:active{transform:scale(.95)}
+  .task.hit{background:#fff4d6; border-radius:10px; box-shadow:0 0 0 2px #eed9a0}
   .task{display:flex; gap:11px; align-items:flex-start; padding:11px 2px; border-bottom:1px solid var(--line)}
   .task:last-child{border-bottom:0}
   .cb{width:22px; height:22px; border-radius:8px; border:2px solid #7a8c74; background:#fff; cursor:pointer; flex:0 0 auto;
@@ -2159,52 +2170,170 @@ function remindersFor(){
   const works=worksFor(S.region,TODAY.m).slice(0,2);
   return {overdue,today,works};
 }
+function reminderDateLabel(t){
+  const d=(t&&t.day!=null&&t.month!=null)?((+t.day)+' '+(MONgen[+t.month]||'')):'';
+  return d+(t&&t.year&&t.year!==TODAY.y?' '+t.year:'');
+}
+function reminderTaskRow(t,kind){
+  const sub=kind==='overdue'?reminderDateLabel(t):(t.sub||reminderDateLabel(t));
+  return '<button type="button" class="remrow remtask" data-task="'+esc(t.id)+'" aria-label="Перейти к задаче: '+esc(t.title)+'">'
+    +'<span class="remtx"><b>'+esc(t.title)+'</b><i>'+esc(sub)+'</i></span>'
+    +'<span class="remar" aria-hidden="true">→</span></button>';
+}
+function reminderJumpEl(id){
+  const q=String(id).replace(/["\\]/g,'\\$&');
+  return document.querySelector('#s-home .task[data-id="'+q+'"]')
+    || document.querySelector('#s-cal .task[data-id="'+q+'"]');
+}
+/* D5: переход из напоминания к конкретной задаче (сегодня/неделя → главная, дата → календарь) */
+function goToTask(id){
+  const t=TASKS.find(x=>x.id===id); if(!t) return false;
+  let el=null;
+  if(t.where==='home'||t.where==='week'){
+    setTab('home');
+    el=reminderJumpEl(id);
+  }
+  if(!el&&t.day!=null&&t.month!=null&&t.year){
+    const ty=+t.year, tm=+t.month, td=+t.day;
+    S.calMonth=tm; S.calYear=ty; S.calSel={m:tm,y:ty,day:td};
+    setTab('cal');
+    el=reminderJumpEl(id);
+  }
+  if(!el) return false;
+  el.classList.add('hit');
+  const focusEl=el.querySelector('.tt[data-edit]')||el.querySelector('.cb')||el;
+  try{ focusEl.focus({preventScroll:true}); }catch(e){ try{ focusEl.focus(); }catch(_e){} }
+  try{ el.scrollIntoView({block:'center',behavior:'smooth'}); }catch(e){}
+  setTimeout(()=>el.classList.remove('hit'),1800);
+  return true;
+}
+/* D5: локальное уведомление по кнопке — только пока приложение открыто (без push/сервера) */
+function notifyTasksToday(force){
+  if(typeof Notification==='undefined') return false;
+  if(!force&&Notification.permission!=='granted') return false;
+  if(document.hidden) return false;
+  const r=remindersFor();
+  const all=[].concat(r.overdue,r.today);
+  if(!all.length) return false;
+  const title='🌱 Сад: '+all.length+' '+plural(all.length,'задача','задачи','задач')
+    +(r.overdue.length?' · просрочено '+r.overdue.length:'');
+  const body=all.slice(0,4).map(t=>'• '+t.title).join('\n')+(all.length>4?'\n…и ещё '+(all.length-4):'');
+  try{
+    const note=new Notification(title,{body:body,tag:'gd-today'});
+    return note||true;
+  }catch(e){ return false; }
+}
+function requestTaskNotify(){
+  if(typeof Notification==='undefined'){
+    toast('🔔 Напоминания\nБраузер не поддерживает уведомления');
+    return false;
+  }
+  const finish=perm=>{
+    if(perm==='granted'){
+      const r=remindersFor();
+      if(!r.overdue.length&&!r.today.length){
+        toast('🔔 Напоминания\nНа сегодня задач нет');
+        return false;
+      }
+      const note=notifyTasksToday(true);
+      if(!note){ toast('🔔 Напоминания\nНе удалось показать уведомление'); return false; }
+      toast('🔔 Напоминания\nПокажу задачи, пока приложение открыто');
+      return true;
+    }
+    toast('🔔 Напоминания\nРазреши уведомления в настройках браузера');
+    return false;
+  };
+  const perm=Notification.permission;
+  if(perm==='granted'||perm==='denied') return finish(perm);
+  try{
+    const p=Notification.requestPermission();
+    if(p&&typeof p.then==='function'){
+      p.then(finish).catch(()=>finish('denied'));
+      return true;
+    }
+    if(typeof p==='string') return finish(p);
+    return true;
+  }catch(e){
+    return finish('denied');
+  }
+}
 function renderReminders(){
   const box=$('remBox'); if(!box) return;
   const r=remindersFor();
   if(!r.overdue.length&&!r.today.length&&!r.works.length){ box.innerHTML=''; box.style.display='none'; return; }
   box.style.display='';
-  let html='';
+  const bellBtn='<button type="button" class="rembell" id="remNotifyBtn" aria-label="Напомнить о задачах на сегодня">🔔 Напомнить</button>';
+  let bellUsed=false, html='';
   if(r.overdue.length){
-    html+='<div class="remh remwarn">🔔 Просрочено · '+r.overdue.length+'</div>';
-    html+=r.overdue.slice(0,2).map(t=>'<div class="remrow"><span>'+esc(t.title)+'</span>'
-      +'<button type="button" class="rmini" data-go="home">→</button></div>').join('');
+    const bell=r.today.length?'':bellBtn; if(bell) bellUsed=true;
+    html+='<div class="remh-row"><div class="remh remwarn">🔔 Просрочено · '+r.overdue.length+'</div>'+bell+'</div>';
+    html+=r.overdue.slice(0,3).map(t=>reminderTaskRow(t,'overdue')).join('');
   }
   if(r.today.length){
-    html+='<div class="remh">📌 На сегодня · '+r.today.length+'</div>';
-    html+=r.today.slice(0,3).map(t=>'<div class="remrow"><span>'+esc(t.title)+'</span>'
-      +'<button type="button" class="rmini" data-go="home">→</button></div>').join('');
+    const bell=bellUsed?'':bellBtn; if(bell) bellUsed=true;
+    html+='<div class="remh-row"><div class="remh">📌 Сегодня · '+r.today.length+'</div>'+bell+'</div>';
+    html+=r.today.slice(0,4).map(t=>reminderTaskRow(t,'today')).join('');
   }
   if(r.works.length){
     html+='<div class="remh">🗓 Работы месяца</div>';
-    html+=r.works.map(w=>'<div class="remrow"><span>'+w.ic+' '+esc(w.t)+'</span>'
-      +'<button type="button" class="rmini" data-go="cal">＋</button></div>').join('');
+    html+=r.works.map(w=>'<button type="button" class="remrow" data-go="cal"><span class="remtx"><b>'+w.ic+' '+esc(w.t)+'</b></span><span class="remar" aria-hidden="true">＋</span></button>').join('');
   }
   box.innerHTML=html;
+  box.querySelectorAll('[data-task]').forEach(b=>b.addEventListener('click',()=>goToTask(b.dataset.task)));
   box.querySelectorAll('[data-go]').forEach(b=>b.addEventListener('click',()=>setTab(b.dataset.go)));
+  const nb=$('remNotifyBtn'); if(nb) nb.addEventListener('click',requestTaskNotify);
 }
-/* --- C4: экспорт задач в .ics (импорт в календарь телефона, без права) --- */
-function icalExport(){
-  const pad=n=>String(n).padStart(2,'0');
-  const fmtDate=(y,m,d)=>y+'-'+pad(m+1)+'-'+pad(d);
-  const escIcs=s=>String(s==null?'':s).replace(/\\/g,'\\\\').replace(/\r?\n/g,'\\n').replace(/,/g,'\\,').replace(/;/g,'\\;');
-  const stamp=new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+/* --- C4/D5: экспорт задач в .ics (импорт в календарь телефона, без права) --- */
+function icsPad(n){ return String(n).padStart(2,'0'); }
+function icsEscape(s){
+  return String(s==null?'':s).replace(/\\/g,'\\\\').replace(/\r\n|\r|\n/g,'\\n')
+    .replace(/,/g,'\\,').replace(/;/g,'\\;');
+}
+function icsFold(line){
+  if(typeof TextEncoder==='undefined') return line;
+  const enc=new TextEncoder();
+  if(enc.encode(line).length<=75) return line;
+  const parts=[]; let cur='', bytes=0;
+  for(const ch of line){
+    const b=enc.encode(ch).length;
+    if(cur&&bytes+b>(parts.length?74:75)){ parts.push(cur); cur=ch; bytes=b; }
+    else { cur+=ch; bytes+=b; }
+  }
+  if(cur) parts.push(cur);
+  return parts.join('\r\n ');
+}
+function buildICS(list,stamp){
+  const st=stamp||new Date().toISOString().replace(/[-:]/g,'').replace(/\.\d{3}Z$/,'Z');
+  const fmtDt=d=>d.getUTCFullYear()+icsPad(d.getUTCMonth()+1)+icsPad(d.getUTCDate());
   const lines=['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//Garden Diary//RU','CALSCALE:GREGORIAN','X-WR-CALNAME:Дневник садовода'];
-  TASKS.filter(t=>t.day&&t.month!==undefined&&t.month!==null&&t.year).forEach(t=>{
-    const y=+t.year, m=+t.month||0, day=+t.day;
-    const nx=new Date(y,m,day+1);   /* переход месяца/года — через Date, не day+1 */
-    lines.push('BEGIN:VEVENT','UID:'+escIcs(t.id)+'@garden-diary','DTSTAMP:'+stamp,
-      'DTSTART;VALUE=DATE:'+fmtDate(y,m,day),
-      'DTEND;VALUE=DATE:'+fmtDate(nx.getFullYear(),nx.getMonth(),nx.getDate()),
-      'SUMMARY:'+escIcs(t.title||'Задача'),'DESCRIPTION:'+escIcs('Задача из дневника садовода'),'END:VEVENT');
+  (Array.isArray(list)?list:TASKS).forEach(t=>{
+    if(!t||t.day==null||t.day===''||t.month==null||t.month===''||t.year==null||t.year==='') return;
+    const y=+t.year, m=+t.month, day=+t.day;
+    if(!isFinite(y)||!isFinite(m)||!isFinite(day)||y<1900||y>2200||m<0||m>11||day<1||day>31) return;
+    const dt=new Date(Date.UTC(y,m,day));
+    if(dt.getUTCFullYear()!==y||dt.getUTCMonth()!==m||dt.getUTCDate()!==day) return;
+    const nx=new Date(Date.UTC(y,m,day+1));   /* переход месяца/года — через Date, не day+1 */
+    const desc=[t.sub?String(t.sub):'',t.place?'Место: '+t.place:''].filter(Boolean).join('\n')||'Задача из дневника садовода';
+    lines.push('BEGIN:VEVENT',
+      'UID:'+icsEscape(t.id||('task-'+y+'-'+(m+1)+'-'+day))+'@garden-diary',
+      'DTSTAMP:'+st,
+      'DTSTART;VALUE=DATE:'+fmtDt(dt),
+      'DTEND;VALUE=DATE:'+fmtDt(nx),
+      'SUMMARY:'+icsEscape(t.title||'Задача'),
+      'DESCRIPTION:'+icsEscape(desc),
+      'END:VEVENT');
   });
   lines.push('END:VCALENDAR');
-  const blob=new Blob([lines.join('\r\n')],{type:'text/calendar;charset=utf-8'});
+  return lines.map(icsFold).join('\r\n')+'\r\n';
+}
+function icalExport(){
+  const text=buildICS(TASKS);
+  const blob=new Blob([text],{type:'text/calendar;charset=utf-8'});
   const url=URL.createObjectURL(blob);
   const a=document.createElement('a'); a.href=url; a.download='garden_tasks.ics';
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(()=>URL.revokeObjectURL(url),3000);
-  toast('📅 garden_tasks.ics','Импортируй в календарь телефона');
+  toast('📅 garden_tasks.ics\nИмпортируй в календарь телефона');
 }
 /* --- К-1: «Перенести из демо в свой сад» --- */
 function refreshAll(){
