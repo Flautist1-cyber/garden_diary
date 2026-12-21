@@ -14,6 +14,8 @@ cp 03_prototype/legal/privacy.html ./legal/privacy.html
 cp 03_prototype/manifest.json ./manifest.json
 cp 03_prototype/icon-192.png  ./icon-192.png
 cp 03_prototype/icon-512.png  ./icon-512.png
+mkdir -p ./img/demo
+cp 03_prototype/img/demo/* ./img/demo/
 cp 03_prototype/sw.js ./sw.js
 
 echo "→ 2/4 Тесты прототипа (jsdom)..."

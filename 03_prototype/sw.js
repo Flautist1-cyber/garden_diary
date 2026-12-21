@@ -12,6 +12,10 @@ const ASSETS = [
   './manifest.json',
   './icon-192.png',
   './icon-512.png',
+  './img/demo/tomatoes.jpg',
+  './img/demo/seedlings.jpg',
+  './img/demo/cucumbers.jpg',
+  './img/demo/greens.jpg',
   './vk-bridge.min.js'
 ];
 

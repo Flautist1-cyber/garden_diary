@@ -4521,6 +4521,210 @@ t('45.11 D3: правка/удаление сбора с отменой, Escape,
   return ok?{ok:1}:{ok:0,got:JSON.stringify({added,rowShown,editPre,edited,deleted,undone,escClosed,delModal,undo2,demoSeed,mineEmpty,backupMine,backupDemo}).slice(0,280)};
 });
 
+t('45.12 D4: просмотрщик фото из дневника — открытие, листание, клавиши, свайп, Escape и возврат фокуса',()=>{
+  const {w,d,$,click,tab,esc}=boot('?demo=1');
+  tab('journal');
+  const thumbs=[...d.querySelectorAll('#journalList .entry .ph')];
+  const first=thumbs[0];
+  if(!first) return {ok:0,got:'нет миниатюр в дневнике'};
+  first.focus();
+  click(first);
+  const pv=$('photoView');
+  const img=()=>{ const i=$('pvMedia').querySelector('img'); return i?i.getAttribute('src'):''; };
+  const open=pv.classList.contains('on')&&pv.getAttribute('aria-hidden')==='false'
+    &&pv.getAttribute('role')==='dialog'&&$('pvCounter').textContent==='1 / 3'
+    &&/img\/demo\/tomatoes\.jpg$/.test(img())&&$('pvDate').textContent==='13 июня'
+    &&/Томаты/.test($('pvCap').textContent)&&d.activeElement===$('pvClose')
+    &&first.tagName==='BUTTON'&&first.classList.contains('ph');
+  /* фокус-ловушка: с последней кнопки Tab возвращает на крестик */
+  $('pvNext').focus();
+  const tabEv=new w.KeyboardEvent('keydown',{key:'Tab',bubbles:true,cancelable:true});
+  $('pvNext').dispatchEvent(tabEv);
+  const trapped=tabEv.defaultPrevented&&d.activeElement===$('pvClose');
+  click('pvNext');
+  const n1=$('pvCounter').textContent==='2 / 3'&&/seedlings\.jpg$/.test(img());
+  const key=k=>d.dispatchEvent(new w.KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));
+  key('ArrowRight');
+  const n2=$('pvCounter').textContent==='3 / 3'&&/greens\.jpg$/.test(img());
+  key('ArrowRight');
+  const wrap=$('pvCounter').textContent==='1 / 3'&&/tomatoes\.jpg$/.test(img());
+  key('ArrowLeft');
+  const leftWrap=$('pvCounter').textContent==='3 / 3'&&/greens\.jpg$/.test(img());
+  const stage=$('pvStage');
+  const swipe=dx=>{
+    const ts=new w.Event('touchstart',{bubbles:true});
+    Object.defineProperty(ts,'touches',{value:[{clientX:200,clientY:100}]});
+    stage.dispatchEvent(ts);
+    const te=new w.Event('touchend',{bubbles:true});
+    Object.defineProperty(te,'changedTouches',{value:[{clientX:200+dx,clientY:100}]});
+    stage.dispatchEvent(te);
+  };
+  swipe(90);
+  const swRight=$('pvCounter').textContent==='2 / 3'&&/seedlings\.jpg$/.test(img());
+  swipe(-90);
+  const swLeft=$('pvCounter').textContent==='3 / 3'&&/greens\.jpg$/.test(img());
+  swipe(10);
+  const swTiny=$('pvCounter').textContent==='3 / 3';
+  esc();
+  const closed=!pv.classList.contains('on')&&pv.getAttribute('aria-hidden')==='true'&&d.activeElement===first;
+  click(first);
+  const reopen=pv.classList.contains('on')&&$('pvCounter').textContent==='1 / 3'&&d.activeElement===$('pvClose');
+  click('pvClose');
+  const closedBtn=!pv.classList.contains('on')&&d.activeElement===first;
+  const ok=open&&trapped&&n1&&n2&&wrap&&leftWrap&&swRight&&swLeft&&swTiny&&closed&&reopen&&closedBtn;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({open,trapped,n1,n2,wrap,leftWrap,swRight,swLeft,swTiny,closed,reopen,closedBtn})};
+});
+t('45.13 D4: миниатюры в шите грядки и альбоме сорта открывают просмотрщик; фокус возвращается',()=>{
+  const {w,d,$,click,tab,esc}=boot('?demo=1');
+  const pv=$('photoView');
+  const img=()=>{ const i=$('pvMedia').querySelector('img'); return i?i.getAttribute('src'):''; };
+  w.eval("openSheet('o-bed3')");
+  const shEntryPh=d.querySelector('#shEntries .ph');
+  if(!shEntryPh) return {ok:0,got:'нет миниатюр в записях грядки'};
+  shEntryPh.focus(); click(shEntryPh);
+  const v1=pv.classList.contains('on')&&$('pvCounter').textContent==='3 / 5'
+    &&/tomatoes\.jpg$/.test(img())&&$('pvDate').textContent==='13 июня'
+    &&/Альбом грядки/.test($('pvTitle').textContent)&&/Грядка № 3/.test($('pvTitle').textContent)
+    &&d.activeElement===$('pvClose');
+  esc();
+  const back1=!pv.classList.contains('on')&&d.activeElement===shEntryPh&&$('sheet').classList.contains('on');
+  click('shPhoto');
+  const alb=$('shAlbum');
+  const albShown=alb.style.display!=='none'&&alb.querySelectorAll('.ph').length===5
+    &&alb.querySelectorAll('.ba-card').length===2;
+  const before=alb.querySelectorAll('.ba-card')[0], after=alb.querySelectorAll('.ba-card')[1];
+  const labels=/До/.test(before.textContent)&&/5 июня/.test(before.textContent)
+    &&/После/.test(after.textContent)&&/13 июня/.test(after.textContent);
+  after.focus(); click(after);
+  const v2=pv.classList.contains('on')&&$('pvCounter').textContent==='5 / 5'
+    &&/greens\.jpg$/.test(img())&&$('pvDate').textContent==='13 июня'
+    &&d.activeElement===$('pvClose');
+  esc();
+  const back2=!pv.classList.contains('on')&&d.activeElement===after&&$('sheet').classList.contains('on');
+  const ph1=alb.querySelectorAll('.ph')[1];
+  click(ph1);
+  const v3=pv.classList.contains('on')&&$('pvCounter').textContent==='2 / 5'&&/seedlings\.jpg$/.test(img());
+  esc();
+  tab('plants');
+  const card=d.querySelector('.vcard[data-vid="v-tom"]');
+  if(!card) return {ok:0,got:'нет карточки v-tom'};
+  const vdAlb=card.querySelector('.vd-alb');
+  const vdPh=card.querySelectorAll('.vd-alb .ph');
+  const vdBa=card.querySelectorAll('.vd-alb .ba-card');
+  const vDom=!!vdAlb&&vdPh.length===5&&vdBa.length===2&&/📷 Альбом сорта · 5/.test(vdAlb.textContent)
+    &&/До/.test(vdBa[0].textContent)&&/После/.test(vdBa[1].textContent);
+  vdPh[0].focus(); click(vdPh[0]);
+  const v4=pv.classList.contains('on')&&$('pvCounter').textContent==='1 / 5'
+    &&/tomatoes\.jpg$/.test(img())&&/Альбом сорта/.test($('pvTitle').textContent)
+    &&/Томат/.test($('pvTitle').textContent)&&d.activeElement===$('pvClose');
+  esc();
+  const back3=!pv.classList.contains('on')&&d.activeElement===vdPh[0];
+  click(vdBa[1]);
+  const v5=pv.classList.contains('on')&&$('pvCounter').textContent==='5 / 5'
+    &&/greens\.jpg$/.test(img())&&$('pvDate').textContent==='13 июня';
+  esc();
+  const back4=!pv.classList.contains('on')&&d.activeElement===vdBa[1];
+  click(vdPh[0]);
+  const openBeforeTab=pv.classList.contains('on');
+  tab('journal');
+  const closedByTab=openBeforeTab&&!pv.classList.contains('on');
+  const ok=!!(v1&&back1&&albShown&&labels&&v2&&back2&&v3&&vDom&&v4&&back3&&v5&&back4&&closedByTab);
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({v1,back1,albShown,labels,v2,back2,v3,vDom,v4,back3,v5,back4,closedByTab})};
+});
+t('45.14 D4: альбомы грядки и сорта — хронология, «До»/«После», только свои записи',()=>{
+  const {d,w,$,click}=boot('?demo=1');
+  const bed=JSON.parse(w.eval("JSON.stringify(albumItemsFromEntries(bedEntries(resolveObj('o-bed3'))).map(x=>({d:x.date,src:x.p.src,ei:x.ei,pi:x.pi})))"));
+  const bedDates=bed.map(x=>x.d).join(',');
+  const bedOk=bed.length===5&&bedDates==='2026-06-05,2026-06-05,2026-06-13,2026-06-13,2026-06-13'
+    &&bed[0].src==='img/demo/tomatoes.jpg'&&bed[1].src==='img/demo/seedlings.jpg'
+    &&bed[2].src==='img/demo/tomatoes.jpg'&&bed[4].src==='img/demo/greens.jpg';
+  const scoped=w.eval("bedEntries(resolveObj('o-bed3')).every(e=>e.placeId==='o-bed3')")
+    &&w.eval("bedEntries(resolveObj('o-bed1')).length===0");
+  const vTom=JSON.parse(w.eval("JSON.stringify(albumItemsFromEntries(entriesForVariety(VARIETIES.find(v=>v.id==='v-tom'))).map(x=>({d:x.date,src:x.p.src})))"));
+  const vTomOk=vTom.length===5&&vTom.map(x=>x.d).join(',')===bedDates&&vTom[4].src==='img/demo/greens.jpg'
+    &&w.eval("entriesForVariety(VARIETIES.find(v=>v.id==='v-tom')).every(e=>e.varietyId==='v-tom')")
+    &&w.eval("entriesForVariety(VARIETIES.find(v=>v.id==='v-str')).length===0");
+  w.eval("openSheet('o-bed3')"); click('shPhoto');
+  const a3=$('shAlbum');
+  const a3Ok=a3.querySelectorAll('.ph').length===5&&a3.querySelectorAll('.ba-card').length===2
+    &&/До/.test(a3.querySelectorAll('.ba-card')[0].textContent)
+    &&/После/.test(a3.querySelectorAll('.ba-card')[1].textContent)
+    &&/📷 Альбом грядки · 5/.test(a3.textContent);
+  w.eval("openSheet('o-bed4')"); click('shPhoto');
+  const a4=$('shAlbum');
+  const a4Ok=a4.querySelectorAll('.ph').length===2&&a4.querySelectorAll('.ba-card').length===0
+    &&a4.querySelectorAll('.ph')[1].querySelector('img').getAttribute('src')==='img/demo/seedlings.jpg';
+  w.eval("openSheet('o-bed1')");
+  const a1Hidden=$('shPhoto').style.display==='none'&&$('shAlbum').style.display==='none'&&$('shAlbum').innerHTML==='';
+  w.eval("closeSheet()");
+  const d2=boot('?demo=1&tab=plants').d;
+  const tom=d2.querySelector('.vcard[data-vid="v-tom"] .vd-alb');
+  const cuc=d2.querySelector('.vcard[data-vid="v-cuc"] .vd-alb');
+  const varDom=tom&&cuc&&tom.querySelectorAll('.ph').length===5&&tom.querySelectorAll('.ba-card').length===2
+    &&cuc.querySelectorAll('.ph').length===1&&cuc.querySelectorAll('.ba-card').length===0;
+  const baRule=w.eval("albumBaHtml(albumItemsFromEntries([]))===''")
+    &&w.eval("albumBaHtml(albumItemsFromEntries(bedEntries(resolveObj('o-bed4'))))===''");
+  const ok=bedOk&&scoped&&vTomOk&&a3Ok&&a4Ok&&a1Hidden&&!!varDom&&baRule;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({bedOk,scoped,vTomOk,a3Ok,a4Ok,a1Hidden,varDom,baRule}).slice(0,360)};
+});
+t('45.15 D4: демо-фото на диске и в precache, emoji-fallback, сохранение и бэкап фото-объектов',()=>{
+  const dir=path.join(__dirname,'..','img','demo');
+  const files=['tomatoes.jpg','seedlings.jpg','cucumbers.jpg','greens.jpg'];
+  const sizes=[];
+  const filesOk=files.every(f=>{
+    const p=path.join(dir,f);
+    if(!fs.existsSync(p)) return false;
+    const b=fs.readFileSync(p); sizes.push(b.length);
+    return b.length>3000&&b.length<90*1024&&b[0]===0xFF&&b[1]===0xD8&&b[2]===0xFF;
+  });
+  const totalKb=Math.round(sizes.reduce((a,b)=>a+b,0)/1024);
+  const swSrc=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');
+  const swOk=files.every(f=>swSrc.includes("./img/demo/"+f));
+  const depSrc=fs.readFileSync(path.join(__dirname,'..','..','deploy.sh'),'utf8');
+  const depOk=depSrc.includes('03_prototype/img/demo/');
+  const {w,d,$,click,tab,esc}=boot('?demo=1');
+  const srcs=JSON.parse(w.eval("JSON.stringify(ENTRIES.flatMap(e=>(e.photos||[]).map(p=>p&&p.src||'')))"));
+  const demoOk=srcs.length===8&&srcs.every(s=>/^img\/demo\/[a-z]+\.jpg$/.test(s))
+    &&new Set(srcs).size===4
+    &&w.eval("ENTRIES.every(e=>Array.isArray(e.photos)&&e.photos.length>0&&e.photos.every(p=>p&&typeof p==='object'&&!Array.isArray(p)&&typeof p.src==='string'&&typeof p.alt==='string'))");
+  tab('journal');
+  const journalImgs=[...d.querySelectorAll('#journalList .ph img')];
+  const imgDom=journalImgs.length===8&&journalImgs.every(i=>/^img\/demo\//.test(i.getAttribute('src')||''));
+  w.eval("ENTRIES.unshift({when:'15 июня · Грядка № 3',date:'2026-06-15',plotId:'lipki',placeId:'o-bed3',varietyId:'v-tom',day:15,month:5,year:2026,text:'Старое фото-эмодзи',tags:['photo'],photos:[['🍅','g-tom','w2','Томат']]}); renderJournal();");
+  const entry=d.querySelector('#journalList .entry[data-ei="0"]');
+  const ph=entry&&entry.querySelector('.ph');
+  const fbDom=!!ph&&ph.tagName==='BUTTON'&&ph.textContent==='🍅'&&ph.classList.contains('g-tom')&&ph.classList.contains('w2');
+  ph.focus(); click(ph);
+  const viewer=$('photoView');
+  const emo=viewer.querySelector('#pvMedia .pv-emo');
+  const fbViewer=viewer.classList.contains('on')&&$('pvCounter').textContent==='1 / 1'
+    &&!!emo&&emo.textContent==='🍅'&&$('pvPrev').disabled&&$('pvNext').disabled
+    &&$('pvTitle').textContent.includes('15 июня')&&$('pvDate').textContent.includes('15 июня');
+  esc();
+  const fbClosed=!viewer.classList.contains('on')&&d.activeElement===ph;
+  w.eval("openSheet('o-bed3')"); click('shPhoto');
+  const alb=$('shAlbum');
+  const albPh=alb.querySelectorAll('.ph');
+  const albBa=alb.querySelectorAll('.ba-card');
+  const fbAlbum=albPh.length===6&&albBa.length===2&&albPh[5].textContent==='🍅'
+    &&/После/.test(albBa[1].textContent)&&/15 июня/.test(albBa[1].textContent)
+    &&/🍅/.test(albBa[1].textContent);
+  w.eval('closeSheet()');
+  const savedRaw=w.eval("Store.save(); localStorage.getItem('gd_state_v1')");
+  let saved=null; try{ saved=JSON.parse(savedRaw); }catch(e){}
+  const savedOk=!!saved&&saved.entries.length===5&&Array.isArray(saved.entries[0].photos[0])
+    &&saved.entries[1].photos[0].src==='img/demo/tomatoes.jpg'&&saved.entries[1].photos[0].alt==='Томаты «Чёрный принц»';
+  let expText=null; w.Blob=function(parts){ expText=String((parts&&parts[0])||''); };
+  w.eval("document.getElementById('expBtn').dispatchEvent(new Event('click'))");
+  const exp=JSON.parse(expText);
+  const expOk=exp.v===2&&exp.entries.length===5&&Array.isArray(exp.entries[0].photos[0])
+    &&exp.entries[1].photos[0].src==='img/demo/tomatoes.jpg';
+  w.eval("ENTRIES.length=0; applyBackup("+expText+")");
+  const backOk=w.eval("ENTRIES.length===5 && Array.isArray(ENTRIES[0].photos[0]) && ENTRIES[1].photos[0].src==='img/demo/tomatoes.jpg' && typeof ENTRIES[1].photos[0].alt==='string'");
+  const ok=filesOk&&swOk&&depOk&&demoOk&&imgDom&&fbDom&&fbViewer&&fbClosed&&fbAlbum&&savedOk&&expOk&&backOk;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({filesOk,swOk,depOk,demoOk,imgDom,fbDom,fbViewer,fbClosed,fbAlbum,savedOk,expOk,backOk,totalKb}).slice(0,360)};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);

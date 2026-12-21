@@ -364,7 +364,7 @@ window.__gdErrs=[];
   .backdrop{position:absolute; inset:0; background:rgba(20,26,18,.42); opacity:0; pointer-events:none; transition:.25s; z-index:70}
   .backdrop.on{opacity:1; pointer-events:auto}
   .sheet{position:absolute; left:0; right:0; bottom:0; background:#fffdf8; border-radius:26px 26px 0 0; z-index:80;
-         transform:translateY(105%); transition:transform .28s cubic-bezier(.2,.8,.25,1); padding:10px 18px 26px; max-height:calc(100% - 96px); overflow-y:auto} /* L43: 78%→фикс: шит поднимается до appbar, но таббар (z90) остаётся видим и кликабельным */
+         transform:translateY(105%); transition:transform .28s cubic-bezier(.2,.8,.25,1); padding:10px 18px 108px; max-height:calc(100% - 96px); overflow-y:auto} /* L43: шит поднимается до appbar, но таббар (z90) остаётся видим; D4: нижний отступ = высота таббара, иначе «Фото/План» под ним не нажать */
   .sheet.on{transform:translateY(0)}
   .grab{width:44px; height:5px; border-radius:3px; background:#d8dcd2; margin:4px auto 12px}
   .sheet h3{font-size:17px; font-weight:800}
@@ -424,8 +424,52 @@ window.__gdErrs=[];
   .entry .when{font-size:11.5px; color:var(--ink2); font-weight:700; text-transform:uppercase; letter-spacing:.5px}
   .entry p{font-size:13.5px; line-height:1.45; margin:6px 0 8px}
   .photos{display:flex; gap:7px}
-  .ph{flex:1; height:86px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:30px; color:rgba(255,255,255,.92)}
+  .ph{flex:1; height:86px; border-radius:12px; display:flex; align-items:center; justify-content:center; font-size:30px; color:rgba(255,255,255,.92);
+      border:0; padding:0; font-family:inherit; overflow:hidden; position:relative; cursor:zoom-in; -webkit-appearance:none; appearance:none}
+  .ph:focus-visible{outline:2px solid var(--green); outline-offset:2px}
   .ph.w2{flex:2}
+  /* D4: альбом «до/после» и полноэкранный просмотрщик фото */
+  .alb-ba{display:flex; gap:8px; margin:7px 0 8px}
+  .ba-card{flex:1; min-width:0; border:1px solid var(--line); background:#fff; border-radius:12px; padding:5px; cursor:zoom-in;
+           font:inherit; text-align:left; display:flex; flex-direction:column; gap:4px}
+  .ba-card:focus-visible{outline:2px solid var(--green); outline-offset:2px}
+  .ba-card:active{transform:scale(.985)}
+  .ba-head{display:flex; justify-content:space-between; align-items:center; gap:4px; font-size:10px; font-weight:800;
+           color:var(--green-d); text-transform:uppercase; letter-spacing:.4px}
+  .ba-date{font-size:10px; color:var(--ink2); font-weight:600; text-transform:none; letter-spacing:0}
+  .ba-ph{display:flex; align-items:center; justify-content:center; height:64px; border-radius:9px; overflow:hidden;
+         font-size:26px; color:rgba(255,255,255,.94)}
+  .ba-ph img{width:100%; height:100%; object-fit:cover; display:block}
+  .alb-grid{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px}
+  .alb-grid .ph{width:100%; height:64px; min-width:0; flex:none}
+  .vd-alb{margin-top:8px; border-top:1px dashed var(--line); padding-top:7px}
+  .vd-alb-h{font-size:11px; font-weight:800; color:var(--green-d); text-transform:uppercase; letter-spacing:.4px; margin-bottom:2px}
+  .vd-alb .alb-grid{grid-template-columns:repeat(5,minmax(0,1fr)); margin-top:6px}
+  .vd-alb .ph{width:100%; height:52px; min-width:0; flex:none; font-size:22px}
+  .pv{position:absolute; inset:0; z-index:99; background:#0d120d; display:none; flex-direction:column; color:#f4f7f1}
+  .pv.on{display:flex}
+  .pv-head{display:flex; align-items:center; gap:8px; padding:38px 14px 8px; min-height:72px}
+  .pv-title{flex:1; min-width:0; font-size:13px; font-weight:800; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+  .pv-btn{border:1px solid rgba(255,255,255,.24); background:rgba(20,26,18,.55); color:#fff; border-radius:999px;
+          width:38px; height:38px; font-size:17px; cursor:pointer; flex:0 0 auto; display:flex; align-items:center;
+          justify-content:center; font-family:inherit}
+  .pv-btn:focus-visible,.pv-nav:focus-visible{outline:2px solid #9fd37a; outline-offset:2px}
+  .pv-stage{position:relative; flex:1; min-height:0; display:flex; align-items:center; justify-content:center;
+            padding:4px 10px; touch-action:pan-y; overflow:hidden}
+  #pvMedia{display:flex; align-items:center; justify-content:center; max-width:100%; max-height:100%}
+  #pvMedia img{max-width:100%; max-height:100%; object-fit:contain; border-radius:12px; background:#10150f;
+               box-shadow:0 10px 36px rgba(0,0,0,.45); user-select:none; -webkit-user-drag:none}
+  .pv-emo{width:min(78vw,330px); aspect-ratio:4/3; border-radius:16px; display:flex; align-items:center; justify-content:center;
+          font-size:96px; color:rgba(255,255,255,.94); box-shadow:0 10px 36px rgba(0,0,0,.45)}
+  .pv-nav{position:absolute; top:50%; transform:translateY(-50%); z-index:2; width:40px; height:52px; border:0;
+          border-radius:12px; background:rgba(18,24,18,.62); color:#fff; font-size:26px; cursor:pointer; font-family:inherit}
+  .pv-nav.prev{left:6px} .pv-nav.next{right:6px}
+  .pv-nav:disabled{opacity:.2; cursor:default}
+  .pv-foot{padding:8px 16px 24px; min-height:92px; text-align:center}
+  .pv-counter{font-size:11.5px; font-weight:800; color:#b9c7b4; letter-spacing:.5px}
+  .pv-date{font-size:12px; font-weight:800; color:#dcebd5; margin-top:3px; min-height:15px}
+  .pv-cap{font-size:12.5px; line-height:1.4; color:#dfe7db; margin-top:4px; max-height:3.9em; overflow:hidden}
+  @media (prefers-reduced-motion: reduce){ .pv *{transition:none!important; animation:none!important} }
   .g-tom{background:linear-gradient(140deg,#c94f4a,#e8963c)} .g-cuc{background:linear-gradient(140deg,#5b8c3e,#a3c46c)}
   .g-soil{background:linear-gradient(140deg,#8a6a4b,#c2a37e)} .g-leaf{background:linear-gradient(140deg,#3d7a3a,#8fbf6f)}
   .g-sky{background:linear-gradient(140deg,#4f86c6,#9cc0e8)} .g-berry{background:linear-gradient(140deg,#a83a5c,#e0798f)}
@@ -1647,6 +1691,24 @@ window.__gdErrs=[];
     <img id="buddyImg" src="" alt="" draggable="false">
   </div>
 
+  <!-- ---------- D4: полноэкранный просмотрщик фото ---------- -->
+  <div class="pv" id="photoView" role="dialog" aria-modal="true" aria-label="Просмотр фото" aria-hidden="true">
+    <div class="pv-head">
+      <div class="pv-title" id="pvTitle">📷 Фото</div>
+      <button type="button" class="pv-btn" id="pvClose" aria-label="Закрыть просмотр">✕</button>
+    </div>
+    <div class="pv-stage" id="pvStage">
+      <button type="button" class="pv-nav prev" id="pvPrev" aria-label="Предыдущее фото">‹</button>
+      <div id="pvMedia"></div>
+      <button type="button" class="pv-nav next" id="pvNext" aria-label="Следующее фото">›</button>
+    </div>
+    <div class="pv-foot">
+      <div class="pv-counter" id="pvCounter">1 / 1</div>
+      <div class="pv-date" id="pvDate"></div>
+      <div class="pv-cap" id="pvCap"></div>
+    </div>
+  </div>
+
   <div class="toast" id="toast" role="status" aria-live="polite"><span class="toast-msg" id="toastMsg"></span><button type="button" class="toast-btn" id="toastActBtn" hidden></button></div>
 </div>
 
@@ -1709,13 +1771,17 @@ function tasksForDay(day,m,y){ return TASKS.filter(t=>t.day===day&&(!m||t.month=
 
 const ENTRIES=[
   {when:'13 июня · Грядка № 3', date:'2026-06-13', plotId:'lipki', placeId:'o-bed3', varietyId:'v-tom', day:13, month:5, year:2026,
-   text:'Томаты «Чёрный принц»: первая цветочная кисть заложилась. Подкормила зольным настоем, полив — по влажной.', tags:['tomato','photo'], photos:[['🍅','g-tom','w2'],['🌿','g-leaf',''],['🪴','g-soil','']]},
+   text:'Томаты «Чёрный принц»: первая цветочная кисть заложилась. Подкормила зольным настоем, полив — по влажной.', tags:['tomato','photo'],
+   photos:[{src:'img/demo/tomatoes.jpg',alt:'Томаты «Чёрный принц»'},{src:'img/demo/seedlings.jpg',alt:'Рассада томатов'},{src:'img/demo/greens.jpg',alt:'Мульча и зелень'}]},
   {when:'11 июня · Теплица', date:'2026-06-11', plotId:'lipki', placeId:'o-green', varietyId:'v-cuc', day:11, month:5, year:2026,
-   text:'Полила огурцы после высадки, окучила. Между рядов — мульча соломой.', tags:['water'], photos:[['🥒','g-cuc','']]},
+   text:'Полила огурцы после высадки, окучила. Между рядов — мульча соломой.', tags:['water'],
+   photos:[{src:'img/demo/cucumbers.jpg',alt:'Огурцы в теплице'}]},
   {when:'9 июня · Грядка № 4', date:'2026-06-09', plotId:'lipki', placeId:'o-bed4', varietyId:'', day:9, month:5, year:2026,
-   text:'Посеяла редис и салат на подсев — всходы ожидаются на 7-й день.', tags:['photo'], photos:[['🌱','g-leaf',''],['🌰','g-soil','']]},
+   text:'Посеяла редис и салат на подсев — всходы ожидаются на 7-й день.', tags:['photo'],
+   photos:[{src:'img/demo/greens.jpg',alt:'Редис и салат'},{src:'img/demo/seedlings.jpg',alt:'Всходы на грядке'}]},
   {when:'5 июня · Грядка № 3', date:'2026-06-05', plotId:'lipki', placeId:'o-bed3', varietyId:'v-tom', day:5, month:5, year:2026,
-   text:'Высадила томаты в лунки с золой: «Чёрный принц» и «Розовый великан». По 40 см в ряду.', tags:['tomato','photo'], photos:[['🍅','g-tom','w2'],['⛅','g-sky','']]}
+   text:'Высадила томаты в лунки с золой: «Чёрный принц» и «Розовый великан». По 40 см в ряду.', tags:['tomato','photo'],
+   photos:[{src:'img/demo/tomatoes.jpg',alt:'Высадка томатов'},{src:'img/demo/seedlings.jpg',alt:'Лунки с золой'}]}
 ];
 
 /* C5: BED_DATA — только сид демо-режима (история/заметки Липок).
@@ -2361,6 +2427,80 @@ function sortedEntries(list){
     .sort((a,b)=>a.iso!==b.iso?(a.iso<b.iso?1:(a.iso>b.iso?-1:0)):(a.i-b.i)).map(x=>x.e);
 }
 
+/* ===== D4: фото как первый класс — миниатюры, альбомы «до/после», просмотрщик ===== */
+function photoHasSrc(p){
+  return !!(p&&typeof p==='object'&&!Array.isArray(p)&&typeof p.src==='string'&&p.src);
+}
+function photoValid(p){ return photoHasSrc(p)||Array.isArray(p); }
+function photoAlt(p){
+  if(p&&typeof p==='object'&&!Array.isArray(p)&&p.alt) return String(p.alt);
+  if(Array.isArray(p)&&p[3]) return String(p[3]);
+  return 'фото';
+}
+function photoBgClass(p){
+  if(Array.isArray(p)) return ((p[2]||'')+' '+(p[1]||'')).trim();
+  if(p&&typeof p==='object'&&typeof p.cls==='string') return p.cls;
+  return '';
+}
+function photoInnerHtml(p){
+  if(Array.isArray(p)) return esc(String(p[0]==null?'':p[0]));
+  return '<img src="'+esc(p&&p.src||'')+'" alt="'+esc(photoAlt(p))+'">';
+}
+function photoThumbHtml(p,attrs,style){
+  const cls='ph'+(photoBgClass(p)?' '+photoBgClass(p):'');
+  return '<button type="button" class="'+cls+'"'+(attrs?' '+attrs:'')+(style?' style="'+style+'"':'')
+    +' aria-label="Открыть фото">'+photoInnerHtml(p)+'</button>';
+}
+function entryAlbumItems(e){
+  const photos=Array.isArray(e&&e.photos)?e.photos:[];
+  const out=[];
+  photos.forEach((p,pi)=>{
+    if(!photoValid(p)) return;
+    out.push({p:p, ei:ENTRIES.indexOf(e), pi:pi, date:entryDateIso(e)||'',
+      dateLabel:entryDateLabel(e), text:String(e&&e.text||'')});
+  });
+  return out;
+}
+function albumItemsFromEntries(entries){
+  const list=sortedEntries(entries).slice().reverse();   /* хронологически: от «до» к «после» */
+  const out=[];
+  list.forEach(e=>{ entryAlbumItems(e).forEach(it=>{ it.ei=ENTRIES.indexOf(e); out.push(it); }); });
+  return out;
+}
+function albumBaHtml(items){
+  if(!items||items.length<2) return '';
+  const first=items[0], last=items[items.length-1];
+  if(!first||!last||!first.date||!last.date||first.date===last.date) return '';
+  const card=(it,label,idx)=>
+    '<button type="button" class="ba-card" data-ai="'+idx+'"'+(it.ei>=0?' data-ei="'+it.ei+'" data-pi="'+it.pi+'"':'')
+    +' aria-label="'+esc(label)+' — открыть фото">'
+    +'<span class="ba-head"><span>'+esc(label)+'</span><span class="ba-date">'+esc(it.dateLabel||it.date||'')+'</span></span>'
+    +'<span class="ba-ph'+(photoBgClass(it.p)?' '+photoBgClass(it.p):'')+'">'+photoInnerHtml(it.p)+'</span>'
+    +'</button>';
+  return '<div class="alb-ba">'+card(first,'До',0)+card(last,'После',items.length-1)+'</div>';
+}
+function albumBlockHtml(items,title){
+  if(!items||!items.length) return '';
+  return '<div class="sec">📷 '+esc(title)+' · '+items.length+'</div>'
+    +albumBaHtml(items)
+    +'<div class="photos alb-grid">'+items.map((it,i)=>
+      photoThumbHtml(it.p,'data-ai="'+i+'" data-ei="'+it.ei+'" data-pi="'+it.pi+'"')
+    ).join('')+'</div>';
+}
+function photoIndexFromEl(items,el){
+  if(!items||!items.length||!el) return 0;
+  const ai=el.getAttribute('data-ai');
+  if(ai!==null&&ai!==''){
+    const n=+ai; if(n>=0&&n<items.length) return n;
+  }
+  const ei=el.getAttribute('data-ei'), pi=el.getAttribute('data-pi');
+  if(ei!==null&&pi!==null){
+    const n=items.findIndex(it=>String(it.ei)===String(ei)&&String(it.pi)===String(pi));
+    if(n>=0) return n;
+  }
+  return 0;
+}
+
 /* =====================================================
    УТИЛИТЫ
    ===================================================== */
@@ -2483,6 +2623,7 @@ function setTab(id){
   if($('entryModal').classList.contains('on')) closeEntryModal();
   if($('plantingModal').classList.contains('on')) closePlantingModal();
   if($('harvestModal').classList.contains('on')) closeHarvestModal();
+  if($('photoView')&&$('photoView').classList.contains('on')) closePhotoView();
   S.tab=id;
   
   document.querySelectorAll('.tab').forEach(x=>{ const on=x.dataset.s===id; x.classList.toggle('on',on); x.setAttribute('aria-selected',on?'true':'false'); });
@@ -3618,14 +3759,18 @@ function renderJournal(){
     (S.jMonth==='all'||e.month===S.jMonth) &&
     (S.filter==='all'||(S.filter==='photo'?e.tags.includes('photo'):e.tags.includes(S.filter))) &&
     (!q || ((e.when||'')+' '+(e.text||'')+' '+(e.tags||[]).join(' ')).toLowerCase().includes(q)));
-  list.innerHTML=vis.length?vis.map(e=>`
-    <div class="card entry">
-      <button class="del" data-e="${ENTRIES.indexOf(e)}" aria-label="Удалить запись" title="Удалить запись">✕</button>
+  list.innerHTML=vis.length?vis.map(e=>{
+    const ei=ENTRIES.indexOf(e);
+    const photos=Array.isArray(e.photos)?e.photos:[];
+    return `
+    <div class="card entry" data-ei="${ei}">
+      <button class="del" data-e="${ei}" aria-label="Удалить запись" title="Удалить запись">✕</button>
       <div class="when">${e.when}</div>
       <p>${e.text}</p>
-      <div class="photos">${(e.photos||[]).map(p=>Array.isArray(p)?`<div class="ph ${p[2]} ${p[1]}">${p[0]}</div>`:`<div class="ph"><img src="${p.src}" alt="фото записи"></div>`).join('')}</div>
+      <div class="photos">${photos.map((p,pi)=>photoValid(p)?photoThumbHtml(p,'data-je="'+ei+'" data-jp="'+pi+'"'):'').join('')}</div>
       <div class="tags" style="margin-top:8px">#${e.tags.join(' #')}</div>
-    </div>`).join('')
+    </div>`;
+  }).join('')
     : (ENTRIES.length
         ? '<div class="card" style="text-align:center;color:var(--ink2);font-size:13px">По фильтру записей нет</div>'
         : '<div class="card"><div class="ss" style="font-weight:800">📔 Дневник пока пуст</div><div class="ss" style="color:var(--ink2);font-size:12.5px;line-height:1.5;margin-top:4px">Записывай, что заметила: «первая кисть», «полила по влажной» — фото, теги, места. Это твой сад в деталях.</div><button type="button" class="sbtn main" id="jFirst" style="width:100%;margin-top:10px">＋ Первая запись</button></div>');
@@ -3634,6 +3779,18 @@ function renderJournal(){
 /* удаление записи с отменой: тап по тосту возвращает */
 $('journalList').addEventListener('click',e=>{
   if(e.target.closest('#jFirst')){ openEntryModal&&openEntryModal(); return; }
+  const ph=e.target.closest('.entry .ph');
+  if(ph){
+    const card=ph.closest('.entry'); const ei=+(card&&card.dataset.ei);
+    const entry=ENTRIES[ei];
+    if(entry){
+      const items=entryAlbumItems(entry);
+      let idx=items.findIndex(it=>String(it.pi)===String(ph.dataset.jp));
+      if(idx<0) idx=0;
+      openPhotoView(items,idx,{title:'📷 Запись · '+entryDateLabel(entry),trigger:ph});
+    }
+    return;
+  }
   const b=e.target.closest('.del'); if(!b) return;
   const i=+b.dataset.e; if(!(i>=0)||i>=ENTRIES.length) return;
   const gone=ENTRIES.splice(i,1)[0];
@@ -3659,6 +3816,83 @@ document.querySelectorAll('#jfilters .chip').forEach(ch=>ch.addEventListener('cl
   document.querySelectorAll('#jfilters .chip').forEach(x=>x.classList.toggle('on',x===ch));
   S.filter=ch.dataset.f; renderJournal(); save();
 }));
+
+/* ===== D4: полноэкранный просмотрщик фото ===== */
+let pvItems=[], pvIdx=0, pvTitle='', pvTrigger=null, pvTouch=null;
+function photoViewOpen(){ const el=$('photoView'); return !!(el&&el.classList.contains('on')); }
+function renderPhotoView(){
+  const box=$('photoView'); if(!box||!pvItems.length) return;
+  if(pvIdx<0) pvIdx=pvItems.length-1;
+  if(pvIdx>=pvItems.length) pvIdx=0;
+  const it=pvItems[pvIdx]||{}, p=it.p;
+  const media=$('pvMedia');
+  if(media){
+    media.innerHTML=Array.isArray(p)
+      ?'<div class="pv-emo'+(photoBgClass(p)?' '+photoBgClass(p):'')+'" role="img" aria-label="'+esc(photoAlt(p))+'">'+esc(String(p[0]==null?'':p[0]))+'</div>'
+      :'<img src="'+esc(p&&p.src||'')+'" alt="'+esc(photoAlt(p))+'">';
+  }
+  $('pvCounter').textContent=(pvIdx+1)+' / '+pvItems.length;
+  $('pvTitle').textContent=pvTitle||'📷 Фото';
+  $('pvDate').textContent=it.dateLabel||it.date||'';
+  $('pvCap').textContent=it.text||'';
+  const multi=pvItems.length>1;
+  ['pvPrev','pvNext'].forEach(id=>{
+    const b=$(id); if(!b) return;
+    b.disabled=!multi; b.style.visibility=multi?'':'hidden';
+  });
+}
+function openPhotoView(items,index,opts){
+  opts=opts||{};
+  const list=(Array.isArray(items)?items:[]).filter(it=>it&&photoValid(it.p));
+  if(!list.length) return;
+  pvItems=list;
+  pvIdx=Math.max(0,Math.min(list.length-1,+index||0));
+  pvTitle=opts.title||'📷 Фото';
+  pvTrigger=opts.trigger||document.activeElement||null;
+  const box=$('photoView'); if(!box) return;
+  renderPhotoView();
+  if(!box.classList.contains('on')){
+    modalOpened('photoView');
+    box.classList.add('on'); box.setAttribute('aria-hidden','false');
+  }
+  const c=$('pvClose'); if(c&&typeof c.focus==='function'){ try{ c.focus(); }catch(e){} }
+}
+function closePhotoView(){
+  const box=$('photoView'); if(!box||!box.classList.contains('on')) return;
+  box.classList.remove('on'); box.setAttribute('aria-hidden','true');
+  const trig=pvTrigger; pvTrigger=null; pvItems=[]; pvIdx=0; pvTouch=null;
+  modalClosed('photoView');
+  if(trig&&document.contains(trig)&&typeof trig.focus==='function'){ try{ trig.focus(); }catch(e){} }
+}
+function photoStep(delta){
+  if(!photoViewOpen()||!pvItems.length) return;
+  pvIdx=(pvIdx+(delta||1)+pvItems.length)%pvItems.length;
+  renderPhotoView();
+}
+function openAlbumPhoto(items,el,title){
+  openPhotoView(items,photoIndexFromEl(items,el),{title:title,trigger:el});
+}
+$('pvClose').addEventListener('click',closePhotoView);
+$('pvPrev').addEventListener('click',()=>photoStep(-1));
+$('pvNext').addEventListener('click',()=>photoStep(1));
+$('photoView').addEventListener('click',e=>{ if(e.target===$('photoView')||e.target===$('pvStage')) closePhotoView(); });
+$('pvStage').addEventListener('touchstart',e=>{
+  const t=e.touches&&e.touches[0]; if(!t) return;
+  pvTouch={x:t.clientX,y:t.clientY};
+},{passive:true});
+$('pvStage').addEventListener('touchend',e=>{
+  if(!pvTouch) return;
+  const t=e.changedTouches&&e.changedTouches[0]; const s=pvTouch; pvTouch=null;
+  if(!t) return;
+  const dx=t.clientX-s.x, dy=t.clientY-s.y;
+  if(Math.abs(dx)>=36&&Math.abs(dx)>Math.abs(dy)*1.2) photoStep(dx<0?1:-1);
+},{passive:true});
+$('pvStage').addEventListener('touchcancel',()=>{ pvTouch=null; });
+document.addEventListener('keydown',e=>{
+  if(!photoViewOpen()) return;
+  if(e.key==='ArrowLeft'){ e.preventDefault(); photoStep(-1); }
+  else if(e.key==='ArrowRight'){ e.preventDefault(); photoStep(1); }
+});
 
 /* =====================================================
    РАСТЕНИЯ: сорта из модели + живой поиск по всем полям
@@ -3848,9 +4082,13 @@ function plantDiaryHtml(v){
   const all=entriesForVariety(v);
   const open=!!varDiaryOpen[v.id];
   const show=open?all:all.slice(0,3);
+  const album=albumItemsFromEntries(all);
   let h='<div class="vardiary" data-vd="'+esc(v.id)+'"><div class="vd-h">📔 Дневник сорта<span>'+all.length+'</span></div>';
   if(show.length) h+=show.map(e=>'<div class="vd-e"><b>'+esc(entryDateLabel(e))+'</b> '+esc(String(e.text||'').slice(0,140))+'</div>').join('');
   else h+='<div class="ss" style="color:var(--ink2);font-size:12px;margin:5px 0 0">Записей пока нет</div>';
+  if(album.length) h+='<div class="vd-alb"><div class="vd-alb-h">📷 Альбом сорта · '+album.length+'</div>'
+    +albumBaHtml(album)
+    +'<div class="photos alb-grid">'+album.map((it,i)=>photoThumbHtml(it.p,'data-ai="'+i+'" data-ei="'+it.ei+'" data-pi="'+it.pi+'"')).join('')+'</div></div>';
   if(all.length) h+='<button type="button" class="sbtn vd-all" data-vd="'+esc(v.id)+'" style="width:100%;margin-top:7px">'+(open?'Свернуть':'Все записи'+(all.length>3?' · '+all.length:''))+'</button>';
   h+='</div>';
   return h;
@@ -4147,6 +4385,16 @@ $('plantSearch').addEventListener('input',e=>{ S.plantQ=e.target.value; renderPl
 $('plantSearchClear').addEventListener('click',()=>{ $('plantSearch').value=''; S.plantQ=''; renderPlants(); $('plantSearch').focus(); });
 $('plantList').addEventListener('click',e=>{
   if(e.target.closest('#pFirst')){ openPlantModal(); return; }
+  const ph=e.target.closest('.vd-alb .ph, .vd-alb .ba-card');
+  if(ph){
+    const card=ph.closest('.vcard');
+    const v=card?VARIETIES.find(x=>String(x.id)===String(card.dataset.vid)):null;
+    if(v){
+      const items=albumItemsFromEntries(entriesForVariety(v));
+      openAlbumPhoto(items,ph,'📷 Альбом сорта · '+((v.emo||'🌱')+' '+v.name));
+    }
+    return;
+  }
   const hv=e.target.closest('.hv-add'); if(hv){ openHarvestModal({plantingId:hv.dataset.plid}); return; }
   const add=e.target.closest('.pl-add'); if(add){ openPlantingModal(add.dataset.pladd); return; }
   const ed=e.target.closest('.pl-edit'); if(ed){ openPlantingModal(null,ed.dataset.plid); return; }
@@ -4240,10 +4488,11 @@ function objPhotos(o){
   return out;
 }
 function sheetEntryHtml(e){
-  const photos=Array.isArray(e.photos)?e.photos:[];
-  const ph=photos.length?'<div class="photos" style="margin-top:6px">'+photos.map(p=>Array.isArray(p)
-    ?'<div class="ph '+(p[2]||'')+' '+(p[1]||'')+'" style="height:50px;font-size:20px">'+esc(p[0])+'</div>'
-    :'<div class="ph" style="height:50px"><img src="'+esc(p.src||'')+'" alt="фото"></div>').join('')+'</div>':'';
+  const ei=ENTRIES.indexOf(e);
+  const raw=Array.isArray(e.photos)?e.photos:[];
+  const ph=raw.some(photoValid)?'<div class="photos" style="margin-top:6px">'+raw.map((p,pi)=>
+    photoValid(p)?photoThumbHtml(p,'data-ei="'+ei+'" data-pi="'+pi+'"','height:50px;font-size:20px'):''
+  ).join('')+'</div>':'';
   return '<div class="shentry" data-date="'+esc(entryDateIso(e))+'"><div class="when">📅 '+esc(entryDateLabel(e))+'</div>'
     +'<div class="etxt">'+esc(e.text||'—')+'</div>'+ph+'</div>';
 }
@@ -4350,15 +4599,14 @@ function openSheet(key){
   const eb=$('shEntries');
   if(eb) eb.innerHTML=es.length?es.map(sheetEntryHtml).join('')
     :'<div class="ss" style="color:var(--ink2);font-size:12px;padding:2px 0;margin:0">Записей пока нет — добавь первую.</div>';
-  /* C5: «Фото» честное — только реальные фото записей объекта, иначе кнопка скрыта */
-  const photos=objPhotos(o);
+  /* C5/D4: «Фото» честное — только реальные фото записей объекта, иначе кнопка скрыта;
+     альбом хронологический, с парой «до/после» */
+  const album=albumItemsFromEntries(bedEntries(o));
   const pb=$('shPhoto'), alb=$('shAlbum');
-  if(pb){ pb.style.display=photos.length?'':'none'; pb.textContent='📷 Фото'+(photos.length?' · '+photos.length:''); }
+  if(pb){ pb.style.display=album.length?'':'none'; pb.textContent='📷 Фото'+(album.length?' · '+album.length:''); }
   if(alb){
     alb.style.display='none';
-    alb.innerHTML=photos.length?('<div class="sec">📷 Фото объекта · '+photos.length+'</div><div class="photos" style="flex-wrap:wrap">'+photos.map(p=>Array.isArray(p)
-      ?'<div class="ph '+(p[2]||'')+' '+(p[1]||'')+'">'+esc(p[0])+'</div>'
-      :'<div class="ph"><img src="'+esc(p.src||'')+'" alt="фото"></div>').join('')+'</div>'):'';
+    alb.innerHTML=album.length?albumBlockHtml(album,'Альбом '+(o.kind==='bed'?'грядки':'объекта')):'';
   }
   modalOpened('sheet');
   $('sheet').classList.add('on'); $('backdrop').classList.add('on');
@@ -5144,6 +5392,18 @@ $('shPhoto').addEventListener('click',()=>{
   alb.style.display=show?'':'none';
   if(show) alb.scrollIntoView({behavior:'smooth'});
 });
+/* D4: миниатюры в записях и альбоме грядки открывают полноэкранный просмотрщик */
+function openSheetAlbumFromEl(el){
+  const o=resolveObj(S.shKey); if(!o||!el) return;
+  const items=albumItemsFromEntries(bedEntries(o));
+  openAlbumPhoto(items,el,'📷 Альбом '+(o.kind==='bed'?'грядки':'объекта')+' · '+objTitle(o));
+}
+$('shEntries').addEventListener('click',e=>{
+  const t=e.target.closest('.ph'); if(t) openSheetAlbumFromEl(t);
+});
+$('shAlbum').addEventListener('click',e=>{
+  const t=e.target.closest('.ph,.ba-card'); if(t) openSheetAlbumFromEl(t);
+});
 $('shHistBtn').addEventListener('click',()=>{ $('shHist').scrollIntoView({behavior:'smooth'}); toast('🕓 История грядки ниже'); });
 /* C6: CTA из карточки — новая запись уже с выбранным объектом */
 $('shEntryAdd').addEventListener('click',()=>{
@@ -5198,7 +5458,7 @@ document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){
     /* верхняя модалка (посадка/сбор/запись) закрывается своим обработчиком;
        шит под ней не трогаем, пока открыт диалог */
-    const topModal=['tourWrap','taskModal','entryModal','syncModal','planModal','plantModal','plantingModal','harvestModal','plotModal','plotPick','profileModal']
+    const topModal=['photoView','tourWrap','taskModal','entryModal','syncModal','planModal','plantModal','plantingModal','harvestModal','plotModal','plotPick','profileModal']
       .some(id=>{ const el=$(id); return el&&el.classList.contains('on'); });
     if(topModal) return;
     if(document.getElementById('sheet').classList.contains('on')) closeSheet();
@@ -6621,7 +6881,8 @@ function modalFocusables(wrap){
 }
 document.addEventListener('keydown',e=>{
   if(e.key!=='Tab') return;
-  const wraps=[...document.querySelectorAll('.mwrap.on')];
+  const pv=document.getElementById('photoView');
+  const wraps=(pv&&pv.classList.contains('on'))?[pv]:[...document.querySelectorAll('.mwrap.on')];
   const wrap=wraps[wraps.length-1]; if(!wrap) return;
   const items=modalFocusables(wrap);
   if(!items.length){ e.preventDefault(); return; }
@@ -6638,7 +6899,8 @@ document.addEventListener('keydown',e=>{
 /* ---------- Escape закрывает модалки ---------- */
 document.addEventListener('keydown',e=>{
   if(e.key!=='Escape') return;
-  if($('tourWrap').classList.contains('on')) tourClose();   /* тур — первым */
+  if($('photoView').classList.contains('on')) closePhotoView();
+  else if($('tourWrap').classList.contains('on')) tourClose();   /* тур — первым */
   else if($('taskModal').classList.contains('on')) closeTaskModal();
   else if($('entryModal').classList.contains('on')) closeEntryModal();
   else if($('syncModal').classList.contains('on')) closeSyncModal();
