@@ -4163,6 +4163,102 @@ t('44.56 C7: экспорт v2/schema:2 + штамп бэкапа v2; собст
   return ok?{ok:1}:{ok:0,got:'p='+(p&&p.v)+'/'+(p&&p.schema)+' stamp='+(stamp&&stamp.v)+' acc='+accepted+' t='+w.eval('TASKS.length')};
 });
 
+/* ============ 45. ПОСАДКИ (волна D-1) ============ */
+t('45.1 D1: PLANTINGS — демо-сид, Store/экспорт, applyBackup и валидация',()=>{
+  const {w}=boot('?demo=1');
+  const seed=JSON.parse(w.eval('JSON.stringify(PLANTINGS)'));
+  const hasAll=seed.length>=3&&seed.every(p=>p&&p.id&&p.varietyId&&p.plotId&&p.objId&&p.qty>=1&&p.status&&p.place)
+    &&seed.every(p=>w.eval("VARIETIES.some(v=>String(v.id)===String("+JSON.stringify(p.varietyId)+"))"))
+    &&seed.every(p=>w.eval("!!resolveObjInPlot("+JSON.stringify(p.plotId)+","+JSON.stringify(p.objId)+")"));
+  let text=null; w.Blob=function(parts){ text=String((parts&&parts[0])||''); };
+  w.eval("document.getElementById('expBtn').dispatchEvent(new Event('click'))");
+  let p=null; try{ p=JSON.parse(text); }catch(e){}
+  const storeN=w.eval('Store.data().plantings.length');
+  const expN=p&&Array.isArray(p.plantings)?p.plantings.length:0;
+  const bad=[];
+  const tryOne=js=>{ try{ w.eval('applyBackup('+js+')'); return 'ok'; }catch(e){ return e.message; } };
+  bad.push(tryOne('{v:2,plantings:"x"}'), tryOne('{v:2,plantings:[1]}'), tryOne('{v:2,plantings:[{varietyId:"v-tom",qty:"много"}]}'));
+  const still=w.eval('PLANTINGS.length');
+  w.eval('PLANTINGS.length=0;');
+  w.eval('applyBackup('+text+')');
+  const back=w.eval('PLANTINGS.length');
+  const ok=hasAll&&storeN===seed.length&&expN===seed.length&&bad.join(',')==='not-diary,not-diary,not-diary'&&still===seed.length&&back===seed.length;
+  return ok?{ok:1}:{ok:0,got:[hasAll,storeN,expN,bad.join(','),still,back].join('|')};
+});
+t('45.2 D1: карточка сорта «＋ Посадка» — грядка из плана, qty, даты, список по сезону/грядке',()=>{
+  const {w,d,$,click,tab}=boot('?demo=1');
+  tab('plants');
+  const addBtn=d.querySelector('.vcard[data-vid="v-tom"] .pl-add');
+  if(!addBtn) return {ok:0,got:'нет кнопки + Посадка'};
+  click(addBtn);
+  const bedOpts=[...d.querySelectorAll('#plBed option')].map(o=>o.value+':'+o.textContent.trim());
+  const defOk=$('plantingModal').classList.contains('on')&&$('plVariety').value==='v-tom'
+    &&$('plPlot').value==='lipki'&&$('plBed').value==='o-bed3'&&bedOpts.indexOf('o-bed3:Грядка № 3')>=0;
+  $('plBed').value='o-bed5'; $('plQty').value='7';
+  $('plSow').value='2026-04-01'; $('plSprout').value='2026-04-10'; $('plPick').value='2026-05-01';
+  $('plPlant').value='2026-06-01'; $('plHarvest').value='2026-08-10';
+  $('plStatus').value='planned'; $('plNote').value='Тестовая посадка';
+  click('plSave');
+  const arr=JSON.parse(w.eval('JSON.stringify(PLANTINGS)'));
+  const np=arr.find(p=>p.note==='Тестовая посадка');
+  const recOk=!!(np&&np.varietyId==='v-tom'&&np.plotId==='lipki'&&np.objId==='o-bed5'&&np.place==='Грядка № 5'
+    &&np.qty===7&&np.status==='planned'&&np.sowDate==='2026-04-01'&&np.sproutDate==='2026-04-10'
+    &&np.pickDate==='2026-05-01'&&np.plantDate==='2026-06-01'&&np.harvestDate==='2026-08-10'
+    &&np.year===2026&&/^pl-/.test(String(np.id)));
+  const closed=!$('plantingModal').classList.contains('on');
+  const cardRows=d.querySelectorAll('.vcard[data-vid="v-tom"] .pl-e').length;
+  const seasonRows=d.querySelectorAll('#plantingsBox .seasonpl .pl-e').length;
+  const chip=[...d.querySelectorAll('#plantingsBox [data-pb]')].find(x=>x.textContent.trim()==='Грядка № 5');
+  let filt=0, filtTxt='';
+  if(chip){ click(chip); filt=d.querySelectorAll('#plantingsBox .seasonpl .pl-e').length;
+    filtTxt=(d.querySelector('#plantingsBox .seasonpl .pl-e')||{textContent:''}).textContent; }
+  const ok=defOk&&recOk&&closed&&cardRows===2&&seasonRows===4&&!!chip&&filt===1
+    &&/7 шт/.test(filtTxt)&&/Томат/.test(filtTxt)&&/запланирована/.test(filtTxt);
+  return ok?{ok:1}:{ok:0,got:[defOk,recOk,closed,cardRows,seasonRows,!!chip,filt,filtTxt.slice(0,80)].join('|')};
+});
+t('45.3 D1: правка и удаление посадки с отменой',()=>{
+  const {w,d,$,click,tab,esc}=boot('?demo=1');
+  tab('plants');
+  const row=()=>d.querySelector('.vcard[data-vid="v-tom"] .pl-e[data-plid="pl-v-tom"]');
+  if(!row()) return {ok:0,got:'нет строки посадки'};
+  click(row().querySelector('.pl-edit'));
+  const pre=$('plantingModal').classList.contains('on')&&$('plQty').value==='12'&&$('plSow').value==='2026-03-18'
+    &&$('plPlant').value==='2026-06-05'&&$('plBed').value==='o-bed3'&&$('plDelete').style.display==='';
+  $('plQty').value='15'; $('plNote').value='Правка'; click('plSave');
+  const edited=JSON.parse(w.eval('JSON.stringify(PLANTINGS.find(p=>p.id==="pl-v-tom"))'));
+  const edOk=edited&&edited.qty===15&&edited.note==='Правка'&&edited.id==='pl-v-tom'&&w.eval('PLANTINGS.length')===3;
+  const rowTxt=(row()&&row().textContent)||'';
+  click(row().querySelector('.pl-del'));
+  const afterDel=w.eval('PLANTINGS.length')===2&&!row();
+  const toastTxt=$('toast').textContent;
+  click('toast');
+  const afterUndo=w.eval('PLANTINGS.length')===3&&!!row()&&row().textContent.includes('15 шт');
+  click(row().querySelector('.pl-edit'));
+  const escOpen=$('plantingModal').classList.contains('on');
+  esc();
+  const escClosed=!$('plantingModal').classList.contains('on');
+  const ok=pre&&edOk&&/15 шт/.test(rowTxt)&&afterDel&&/Посадка удалена/.test(toastTxt)&&afterUndo&&escOpen&&escClosed;
+  return ok?{ok:1}:{ok:0,got:[pre,edOk,/15 шт/.test(rowTxt),afterDel,toastTxt.slice(0,40),afterUndo,escOpen,escClosed].join('|')};
+});
+t('45.4 D1: миграция VARIETIES.place/date → первая посадка; явные plantings не пересеиваются',()=>{
+  const state={v:2,tasks:[],entries:[],plants:[
+    {id:'v-old1',name:'Старый томат',status:'planted',place:'Грядка № 3',date:'5 июня'},
+    {id:'v-old2',name:'Земляника на будущее',status:'want',place:'питомник',date:''},
+    {id:'v-old3',name:'Старый перец',status:'not',place:'Теплица',date:'11 июня',note:''}
+  ],s:{mode:'demo',obSeen:true,streak:1}};
+  const b=reloadWith(JSON.stringify(state)); const w=b.w;
+  const arr=JSON.parse(w.eval('JSON.stringify(PLANTINGS)'));
+  const p1=arr.find(p=>p.varietyId==='v-old1'), p3=arr.find(p=>p.varietyId==='v-old3'), p2=arr.find(p=>p.varietyId==='v-old2');
+  const m1=!!(p1&&p1.plotId==='lipki'&&p1.objId==='o-bed3'&&p1.place==='Грядка № 3'&&p1.plantDate==='2026-06-05'&&p1.year===2026&&p1.qty===1&&p1.status==='growing');
+  const m3=!!(p3&&p3.plotId==='lipki'&&p3.objId==='o-green'&&p3.place==='Теплица'&&p3.plantDate==='2026-06-11');
+  const idem=arr.length===2&&!p2&&w.eval('migrateState(true); PLANTINGS.length')===2;
+  const state2={v:2,plants:[{id:'v-x',name:'Томат',status:'planted',place:'Грядка № 3',date:'5 июня'}],plantings:[],s:{mode:'demo',obSeen:true}};
+  const b2=reloadWith(JSON.stringify(state2));
+  const empty=b2.w.eval('PLANTINGS.length')===0;
+  const ok=m1&&m3&&idem&&empty;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({n:arr.length,m1,m3,idem,empty}).slice(0,220)};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);

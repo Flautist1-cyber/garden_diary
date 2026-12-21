@@ -380,6 +380,27 @@ window.__gdErrs=[];
   .vardiary .vd-h span{margin-left:auto; font-size:11px; color:var(--ink2); font-weight:700}
   .vardiary .vd-e{font-size:12px; line-height:1.4; color:var(--ink); margin-top:6px; padding-left:2px}
   .vardiary .vd-e b{font-weight:700; color:var(--ink2); margin-right:4px}
+  /* D1: посадки — в карточке сорта и списком по сезону/грядке */
+  .plbox{margin-top:10px; padding-top:9px; border-top:1px dashed var(--line)}
+  .plbox .pl-h{display:flex; align-items:center; gap:6px; font-size:12px; font-weight:800; color:var(--green-d)}
+  .plbox .pl-h span{margin-left:auto; font-size:11px; color:var(--ink2); font-weight:700}
+  .pl-e{display:flex; align-items:flex-start; gap:8px; margin-top:7px; padding:8px 9px; background:#fff;
+    border:1px solid var(--line); border-radius:11px}
+  .pl-e .pl-tx{flex:1; min-width:0; font-size:12px; line-height:1.4; color:var(--ink)}
+  .pl-e .pl-tx b{display:block; font-size:12.5px; color:var(--ink)}
+  .pl-e .pl-tx i{font-style:normal; color:var(--ink2)}
+  .pl-e .pl-st{display:inline-block; margin-top:3px; padding:1px 6px; border-radius:8px; background:var(--green-l);
+    color:var(--green-d); font-size:10.5px; font-weight:800; white-space:nowrap}
+  .pl-e .pl-act{display:flex; gap:4px; flex:none}
+  .pl-e .pl-act button{border:1px solid var(--line); background:#fff; border-radius:9px; min-width:30px; min-height:30px;
+    cursor:pointer; font-size:12px; padding:0 6px; font-family:inherit}
+  .pl-empty{color:var(--ink2); font-size:12px; margin-top:5px}
+  #plantingsBox{margin:2px 0 12px}
+  #plantingsBox .plbox{margin-top:0; padding-top:0; border-top:0}
+  #plantingsBox .plbedchips{display:flex; flex-wrap:wrap; gap:6px; margin:7px 0 2px}
+  #plantingsBox .plbedchips .chip{font-size:11px; padding:4px 9px; border:1px solid var(--line); background:#fff;
+    border-radius:10px; cursor:pointer}
+  #plantingsBox .plbedchips .chip.on{background:var(--green-l); border-color:var(--green-d); color:var(--green-d); font-weight:800}
   .sbtn{flex:1; border:1px solid var(--line); background:#fff; border-radius:12px; padding:10px 6px; font-size:12.5px; font-weight:700;
         cursor:pointer; font-family:inherit; min-height:44px}
   .sbtn.main{background:var(--green-d); color:#fff; border-color:var(--green-d)}
@@ -1171,6 +1192,7 @@ window.__gdErrs=[];
       <!-- UX-10: добавление сорта — наверху списка, а не после покупок -->
       <button class="sbtn main" id="plantAdd" style="width:100%;margin-bottom:10px">＋ Добавить сорт</button>
       <div id="plantList"></div>
+      <div id="plantingsBox"></div>
       <div id="knowList" style="display:none"></div>
       <div class="sec" id="shopTitle">🛒 Купить в следующем сезоне</div>
       <div class="card" id="shopList"></div>
@@ -1423,6 +1445,48 @@ window.__gdErrs=[];
     </div>
   </div>
 
+  <!-- D1: посадка — сорт + участок + грядка из плана + количество + даты -->
+  <div class="mwrap" id="plantingModal">
+    <div class="mcard" role="dialog" aria-modal="true" aria-labelledby="plHead">
+      <div class="row" style="justify-content:space-between"><h3 id="plHead">🌱 Новая посадка</h3><button class="carnav" id="plClose" aria-label="Закрыть">✕</button></div>
+      <label for="plVariety">Сорт</label>
+      <select id="plVariety"></select>
+      <div class="mrow">
+        <div><label for="plPlot">Участок</label><select id="plPlot"></select></div>
+        <div><label for="plBed">Грядка</label><select id="plBed"></select></div>
+      </div>
+      <div class="mrow">
+        <div><label for="plQty">Количество, шт</label><input id="plQty" type="number" min="1" max="999" step="1" inputmode="numeric" value="1"></div>
+        <div><label for="plStatus">Статус</label><select id="plStatus">
+          <option value="planned">Запланирована</option>
+          <option value="growing" selected>Растёт</option>
+          <option value="harvested">Собрана</option>
+          <option value="removed">Убрана</option>
+        </select></div>
+      </div>
+      <label>Даты</label>
+      <div class="mrow">
+        <div><label for="plSow">Посев</label><input id="plSow" type="date"></div>
+        <div><label for="plSprout">Всходы</label><input id="plSprout" type="date"></div>
+      </div>
+      <div class="mrow">
+        <div><label for="plPick">Пикировка</label><input id="plPick" type="date"></div>
+        <div><label for="plPlant">Высадка</label><input id="plPlant" type="date"></div>
+      </div>
+      <div class="mrow">
+        <div><label for="plHarvest">Сбор</label><input id="plHarvest" type="date"></div>
+        <div></div>
+      </div>
+      <label for="plNote">Заметка</label>
+      <input id="plNote" type="text" maxlength="120" placeholder="Сорт, ряд, что важно помнить">
+      <div class="mbtns">
+        <button class="sbtn" id="plDelete" style="display:none">🗑 Удалить</button>
+        <button class="sbtn" id="plCancel">Отмена</button>
+        <button class="sbtn main" id="plSave">Добавить</button>
+      </div>
+    </div>
+  </div>
+
   <!-- профиль: демо или ВКонтакте -->
   <div class="mwrap" id="profileModal">
     <div class="mcard" role="dialog" aria-modal="true" aria-labelledby="profHead">
@@ -1650,6 +1714,24 @@ const VARIETIES=[
   {id:'v-pep', name:'Перец «Торпедо»', emo:'🌶️', cls:'e-pep', status:'not', place:'Теплица', date:'5 июня', stars:2,
    starsNote:'', note:'Медленно вызревал, дали два плода. В следующий раз — только рассадой с прогревом.'}
 ];
+/* D1: посадки — объект сезона: сорт + участок + объект плана + количество + даты + статус + заметка.
+   PLANTINGS — демо-сид (13.06.2026); старые сады без plantings мигрируют из VARIETIES.place/date. */
+const PLANTINGS=[
+  {id:'pl-v-tom', varietyId:'v-tom', plotId:'lipki', objId:'o-bed3', place:'Грядка № 3', qty:12, status:'growing',
+   sowDate:'2026-03-18', sproutDate:'2026-03-29', pickDate:'2026-04-25', plantDate:'2026-06-05', harvestDate:'2026-07-20',
+   note:'Высажена в лунки с золой, по 40 см в ряду', year:2026},
+  {id:'pl-v-cuc', varietyId:'v-cuc', plotId:'lipki', objId:'o-green', place:'Теплица', qty:8, status:'growing',
+   sowDate:'2026-05-02', sproutDate:'2026-05-07', pickDate:'', plantDate:'2026-06-11', harvestDate:'2026-06-25',
+   note:'Партенокарпик на шпалере', year:2026},
+  {id:'pl-v-pep', varietyId:'v-pep', plotId:'lipki', objId:'o-green', place:'Теплица', qty:4, status:'growing',
+   sowDate:'', sproutDate:'', pickDate:'', plantDate:'2026-06-05', harvestDate:'', note:'Рассадой с прогревом', year:2026}
+];
+const PLANTING_STATUS={
+  planned:{label:'запланирована'},
+  growing:{label:'растёт'},
+  harvested:{label:'собрана'},
+  removed:{label:'убрана'}
+};
 const SHOP=[
   {id:'s-1', name:'Томат «Розовый великан»'},
   {id:'s-2', name:'Фацелия (сидерат), 500 г'},
@@ -1814,13 +1896,15 @@ const SEED_DEMO={
   plots:JSON.parse(JSON.stringify(PLOTS)),
   tasks:JSON.parse(JSON.stringify(TASKS)),
   entries:JSON.parse(JSON.stringify(ENTRIES)),
-  varieties:JSON.parse(JSON.stringify(VARIETIES))
+  varieties:JSON.parse(JSON.stringify(VARIETIES)),
+  plantings:JSON.parse(JSON.stringify(PLANTINGS))
 };
 function restoreDemoSeeds(){
   PLOTS.length=0; SEED_DEMO.plots.forEach(p=>PLOTS.push(JSON.parse(JSON.stringify(p))));
   TASKS.length=0; SEED_DEMO.tasks.forEach(t=>TASKS.push(JSON.parse(JSON.stringify(t))));
   ENTRIES.length=0; SEED_DEMO.entries.forEach(e=>ENTRIES.push(JSON.parse(JSON.stringify(e))));
   VARIETIES.length=0; SEED_DEMO.varieties.forEach(v=>VARIETIES.push(JSON.parse(JSON.stringify(v))));
+  PLANTINGS.length=0; SEED_DEMO.plantings.forEach(p=>PLANTINGS.push(JSON.parse(JSON.stringify(p))));
 }
 /* единая «сейчас»: window.__GD_NOW подменяют тесты и скриншоты */
 function now(){
@@ -1851,6 +1935,7 @@ function mineStart(){
   TASKS.splice(0,TASKS.length);
   ENTRIES.splice(0,ENTRIES.length);
   VARIETIES.splice(0,VARIETIES.length);
+  PLANTINGS.splice(0,PLANTINGS.length);
   S.plot=0; S.sec='map'; S.shKey=null; S.plans={}; S.plan2027={}; S.layout={};
 }
 function demoBanner(){
@@ -1954,6 +2039,7 @@ function migrateFromDemo(){
     desc:'', meta:{soil:'', sun:'', water:'', planted:''}, size:null});
   /* переносим записи и сорта; демо-задачи, грядки и планы убираем */
   TASKS.splice(0,TASKS.length);
+  PLANTINGS.splice(0,PLANTINGS.length);
   S.plans={}; S.plan2027={}; S.layout={}; S.shKey=null; S.plot=0; S.sec='map';
   refreshAll();
   save(); Store.flush(); setTab('home');
@@ -2095,7 +2181,7 @@ $('expBtn').addEventListener('click',()=>{
     plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden',desc:p.desc||'',cover:p.cover||'',size:p.size||null})),
     plans:S.plans,
     tasks:TASKS.map(t=>({id:t.id,title:t.title,sub:t.sub,done:t.done,where:t.where,place:t.place,day:t.day,month:t.month,year:t.year,status:t.status})),
-    entries:ENTRIES, plants:VARIETIES, plan:S.plan2027, beds:BED_DATA, rotation:ROT, journal:ENTRIES.length, streak:S.streak, frozen:S.frozen,
+    entries:ENTRIES, plants:VARIETIES, plantings:PLANTINGS, plan:S.plan2027, beds:BED_DATA, rotation:ROT, journal:ENTRIES.length, streak:S.streak, frozen:S.frozen,
     s:{plot:S.plot,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout,units:S.units,mode:S.mode},
     pet:{stage:PET.stages[PET.stage()].name, need:PET.stages[PET.stage()].need} };
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
@@ -2274,6 +2360,7 @@ function setTab(id){
      шит грядки и модалку записи, иначе старый шит висит поверх дневника */
   if($('sheet').classList.contains('on')) closeSheet();
   if($('entryModal').classList.contains('on')) closeEntryModal();
+  if($('plantingModal').classList.contains('on')) closePlantingModal();
   S.tab=id;
   
   document.querySelectorAll('.tab').forEach(x=>{ const on=x.dataset.s===id; x.classList.toggle('on',on); x.setAttribute('aria-selected',on?'true':'false'); });
@@ -3619,7 +3706,7 @@ function setPlantSec(sec){
   S.psec=sec;
   document.querySelectorAll('#plantSecs .kseg').forEach(b=>b.classList.toggle('on',b.dataset.psec===sec));
   const mine=sec==='mine';
-  ['careBar','plantSearchWrap','plantFilters','plantAdd','plantList','shopTitle','shopList'].forEach(id=>{
+  ['careBar','plantSearchWrap','plantFilters','plantAdd','plantList','plantingsBox','shopTitle','shopList'].forEach(id=>{
     const el=$(id); if(el) el.style.display=mine?'':'none';
   });
   $('knowList').style.display=mine?'none':'';
@@ -3647,6 +3734,249 @@ function plantDiaryHtml(v){
   return h;
 }
 
+/* ===== D1: посадки — сорт + участок + объект плана + количество + даты ===== */
+function parseRuDate(str, fallbackYear){
+  const s=String(str==null?'':str).trim(); if(!s) return null;
+  const iso=parseIsoDate(s); if(iso) return iso;
+  const m=/^(\d{1,2})\s+([а-яё]+)(?:\s+(\d{4}))?$/i.exec(s); if(!m) return null;
+  const mi=MONgen.indexOf(m[2].toLowerCase()); if(mi<0) return null;
+  return {y:m[3]?+m[3]:(fallbackYear||2026), m:mi, day:+m[1]};
+}
+function plantingDefaultYear(){
+  if(S.mode==='demo') return (TODAY&&TODAY.y)||2026;
+  try{ const n=now(); if(n&&!isNaN(n.getTime())) return n.getFullYear(); }catch(e){}
+  return (TODAY&&TODAY.y)||2026;
+}
+function plantingYear(p){
+  if(p&&p.year!=null&&!isNaN(+p.year)) return +p.year;
+  const iso=(p&&(p.plantDate||p.sowDate||p.harvestDate||p.sproutDate||p.pickDate))||'';
+  const d=parseIsoDate(iso);
+  return d?d.y:plantingDefaultYear();
+}
+function plantingYearFromDates(f){
+  const iso=(f&&(f.plantDate||f.sowDate||f.harvestDate||f.sproutDate||f.pickDate))||'';
+  const d=parseIsoDate(iso);
+  return d?d.y:plantingDefaultYear();
+}
+function plantingDateLabel(iso){
+  const d=parseIsoDate(iso); if(!d) return '';
+  const base=d.day+' '+(MONgen[d.m]||'');
+  return (TODAY&&d.y&&d.y!==TODAY.y)?(base+' '+d.y):base;
+}
+function plantingWhenText(p){
+  if(!p) return '';
+  if(p.plantDate) return 'высадка '+plantingDateLabel(p.plantDate);
+  if(p.sowDate) return 'посев '+plantingDateLabel(p.sowDate);
+  if(p.harvestDate) return 'сбор '+plantingDateLabel(p.harvestDate);
+  return '';
+}
+function plantingStatusOf(p){ return PLANTING_STATUS[(p&&p.status)||'growing']||PLANTING_STATUS.growing; }
+function plantingPlotObjs(plotId){
+  const p=PLOTS.find(x=>String(x.id)===String(plotId))||PLOTS[S.plot]||PLOTS[0];
+  return p?plotObjsFor(p):[];
+}
+function resolveObjInPlot(plotId,objId){
+  if(objId==null||objId==='') return null;
+  const arr=plantingPlotObjs(plotId);
+  return arr.find(o=>o&&String(o.id)===String(objId))
+    ||arr.find(o=>o&&o.bkey!=null&&String(o.bkey)===String(objId))||null;
+}
+function plantingObjLabel(p){
+  if(!p) return 'Без грядки';
+  const o=resolveObjInPlot(p.plotId,p.objId);
+  if(o) return String(o.name||objKind(o).t);
+  if(p.place) return String(p.place);
+  return 'Без грядки';
+}
+function plantingVariety(p){
+  if(!p||p.varietyId==null) return null;
+  return VARIETIES.find(v=>v&&String(v.id)===String(p.varietyId))||null;
+}
+function plantingsForVariety(vid){
+  if(vid==null) return [];
+  return PLANTINGS.filter(p=>p&&String(p.varietyId)===String(vid));
+}
+function plantingBedKey(p){
+  return String((p&&p.plotId)||currentPlotId())+'|'+String((p&&(p.objId||p.place))||'');
+}
+function plantingRowHtml(p,showVariety){
+  const v=plantingVariety(p), st=plantingStatusOf(p);
+  const vname=v?((v.emo||'🌱')+' '+v.name):'🌱 Сорт удалён';
+  const bed=plantingObjLabel(p);
+  const when=plantingWhenText(p);
+  const title=showVariety?vname:bed;
+  const sub=[showVariety?bed:'',(p.qty||1)+' шт',when].filter(Boolean).join(' · ');
+  return '<div class="pl-e" data-plid="'+esc(p.id)+'">'
+    +'<div class="pl-tx"><b>'+esc(title)+'</b><i>'+esc(sub)+'</i><span class="pl-st">'+esc(st.label)+'</span></div>'
+    +'<div class="pl-act">'
+    +'<button type="button" class="pl-edit" data-plid="'+esc(p.id)+'" aria-label="Изменить посадку">✏️</button>'
+    +'<button type="button" class="pl-del" data-plid="'+esc(p.id)+'" aria-label="Удалить посадку">🗑</button>'
+    +'</div></div>';
+}
+function plantingsHtml(v){
+  if(!v) return '';
+  const rows=plantingsForVariety(v.id);
+  let h='<div class="plbox" data-plv="'+esc(v.id)+'"><div class="pl-h">🌱 Посадки<span>'+rows.length+'</span></div>';
+  if(rows.length) h+=rows.map(p=>plantingRowHtml(p,false)).join('');
+  else h+='<div class="pl-empty">Посадок пока нет</div>';
+  h+='<button type="button" class="sbtn pl-add" data-pladd="'+esc(v.id)+'" style="width:100%;margin-top:7px">＋ Посадка</button></div>';
+  return h;
+}
+let plantBedFilter='all';
+function renderPlantings(){
+  const box=$('plantingsBox'); if(!box) return;
+  const year=(TODAY&&TODAY.y)||2026;
+  const season=PLANTINGS.filter(p=>p&&plantingYear(p)===year);
+  const beds=[];
+  season.forEach(p=>{ const k=plantingBedKey(p); if(!beds.some(b=>b.key===k)) beds.push({key:k,label:plantingObjLabel(p)}); });
+  if(plantBedFilter!=='all'&&!beds.some(b=>b.key===plantBedFilter)) plantBedFilter='all';
+  const list=plantBedFilter==='all'?season:season.filter(p=>plantingBedKey(p)===plantBedFilter);
+  let h='<div class="plbox seasonpl"><div class="pl-h">🌱 Посадки сезона '+year+'<span>'+season.length+'</span></div>';
+  if(beds.length>1){
+    h+='<div class="plbedchips">'
+      +'<span class="chip'+(plantBedFilter==='all'?' on':'')+'" data-pb="all" role="button" tabindex="0">Все</span>'
+      +beds.map(b=>'<span class="chip'+(plantBedFilter===b.key?' on':'')+'" data-pb="'+esc(b.key)+'" role="button" tabindex="0">'+esc(b.label)+'</span>').join('')
+      +'</div>';
+  }
+  if(list.length) h+=list.map(p=>plantingRowHtml(p,true)).join('');
+  else if(season.length) h+='<div class="pl-empty">На этой грядке посадок нет</div>';
+  else h+='<div class="pl-empty">В сезоне '+year+' посадок нет — открой сорт ниже и нажми «＋ Посадка»</div>';
+  h+='</div>';
+  box.innerHTML=h;
+}
+/* C7-совместимая миграция: старые VARIETIES.place/date → первая посадка (один раз) */
+function migratePlantingsFromVarieties(){
+  const have={};
+  PLANTINGS.forEach(p=>{ if(p&&p.varietyId!=null) have[String(p.varietyId)]=1; });
+  VARIETIES.forEach(v=>{
+    if(!v||typeof v!=='object'||v.id==null) return;
+    const vid=String(v.id); if(have[vid]) return;
+    if(v.status==='want') return;                       /* «хочу попробовать» — ещё не посадка */
+    const place=String(v.place||'').trim();
+    if(!place||place==='—') return;
+    const hit=findPlaceObject(place, v.plot||null);
+    const pid=hit?String(hit.plotId||''):(v.plot?String(v.plot):currentPlotId());
+    const oid=hit&&hit.obj?String(hit.obj.id||hit.obj.bkey||''):'';
+    const parsed=parseRuDate(v.date, plantingDefaultYear());
+    const plantDate=parsed?isoDate(parsed.y,parsed.m,parsed.day):'';
+    const year=parsed?parsed.y:plantingDefaultYear();
+    PLANTINGS.push({id:'pl-'+vid+'-mig', varietyId:vid, plotId:pid, objId:oid, place:place,
+      qty:1, status:'growing', sowDate:'', sproutDate:'', pickDate:'', plantDate:plantDate,
+      harvestDate:'', note:'', year:year});
+    have[vid]=1;
+  });
+}
+let plantingEditId=null;
+function fillPlantingVarietySelect(selId){
+  const sel=$('plVariety'); if(!sel) return;
+  sel.innerHTML=VARIETIES.map(v=>'<option value="'+esc(v.id)+'">'+esc((v.emo||'🌱')+' '+v.name)+'</option>').join('');
+  if(selId!=null&&VARIETIES.some(v=>String(v.id)===String(selId))) sel.value=String(selId);
+  else if(VARIETIES[0]) sel.value=String(VARIETIES[0].id); else sel.value='';
+}
+function fillPlantingPlotSelect(selId){
+  const sel=$('plPlot'); if(!sel) return;
+  sel.innerHTML=PLOTS.map(p=>'<option value="'+esc(p.id)+'">'+esc(p.name)+'</option>').join('');
+  if(selId!=null&&PLOTS.some(p=>String(p.id)===String(selId))) sel.value=String(selId);
+  else if(PLOTS[S.plot]) sel.value=String(PLOTS[S.plot].id);
+  else if(PLOTS[0]) sel.value=String(PLOTS[0].id); else sel.value='';
+}
+function fillPlantingBedSelect(plotId,selObjId){
+  const sel=$('plBed'); if(!sel) return;
+  const p=PLOTS.find(x=>String(x.id)===String(plotId))||PLOTS[S.plot]||PLOTS[0];
+  const objs=(p?plotObjsFor(p):[]).filter(o=>o&&typeof o==='object'&&['bed','green','pot','flower'].indexOf(o.kind||'bed')>=0);
+  sel.innerHTML=objs.map(o=>'<option value="'+esc(o.id)+'">'+esc(o.name||objKind(o).t)+'</option>').join('')
+    +'<option value="">— без грядки —</option>';
+  if(selObjId!=null&&objs.some(o=>String(o.id)===String(selObjId))) sel.value=String(selObjId);
+  else if(objs[0]) sel.value=String(objs[0].id);
+  else sel.value='';
+}
+function openPlantingModal(varietyId,plantingId){
+  if(!VARIETIES.length){ toast('🌱 Сначала добавь сорт'); return; }
+  const p=plantingId?PLANTINGS.find(x=>x&&String(x.id)===String(plantingId)):null;
+  plantingEditId=p?String(p.id):null;
+  $('plHead').textContent=p?'✏️ Изменить посадку':'🌱 Новая посадка';
+  $('plDelete').style.display=p?'':'none';
+  $('plSave').textContent=p?'Сохранить':'Добавить';
+  const vid=p?p.varietyId:(varietyId!=null?varietyId:null);
+  const v=vid!=null?VARIETIES.find(x=>String(x.id)===String(vid)):null;
+  fillPlantingVarietySelect(v?v.id:null);
+  const pid=p?p.plotId:(v?varietyPlotId(v):currentPlotId());
+  fillPlantingPlotSelect(pid);
+  let bedId=p?p.objId:null;
+  if(!p&&v&&v.place){
+    const arr=plantingPlotObjs($('plPlot').value);
+    const hit=arr.find(o=>o&&String(o.name||'').trim()===String(v.place).trim());
+    if(hit) bedId=String(hit.id);
+  }
+  fillPlantingBedSelect($('plPlot').value, bedId);
+  $('plQty').value=p?String(p.qty||1):'1';
+  $('plStatus').value=p&&PLANTING_STATUS[p.status]?p.status:'growing';
+  $('plSow').value=p&&p.sowDate||'';
+  $('plSprout').value=p&&p.sproutDate||'';
+  $('plPick').value=p&&p.pickDate||'';
+  $('plPlant').value=p&&p.plantDate||'';
+  $('plHarvest').value=p&&p.harvestDate||'';
+  $('plNote').value=p&&p.note||'';
+  modalOpened('plantingModal');
+  $('plantingModal').classList.add('on');
+}
+function closePlantingModal(){
+  $('plantingModal').classList.remove('on');
+  modalClosed('plantingModal');
+  plantingEditId=null;
+}
+function deletePlantingWithUndo(id){
+  const i=PLANTINGS.findIndex(p=>p&&String(p.id)===String(id));
+  if(i<0) return;
+  const gone=PLANTINGS.splice(i,1)[0];
+  renderPlants(); save();
+  toastAct('🗑 Посадка удалена',()=>{
+    PLANTINGS.splice(Math.min(i,PLANTINGS.length),0,gone);
+    renderPlants(); save(); toast('↩ Посадка вернулась');
+  });
+}
+$('plantingModal').addEventListener('click',e=>{ if(e.target===$('plantingModal')) closePlantingModal(); });
+$('plClose').addEventListener('click',closePlantingModal);
+$('plCancel').addEventListener('click',closePlantingModal);
+$('plPlot').addEventListener('change',()=>{ fillPlantingBedSelect($('plPlot').value,null); });
+$('plSave').addEventListener('click',()=>{
+  const sv=$('plVariety').value;
+  const v=VARIETIES.find(x=>String(x.id)===String(sv));
+  if(!v){ toast('🌱 Нужно выбрать сорт'); return; }
+  const plotId=$('plPlot').value||currentPlotId();
+  const objId=$('plBed').value||'';
+  const obj=resolveObjInPlot(plotId,objId);
+  const place=obj?String(obj.name||objKind(obj).t):'';
+  const qty=Math.max(1,Math.min(999,parseInt($('plQty').value,10)||1));
+  const status=PLANTING_STATUS[$('plStatus').value]?$('plStatus').value:'growing';
+  const dates={sowDate:$('plSow').value||'', sproutDate:$('plSprout').value||'', pickDate:$('plPick').value||'',
+    plantDate:$('plPlant').value||'', harvestDate:$('plHarvest').value||''};
+  const edited=!!plantingEditId;
+  const rec={varietyId:String(v.id), plotId:String(plotId), objId:String(objId), place:place,
+    qty:qty, status:status, sowDate:dates.sowDate, sproutDate:dates.sproutDate, pickDate:dates.pickDate,
+    plantDate:dates.plantDate, harvestDate:dates.harvestDate, note:$('plNote').value.trim(),
+    year:plantingYearFromDates(dates)};
+  if(edited){
+    const old=PLANTINGS.find(x=>x&&String(x.id)===String(plantingEditId));
+    if(old) Object.assign(old,rec);
+  } else {
+    PLANTINGS.push(Object.assign({id:'pl-'+Date.now()},rec));
+  }
+  closePlantingModal();
+  renderPlants(); save();
+  toast(edited?'✏️ Посадка обновлена':'🌱 Посадка добавлена');
+});
+$('plDelete').addEventListener('click',()=>{
+  const id=plantingEditId;
+  closePlantingModal();
+  if(id) deletePlantingWithUndo(id);
+});
+if($('plantingsBox')) $('plantingsBox').addEventListener('click',e=>{
+  const ch=e.target.closest('[data-pb]'); if(ch){ plantBedFilter=ch.dataset.pb; renderPlantings(); return; }
+  const ed=e.target.closest('.pl-edit'); if(ed){ openPlantingModal(null,ed.dataset.plid); return; }
+  const del=e.target.closest('.pl-del'); if(del){ deletePlantingWithUndo(del.dataset.plid); return; }
+});
+
 function renderPlants(){
   const list=$('plantList'); if(!list) return;
   if(S.psec==='know') renderKnow(S.plantQ);
@@ -3667,7 +3997,7 @@ function renderPlants(){
       +'<span class="badge '+st.cls+'">'+st.label+'</span></div>'
       +(v.stars?'<div class="row" style="margin-top:8px">'+plantStars(v.stars)+(v.starsNote?'<span style="font-size:11.5px;color:var(--ink2)">'+esc(v.starsNote)+'</span>':'')+'</div>':'')
       +'<div class="cm">'+esc(v.note)+'</div>'
-      +plantDiaryHtml(v)+'</div>';
+      +plantDiaryHtml(v)+plantingsHtml(v)+'</div>';
   }).join('')
   : (VARIETIES.length
       ? '<div class="card" style="text-align:center;color:var(--ink2);font-size:13px;line-height:1.5">Ничего не нашлось<br><span style="font-size:12px">Попробуй «огурец» или «теплица» — или добавь сорт</span></div>'
@@ -3679,12 +4009,16 @@ function renderPlants(){
     :'<div class="shopline" style="color:var(--ink2)">'+(q?'В списке покупок совпадений нет':'Список пуст')+'</div>';
   const wrap=$('plantSearchWrap');
   if(wrap) wrap.classList.toggle('has',!!($('plantSearch').value||'').length);
+  renderPlantings();
   if(S.tab==='plants') $('barSub').textContent=subtitleFor('plants');
 }
 $('plantSearch').addEventListener('input',e=>{ S.plantQ=e.target.value; renderPlants(); });
 $('plantSearchClear').addEventListener('click',()=>{ $('plantSearch').value=''; S.plantQ=''; renderPlants(); $('plantSearch').focus(); });
 $('plantList').addEventListener('click',e=>{
   if(e.target.closest('#pFirst')){ openPlantModal(); return; }
+  const add=e.target.closest('.pl-add'); if(add){ openPlantingModal(add.dataset.pladd); return; }
+  const ed=e.target.closest('.pl-edit'); if(ed){ openPlantingModal(null,ed.dataset.plid); return; }
+  const del=e.target.closest('.pl-del'); if(del){ deletePlantingWithUndo(del.dataset.plid); return; }
   const b=e.target.closest('.vd-all'); if(!b) return;
   const id=b.dataset.vd; if(!id) return;
   varDiaryOpen[id]=!varDiaryOpen[id];
@@ -4936,8 +5270,9 @@ function findPlaceObject(name,plotId){
   return null;
 }
 /* C6: старые записи получают date/day/month/year, plotId, placeId, varietyId.
+   D1: при загрузке старого состояния без plantings — первая посадка из сорта.
    Идемпотентно: заполняет только отсутствующее; when остаётся для показа. */
-function migrateState(){
+function migrateState(allowPlantingsMigration){
   const fallbackPid=(typeof currentPlotId==='function'&&currentPlotId())||((PLOTS[0]&&PLOTS[0].id)||'');
   (Array.isArray(ENTRIES)?ENTRIES:[]).forEach(e=>{
     if(!e||typeof e!=='object') return;
@@ -4970,6 +5305,7 @@ function migrateState(){
     if(e.placeId==null) e.placeId=placeId;
     if(e.varietyId==null) e.varietyId='';
   });
+  if(allowPlantingsMigration) migratePlantingsFromVarieties();
   return ENTRIES;
 }
 function parseEntryMonths(){
@@ -4993,6 +5329,7 @@ const Store={
       tasks:TASKS.map(t=>({id:t.id,title:t.title,sub:t.sub,done:t.done,where:t.where,place:t.place,day:t.day,month:t.month,year:t.year,status:t.status})),
       entries:ENTRIES,
       plants:VARIETIES,
+      plantings:PLANTINGS,
       plan:S.plan2027,   /* севооборот по грядкам; план участка живёт в S.plans */
       plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden',desc:p.desc||'',cover:p.cover||'',size:p.size||null})),
       plans:S.plans,
@@ -5052,6 +5389,13 @@ const Store={
       VARIETIES.length=0;
       d.plants.forEach(v=>VARIETIES.push(v));
     }
+    const hasPlantings=Array.isArray(d.plantings);
+    if(hasPlantings){
+      PLANTINGS.length=0;
+      d.plantings.forEach(p=>PLANTINGS.push(p));
+    } else {
+      PLANTINGS.length=0;   /* старый стор: посадки восстановит миграция из plants */
+    }
     if(d.plan&&typeof d.plan==='object') S.plan2027=d.plan;
     else if(d.rotation&&typeof d.rotation==='object') S.plan2027=d.rotation;   /* сторы после переименования */
     /* участки, включая созданные плитками «Домашний огород» и «Комнатные» */
@@ -5067,7 +5411,7 @@ const Store={
     S.plans=sanitizePlans(d.plans||{});
     S.layout=sanitizeLayout(S.layout);
     S.layEdit=false;
-    migrateState();
+    migrateState(Array.isArray(d.plants)&&!hasPlantings);
     return true;
   },
   /* немедленный сброс отложенного save() — при закрытии модалок/онбординга
@@ -5856,6 +6200,7 @@ document.addEventListener('keydown',e=>{
   else if($('syncModal').classList.contains('on')) closeSyncModal();
   else if($('planModal').classList.contains('on')) closePlanModal();
   else if($('plantModal').classList.contains('on')) closePlantModal();
+  else if($('plantingModal').classList.contains('on')) closePlantingModal();
   else if($('plotModal').classList.contains('on')) closePlotModal();
   else if($('plotPick').classList.contains('on')) closePlotPick();
   else if($('profileModal').classList.contains('on')) closeProfile();
@@ -5883,9 +6228,10 @@ function backupVersion(d){
 function validateBackup(d){
   const v=backupVersion(d);
   if(!v) throw new Error('not-diary');
-  ['tasks','entries','plants','plots'].forEach(k=>{
+  ['tasks','entries','plants','plantings','plots'].forEach(k=>{
     if(d[k]!==undefined&&(!Array.isArray(d[k])||d[k].some(x=>!x||typeof x!=='object'||Array.isArray(x)))) throw new Error('not-diary');
   });
+  if(Array.isArray(d.plantings)&&d.plantings.some(p=>p.qty!==undefined&&p.qty!==null&&(typeof p.qty!=='number'||!isFinite(p.qty)))) throw new Error('not-diary');
   ['s','plans','plan','rotation','profile'].forEach(k=>{
     if(d[k]!==undefined&&(!d[k]||typeof d[k]!=='object'||Array.isArray(d[k]))) throw new Error('not-diary');
   });
@@ -5897,6 +6243,7 @@ function validateBackup(d){
 }
 function applyBackup(d){
   validateBackup(d);
+  const hadPlantings=Array.isArray(d.plantings), hadPlants=Array.isArray(d.plants);
   if(Array.isArray(d.tasks)&&d.tasks.length){
     TASKS.length=0;
     d.tasks.forEach(t=>{ t._sub0=t.sub; TASKS.push(t); });
@@ -5922,11 +6269,13 @@ function applyBackup(d){
     if(!(S.plot>=0&&S.plot<PLOTS.length)) S.plot=0;
   }
   if(Array.isArray(d.plants)&&d.plants.length){ VARIETIES.length=0; d.plants.forEach(v=>VARIETIES.push(v)); }
+  if(Array.isArray(d.plantings)){ PLANTINGS.length=0; d.plantings.forEach(p=>PLANTINGS.push(p)); }
+  else if(hadPlants){ PLANTINGS.length=0; }   /* старый бэкап: посадки из plants */
   if(d.plan&&typeof d.plan==='object') S.plan2027=d.plan;
   else if(d.rotation&&typeof d.rotation==='object') S.plan2027=d.rotation;   /* сторы после переименования */
   if(d.profile&&typeof d.profile==='object') S.profile={...(S.profile||{}),name:String(d.profile.name||'')};
   /* миграция — после планов/участков, чтобы placeId искался в новых данных */
-  parseEntryMonths(); migrateState();
+  parseEntryMonths(); migrateState(hadPlants&&!hadPlantings);
   syncToday(); demoBanner();
   S.filter='all'; S.jMonth='all'; S.jq='';
   if($('jSearch')) $('jSearch').value='';
