@@ -394,6 +394,10 @@ window.__gdErrs=[];
   .pl-e .pl-act{display:flex; gap:4px; flex:none}
   .pl-e .pl-act button{border:1px solid var(--line); background:#fff; border-radius:9px; min-width:30px; min-height:30px;
     cursor:pointer; font-size:12px; padding:0 6px; font-family:inherit}
+  .pl-e .shpl-d{font-size:11.5px; color:var(--ink2); margin-top:3px; line-height:1.45}
+  .pl-e .shpl-n{font-size:11.5px; color:var(--ink); margin-top:3px; line-height:1.45; font-style:italic}
+  #shPlantings .pl-e:first-child{margin-top:4px}
+  .shpl-empty{padding:2px 0 2px}
   .pl-empty{color:var(--ink2); font-size:12px; margin-top:5px}
   #plantingsBox{margin:2px 0 12px}
   #plantingsBox .plbox{margin-top:0; padding-top:0; border-top:0}
@@ -1248,6 +1252,9 @@ window.__gdErrs=[];
       <button class="carnav" id="shClose">✕</button>
     </div>
     <div id="shCurrent"></div>
+    <div class="sec" id="shPlantHead">🌱 Посадки</div>
+    <div id="shPlantings"></div>
+    <button class="sbtn" id="shPlantAdd" style="width:100%;margin-top:7px">＋ Посадка</button>
     <div class="sec">История грядки</div>
     <table class="hist" id="shHist"></table>
     <div class="note" id="shNote"></div>
@@ -1746,40 +1753,88 @@ const VAR_STATUS={
 const VAR_FILTERS=[['all','Все'],['planted','Посажены'],['liked','Нравятся'],['want','Хочу'],['not','Не нравятся']];
 
 /* севооборот: матрица по годам, семьи и рекомендации.
-   C5: ROT/ROT_RECS — только сид демо-режима (в своём саду матрица из плана) */
+   D2: история берётся из посадок (PLANTINGS) и obj.hist / демо-сида BED_DATA,
+   а не из статичной матрицы ROT. */
 const FAM={sol:'Паслёновые',cuc:'Тыквенные',fab:'Бобовые',ama:'Луковые',ast:'Астровые',oth:'Прочие'};
-const ROT={
-  years:['2023','2024','2025','2026'],
-  /* cells сверены с BED_DATA.hist: год → семья культуры этого года */
-  beds:[
-    {key:'1', title:'Грядка 1', cells:['ama','fab','cuc','cuc']},
-    {key:'2', title:'Грядка 2', cells:['fab','ama','cuc','cuc']},
-    {key:'3', title:'Грядка 3', cells:['sol','fab','cuc','sol']},
-    {key:'4', title:'Грядка 4', cells:['oth','oth','ast','ast']},
-    {key:'5', title:'Грядка 5', cells:['cuc','cuc','sol','fab']}
-  ]
-};
-const ROT_RECS={
-  '1':'⚠️ <b>Грядка № 1:</b> огуречные (тыквенные) второй год подряд. В 2027 — бобовые или луковые.',
-  '2':'⚠️ <b>Грядка № 2:</b> тыквенные второй год подряд. Рекомендация: бобовые или луковые — почва восстановится, и Phytophthora не накопится.',
-  '3':'ℹ️ <b>Грядка № 3:</b> паслёновые после бобовых — идеальный предшественник. В 2027 логично дать бобовые или луковые.',
-  '4':'✅ <b>Грядка № 4:</b> нейтральный предшественник — можно сажать что угодно. В 2026: редис и салат.',
-  '5':'ℹ️ <b>Грядка № 5:</b> тыквенные 2023–2024, паслёновые 2025. План «фасоль» — точное попадание (фиксация азота).'
-};
 /* ---------- правило севооборота: после семьи X логично Y ---------- */
 const FAM_EMO={sol:'🍅',cuc:'🥒',fab:'🫘',ama:'🧅',ast:'🥬',oth:'🌿'};
 const ROT_NEXT={
   sol:['fab','oth'], cuc:['fab','ama'], fab:['sol','ast'],
   ama:['cuc','sol'], ast:['sol','cuc'], oth:['sol','cuc','fab']
 };
-/* C5: ROT только для демо-сида; в своём саду грядки и история — из данных */
+/* D2: культура по тексту (название сорта, запись истории, current) → семья */
+function cropFamily(text){
+  const s=String(text==null?'':text).trim();
+  if(!s||/^—+$/.test(s)) return null;
+  if(/огур|кабач|тыкв|патиссон/i.test(s)) return 'cuc';
+  if(/томат|перец|картоф|баклажан|батат/i.test(s)) return 'sol';
+  if(/фасол|боб|горох/i.test(s)) return 'fab';
+  if(/лук/i.test(s)) return 'ama';
+  if(/салат|редис|петруш|укроп|базилик/i.test(s)) return 'ast';
+  if(/шпинат|морков|свёкл|свекл|капуст|земляник|клубник|малин|зелень/i.test(s)) return 'oth';
+  return null;
+}
+/* D2: посадки, относящиеся к объекту (по objId или имени места) */
+function plantingMatchesObj(p,o,pid){
+  if(!p||!o) return false;
+  if(p.plotId&&pid&&String(p.plotId)!==String(pid)) return false;
+  if(p.objId!=null&&String(p.objId)!==''){
+    if(String(p.objId)===String(o.id)) return true;
+    if(o.bkey!=null&&String(p.objId)===String(o.bkey)) return true;
+    return false;
+  }
+  const names=[o.name];
+  const demo=(S.mode==='demo'&&o.bkey)?BED_DATA[o.bkey]:null;
+  if(demo&&demo.title) names.push(demo.title);
+  return !!p.place&&names.indexOf(String(p.place))>=0;
+}
+function plantingsForObj(o){
+  if(!o) return [];
+  const pid=currentPlotId();
+  return PLANTINGS.filter(p=>plantingMatchesObj(p,o,pid));
+}
+/* D2: матрица из данных — прошлые годы из obj.hist/BED_DATA.hist,
+   текущий год из посадок (а для демо-сида — ещё из current/crop) */
 function rotData(){
-  if(S.mode==='demo') return {years:ROT.years, beds:ROT.beds, recs:ROT_RECS};
-  const years=[0,1,2,3].map(i=>String(TODAY.y-3+i));
+  const isDemo=S.mode==='demo';
   let objs=[];
   try{ objs=(planOf().objs||[]).filter(o=>o&&o.kind==='bed'); }catch(e){}
-  const beds=objs.map((o,i)=>({key:o.id, title:o.name||('Грядка '+(i+1)), cells:years.map(()=>null)}));
-  return {years:years, beds:beds, recs:{}, mine:true};
+  const curY=(TODAY&&TODAY.y)||2026;
+  const years=isDemo?['2023','2024','2025','2026']:[0,1,2,3].map(i=>String(curY-3+i));
+  const beds=objs.map((o,i)=>{
+    const demo=(isDemo&&o.bkey&&BED_DATA[o.bkey])?BED_DATA[o.bkey]:null;
+    const hist=Array.isArray(o.hist)&&o.hist.length?o.hist:(demo&&Array.isArray(demo.hist)?demo.hist:null);
+    const pls=plantingsForObj(o);
+    const cells=years.map(ys=>{
+      const y=+ys;
+      if(hist){
+        const row=hist.find(r=>Array.isArray(r)&&String(r[0])===ys);
+        if(row){
+          const fam=cropFamily(row[1]);
+          if(fam) return fam;
+        }
+      }
+      for(let j=0;j<pls.length;j++){
+        const p=pls[j];
+        if(plantingYear(p)!==y) continue;
+        const v=plantingVariety(p);
+        const fam=v?cropFamily(v.name):null;
+        if(fam) return fam;
+      }
+      if(isDemo&&demo&&y===curY&&demo.current){
+        const fam=cropFamily(demo.current);
+        if(fam) return fam;
+      }
+      if(!isDemo&&y===curY){
+        const fam=cropFamily(o.crop)||(o.fam&&FAM[o.fam]?o.fam:null);
+        if(fam) return fam;
+      }
+      return null;
+    });
+    return {key:(isDemo&&o.bkey!=null)?String(o.bkey):String(o.id),
+      title:demo?demo.title:(o.name||('Грядка '+(i+1))), cells:cells};
+  });
+  return {years:years, beds:beds, recs:{}, mine:!isDemo};
 }
 /* что советуем на следующий год для грядки: последняя семья + «не два раза подряд» */
 function rotRecommend(key){
@@ -2177,11 +2232,12 @@ $('installBtn').addEventListener('click',()=>{
 });
 /* экспорт */
 $('expBtn').addEventListener('click',()=>{
+  const __rd=rotData();
   const payload={ app:'dnevnik-saovoda', v:SCHEMA_V, schema:SCHEMA_V, exported:new Date().toISOString(),
     plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden',desc:p.desc||'',cover:p.cover||'',size:p.size||null})),
     plans:S.plans,
     tasks:TASKS.map(t=>({id:t.id,title:t.title,sub:t.sub,done:t.done,where:t.where,place:t.place,day:t.day,month:t.month,year:t.year,status:t.status})),
-    entries:ENTRIES, plants:VARIETIES, plantings:PLANTINGS, plan:S.plan2027, beds:BED_DATA, rotation:ROT, journal:ENTRIES.length, streak:S.streak, frozen:S.frozen,
+    entries:ENTRIES, plants:VARIETIES, plantings:PLANTINGS, plan:S.plan2027, beds:BED_DATA, rotation:{years:__rd.years,beds:__rd.beds}, journal:ENTRIES.length, streak:S.streak, frozen:S.frozen,
     s:{plot:S.plot,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout,units:S.units,mode:S.mode},
     pet:{stage:PET.stages[PET.stage()].name, need:PET.stages[PET.stage()].need} };
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
@@ -3890,7 +3946,7 @@ function fillPlantingBedSelect(plotId,selObjId){
   else if(objs[0]) sel.value=String(objs[0].id);
   else sel.value='';
 }
-function openPlantingModal(varietyId,plantingId){
+function openPlantingModal(varietyId,plantingId,preset){
   if(!VARIETIES.length){ toast('🌱 Сначала добавь сорт'); return; }
   const p=plantingId?PLANTINGS.find(x=>x&&String(x.id)===String(plantingId)):null;
   plantingEditId=p?String(p.id):null;
@@ -3900,10 +3956,11 @@ function openPlantingModal(varietyId,plantingId){
   const vid=p?p.varietyId:(varietyId!=null?varietyId:null);
   const v=vid!=null?VARIETIES.find(x=>String(x.id)===String(vid)):null;
   fillPlantingVarietySelect(v?v.id:null);
-  const pid=p?p.plotId:(v?varietyPlotId(v):currentPlotId());
+  const pid=p?p.plotId:((preset&&preset.plotId)||(v?varietyPlotId(v):currentPlotId()));
   fillPlantingPlotSelect(pid);
   let bedId=p?p.objId:null;
-  if(!p&&v&&v.place){
+  if(!p&&preset&&preset.objId!=null) bedId=String(preset.objId);
+  else if(!p&&v&&v.place){
     const arr=plantingPlotObjs($('plPlot').value);
     const hit=arr.find(o=>o&&String(o.name||'').trim()===String(v.place).trim());
     if(hit) bedId=String(hit.id);
@@ -4010,6 +4067,7 @@ function renderPlants(){
   const wrap=$('plantSearchWrap');
   if(wrap) wrap.classList.toggle('has',!!($('plantSearch').value||'').length);
   renderPlantings();
+  if(S.shKey){ const so=resolveObj(S.shKey); if(so) renderSheetPlantings(so); }
   if(S.tab==='plants') $('barSub').textContent=subtitleFor('plants');
 }
 $('plantSearch').addEventListener('input',e=>{ S.plantQ=e.target.value; renderPlants(); });
@@ -4115,6 +4173,40 @@ function sheetEntryHtml(e){
   return '<div class="shentry" data-date="'+esc(entryDateIso(e))+'"><div class="when">📅 '+esc(entryDateLabel(e))+'</div>'
     +'<div class="etxt">'+esc(e.text||'—')+'</div>'+ph+'</div>';
 }
+function plantingSheetHtml(p){
+  const v=plantingVariety(p), st=plantingStatusOf(p);
+  const name=v?((v.emo||'🌱')+' '+v.name):'🌱 Сорт не указан';
+  const dates=[];
+  if(p.sowDate) dates.push('посев '+plantingDateLabel(p.sowDate));
+  if(p.sproutDate) dates.push('всходы '+plantingDateLabel(p.sproutDate));
+  if(p.pickDate) dates.push('пикировка '+plantingDateLabel(p.pickDate));
+  if(p.plantDate) dates.push('высадка '+plantingDateLabel(p.plantDate));
+  if(p.harvestDate) dates.push('сбор '+plantingDateLabel(p.harvestDate));
+  return '<div class="pl-e shpl" data-plid="'+esc(p.id)+'">'
+    +'<div class="pl-tx"><b>'+esc(name)+'</b>'
+    +'<i>'+esc((p.qty||1)+' шт · '+st.label)+'</i>'
+    +(dates.length?'<div class="shpl-d">'+esc(dates.join(' · '))+'</div>':'')
+    +(p.note?'<div class="shpl-n">'+esc(p.note)+'</div>':'')
+    +'</div><div class="pl-act">'
+    +'<button type="button" class="pl-edit" data-plid="'+esc(p.id)+'" aria-label="Изменить посадку">✏️</button>'
+    +'<button type="button" class="pl-del" data-plid="'+esc(p.id)+'" aria-label="Удалить посадку">🗑</button>'
+    +'</div></div>';
+}
+function renderSheetPlantings(o){
+  const box=$('shPlantings'); if(!box) return;
+  if(!o) return;
+  const active=st=>st==='growing'||st==='planned'?0:1;
+  const list=plantingsForObj(o).slice().sort((a,b)=>{
+    const d=active(a&&a.status||'growing')-active(b&&b.status||'growing');
+    if(d) return d;
+    return plantingYear(b)-plantingYear(a);
+  });
+  if(!list.length){
+    box.innerHTML='<div class="pl-empty shpl-empty">Здесь на грядке пока ничего не посажено — нажми «＋ Посадка».</div>';
+    return;
+  }
+  box.innerHTML=list.map(plantingSheetHtml).join('');
+}
 function openSheet(key){
   const o=resolveObj(key);
   if(!o){ toast('🌱 Объект не найден\nобнови план участка'); return; }
@@ -4132,6 +4224,12 @@ function openSheet(key){
   } else {
     $('shCurrent').innerHTML='<div class="sec" style="margin-top:6px">Сейчас</div><div class="ss" style="color:var(--ink2)">Культура пока не выбрана</div>';
   }
+  /* D2: блок посадок объекта — количество, статус, даты, редактирование */
+  const canPlant=['bed','green','pot','flower'].indexOf(o.kind||'bed')>=0;
+  ['shPlantHead','shPlantings','shPlantAdd'].forEach(id=>{
+    const el=$(id); if(el) el.style.display=canPlant?'':'none';
+  });
+  if(canPlant) renderSheetPlantings(o);
   const es=sortedEntries(bedEntries(o));
   const hist=(demo&&Array.isArray(demo.hist)&&demo.hist.length)?demo.hist:(Array.isArray(o.hist)&&o.hist.length?o.hist:null);
   if(hist){
@@ -4951,6 +5049,16 @@ $('shEntryAdd').addEventListener('click',()=>{
   closeSheet();
   openEntryModal(false,{placeId:id, placeName:name});
 });
+/* D2: посадка из карточки грядки/объекта */
+$('shPlantAdd').addEventListener('click',()=>{
+  const o=resolveObj(S.shKey); if(!o) return;
+  if(!VARIETIES.length){ toast('🌱 Сначала добавь сорт'); return; }
+  openPlantingModal(null,null,{plotId:currentPlotId(), objId:o.id});
+});
+$('shPlantings').addEventListener('click',e=>{
+  const ed=e.target.closest('.pl-edit'); if(ed){ openPlantingModal(null,ed.dataset.plid); return; }
+  const del=e.target.closest('.pl-del'); if(del){ deletePlantingWithUndo(del.dataset.plid); return; }
+});
 $('shShare').addEventListener('click',()=>{
   const o=resolveObj(S.shKey); if(!o) return;
   const demo=(S.mode==='demo'&&o.bkey&&BED_DATA[o.bkey])?BED_DATA[o.bkey]:null;
@@ -5086,9 +5194,23 @@ function renderRot(){
   renderRotPlan();
   const rec=rotRecommend(S.rotSel);
   const pl=S.plan2027[S.rotSel];
-  const recText=RD.recs[S.rotSel]||(RD.mine
-    ? (RD.beds.length?'ℹ️ <b>История посадок пуста</b> — рекомендация появится, когда будут записи.':'🌱 <b>Грядок на плане пока нет</b> — добавь их на вкладке «Участок».')
-    :'ℹ️ <b>Выбери грядку</b> — покажу историю и рекомендацию.');
+  const bedRD=RD.beds.find(b=>b.key===S.rotSel);
+  const hasAny=RD.beds.some(b=>b.cells.some(Boolean));
+  let recText;
+  if(!RD.beds.length){
+    recText='🌱 <b>Грядок на плане пока нет</b> — добавь их на вкладке «Участок».';
+  } else if(!bedRD){
+    recText='ℹ️ <b>Выбери грядку</b> — покажу историю и рекомендацию.';
+  } else {
+    const cells=bedRD.cells.map((c,i)=>c?{y:RD.years[i],c:c}:null).filter(Boolean);
+    if(!cells.length){
+      recText=(RD.mine&&!hasAny)
+        ? 'ℹ️ <b>История посадок пуста</b> — рекомендация появится, когда будут записи.'
+        : 'ℹ️ <b>'+esc(bedRD.title)+':</b> на этой грядке пока нет истории посадок.';
+    } else {
+      recText='<b>'+esc(bedRD.title)+':</b> '+cells.map(x=>esc(x.y)+' '+FAM_EMO[x.c]+' '+FAM[x.c]).join(' · ');
+    }
+  }
   $('rotWarn').innerHTML='<div class="t">'+recText+'</div>'
     +'<div class="ts" style="font-size:12px;color:var(--ink2);margin-top:7px;line-height:1.5">'
     +'Рекомендация на '+py+': '+(rec?'<b>'+FAM_EMO[rec.fam]+' '+FAM[rec.fam]+'</b>'+(rec.twice?' (два года подряд — сначала фиксация азота)':''):'—')

@@ -4259,6 +4259,83 @@ t('45.4 D1: миграция VARIETIES.place/date → первая посадк�
   return ok?{ok:1}:{ok:0,got:JSON.stringify({n:arr.length,m1,m3,idem,empty}).slice(0,220)};
 });
 
+t('45.5 D2: openSheet — посадки грядки (qty, даты, статус), «＋ Посадка» и пустое состояние',()=>{
+  const {w,d,$,click}=boot('?demo=1');
+  w.eval("openSheet('o-bed3')");
+  const shOpen=$('sheet').classList.contains('on');
+  const cell=$('shPlantings');
+  const txt=cell.textContent;
+  const row=cell.querySelector('.pl-e');
+  const hasPl=!!row&&row.dataset.plid==='pl-v-tom'&&/Томат/.test(txt)&&/12 шт/.test(txt)
+    &&/растёт/.test(txt)&&/посев 18 марта/.test(txt)&&/высадка 5 июня/.test(txt)&&/сбор 20 июля/.test(txt);
+  const canAdd=$('shPlantAdd').style.display!=='none'&&$('shPlantAdd').textContent.includes('＋ Посадка');
+  w.eval("openSheet('o-bed1')");
+  const emptyTxt=$('shPlantings').textContent;
+  const empty=/на грядке пока ничего не посажено/i.test(emptyTxt)&&!$('shPlantings').querySelector('.pl-e');
+  /* у дерева блока посадок нет */
+  w.eval("openSheet('o-tree1')");
+  const treeHide=$('shPlantHead').style.display==='none'&&$('shPlantAdd').style.display==='none';
+  const ok=shOpen&&hasPl&&canAdd&&empty&&treeHide;
+  return ok?{ok:1}:{ok:0,got:[shOpen,hasPl,canAdd,emptyTxt.slice(0,45),treeHide].join('|')};
+});
+t('45.6 D2: «＋ Посадка» из шита — грядка предвыбрана, сохранение видно в шите, удаление с отменой',()=>{
+  const {w,d,$,click}=boot('?demo=1');
+  w.eval("openSheet('o-bed4')");
+  const before=w.eval('PLANTINGS.length');
+  click('shPlantAdd');
+  const preOpen=$('plantingModal').classList.contains('on');
+  const preBed=$('plPlot').value==='lipki'&&$('plBed').value==='o-bed4';
+  $('plQty').value='5'; $('plPlant').value='2026-06-09'; $('plNote').value='Из шита';
+  click('plSave');
+  const closed=!$('plantingModal').classList.contains('on');
+  const sheetStill=$('sheet').classList.contains('on');
+  const rec=JSON.parse(w.eval('JSON.stringify(PLANTINGS.find(p=>p.note==="Из шита"))||null'));
+  const recOk=!!(rec&&rec.varietyId==='v-tom'&&rec.objId==='o-bed4'&&rec.place==='Грядка № 4'
+    &&rec.qty===5&&rec.plantDate==='2026-06-09'&&rec.year===2026);
+  const shown=/5 шт/.test($('shPlantings').textContent)&&/высадка 9 июня/.test($('shPlantings').textContent);
+  const row=$('shPlantings').querySelector('.pl-e[data-plid="'+rec.id+'"]');
+  click(row.querySelector('.pl-edit'));
+  const editOpen=$('plantingModal').classList.contains('on')&&$('plQty').value==='5'&&$('plBed').value==='o-bed4';
+  click('plCancel');
+  click($('shPlantings').querySelector('.pl-e[data-plid="'+rec.id+'"] .pl-del'));
+  const afterDel=w.eval('PLANTINGS.length')===before&&!$('shPlantings').querySelector('.pl-e[data-plid="'+rec.id+'"]')
+    &&/на грядке пока ничего не посажено/i.test($('shPlantings').textContent);
+  click('toast');
+  const afterUndo=w.eval('PLANTINGS.length')===before+1&&/5 шт/.test($('shPlantings').textContent);
+  const ok=preOpen&&preBed&&closed&&sheetStill&&recOk&&shown&&editOpen&&afterDel&&afterUndo;
+  return ok?{ok:1}:{ok:0,got:[preOpen,preBed,closed,sheetStill,recOk,shown,editOpen,afterDel,afterUndo].join('|')};
+});
+t('45.7 D2: севооборот из данных — obj.hist/посадки, пересчёт при изменении, не статичный ROT',()=>{
+  const {w,d}=boot('?mine=1&date=2026-06-13&tab=plot&sec=rot');
+  const bdId=w.eval(`(()=>{
+    const bd=planOf().objs.find(o=>o.kind==='bed');
+    bd.hist=[['2025','🍅 томаты','4 кг'],['2024','🥒 огурцы','3 кг']];
+    VARIETIES.push({id:'v-rad',name:'Редис «Дуро»',emo:'🌱',cls:'e-oth',status:'planted',place:'',date:'',stars:0,starsNote:'',note:''});
+    PLANTINGS.push({id:'pl-d2',varietyId:'v-rad',plotId:currentPlotId(),objId:bd.id,place:bd.name,qty:3,status:'growing',
+      sowDate:'2026-05-01',sproutDate:'',pickDate:'',plantDate:'',harvestDate:'',note:'',year:2026});
+    S.rotSel=bd.id; renderRot(); return bd.id;
+  })()`);
+  const cells=()=>JSON.parse(w.eval(`JSON.stringify((rotData().beds.find(b=>b.key===${JSON.stringify(bdId)})||{cells:[]}).cells)`));
+  const domCells=()=>[...d.querySelectorAll('#rotMatrix .mcell[data-k="'+bdId+'"]')].map(x=>x.textContent.trim());
+  const c1=cells(), dc1=domCells();
+  const first=JSON.stringify(c1)===JSON.stringify([null,'cuc','sol','ast'])
+    &&dc1.length===3&&dc1[0].includes('Тыквенные')&&dc1[1].includes('Паслёновые')&&dc1[2].includes('Астровые');
+  /* убрали посадку — 2026 пустеет; поменяли hist — пересчитывается */
+  w.eval(`(()=>{ const bd=planOf().objs.find(o=>o.id===${JSON.stringify(bdId)});
+    PLANTINGS.splice(PLANTINGS.findIndex(p=>p.id==='pl-d2'),1);
+    bd.hist=[['2025','🌶️ перец','1 кг']]; renderRot(); })()`);
+  const c2=cells(), dc2=domCells();
+  const second=JSON.stringify(c2)===JSON.stringify([null,null,'sol',null])&&dc2.length===1&&dc2[0].includes('Паслёновые');
+  /* пустая история → честное пустое состояние */
+  w.eval(`(()=>{ const bd=planOf().objs.find(o=>o.id===${JSON.stringify(bdId)}); bd.hist=[]; renderRot(); })()`);
+  const c3=cells(), emptyWarn=/(История посадок пуста|на этой грядке пока нет истории посадок)/.test(d.getElementById('rotWarn').textContent);
+  const third=c3.every(x=>x===null)&&domCells().length===0&&emptyWarn;
+  /* статичной матрицы ROT больше нет; демо тоже строится из данных */
+  const noStatic=w.eval('typeof ROT')==='undefined';
+  const ok=first&&second&&third&&noStatic;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({c1,dc1,first,c2,dc2,second,c3,emptyWarn,noStatic}).slice(0,260)};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);
