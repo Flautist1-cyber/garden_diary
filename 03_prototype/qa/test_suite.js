@@ -4336,6 +4336,191 @@ t('45.7 D2: севооборот из данных — obj.hist/посадки, 
   return ok?{ok:1}:{ok:0,got:JSON.stringify({c1,dc1,first,c2,dc2,second,c3,emptyWarn,noStatic}).slice(0,260)};
 });
 
+t('45.8 D3: HARVEST — демо-сид из BED_DATA.hist, Store/экспорт, applyBackup и валидация',()=>{
+  const {w}=boot('?demo=1');
+  const seed=JSON.parse(w.eval('JSON.stringify(HARVEST)'));
+  const hist=JSON.parse(w.eval('JSON.stringify(BED_DATA)'));
+  const exp=[];
+  let expKg=0;
+  Object.keys(hist).forEach(k=>{
+    const bd=hist[k]; if(!bd||!Array.isArray(bd.hist)) return;
+    bd.hist.forEach(r=>{
+      const kg=parseFloat(String(r[2]==null?'':r[2]).replace(',','.'));
+      if(kg>0){ exp.push([k,r[0],kg,r[1]]); expKg+=kg; }
+    });
+  });
+  expKg=Math.round(expKg*100)/100;
+  const seedYears=[...new Set(seed.map(h=>String(h.date).slice(0,4)))];
+  const hasAll=seed.length===exp.length&&seed.length>0
+    &&seed.every(h=>h&&h.id&&h.objId&&/^\d{4}-\d{2}-\d{2}$/.test(String(h.date))&&h.kg>0&&(h.varietyId||h.note))
+    &&seed.every(h=>w.eval('!!resolveObj('+JSON.stringify(h.objId)+')'))
+    &&seedYears.indexOf('2025')>=0&&seedYears.indexOf('2023')>=0;
+  const sum=Math.round(seed.reduce((s,h)=>s+(+h.kg||0),0)*100)/100;
+  const totalOk=Math.abs(sum-expKg)<1e-6&&Math.abs(w.eval('harvestTotal()')-expKg)<1e-6;
+  const varMapOk=seed.some(h=>h.varietyId==='v-tom'&&/томат/i.test(String(h.note)))
+    &&seed.some(h=>h.varietyId==='v-cuc')&&seed.some(h=>h.varietyId==='v-pep');
+  const storeN=w.eval('Store.data().harvest.length');
+  let text=null; w.Blob=function(parts){ text=String((parts&&parts[0])||''); };
+  w.eval("document.getElementById('expBtn').dispatchEvent(new Event('click'))");
+  let p=null; try{ p=JSON.parse(text); }catch(e){}
+  const expN=p&&Array.isArray(p.harvest)?p.harvest.length:0;
+  const bad=[];
+  const tryOne=js=>{ try{ w.eval('applyBackup('+js+')'); return 'ok'; }catch(e){ return e.message; } };
+  bad.push(tryOne('{v:2,harvest:"x"}'), tryOne('{v:2,harvest:[1]}'),
+    tryOne('{v:2,harvest:[{kg:"много"}]}'), tryOne('{v:2,harvest:[{kg:-1}]}'));
+  const still=w.eval('HARVEST.length');
+  w.eval('Store.save()');
+  const saved=JSON.parse(w.localStorage.getItem('gd_state_v1')||'null');
+  const savedN=saved&&Array.isArray(saved.harvest)?saved.harvest.length:0;
+  w.eval('HARVEST.length=0; applyBackup('+text+')');
+  const back=w.eval('HARVEST.length');
+  const backKg=Math.abs(w.eval('harvestTotal()')-expKg)<1e-6;
+  const ok=hasAll&&totalOk&&varMapOk&&storeN===exp.length&&expN===exp.length
+    &&bad.join(',')==='not-diary,not-diary,not-diary,not-diary'&&still===exp.length
+    &&savedN===exp.length&&back===exp.length&&backKg;
+  return ok?{ok:1}:{ok:0,got:[seed.length,exp.length,sum,expKg,totalOk,varMapOk,storeN,expN,bad.join(','),still,savedN,back,backKg].join('|')};
+});
+t('45.9 D3: «＋ Сбор» из карточки посадки и шита — модалка, запись, итоги грядки/сорта/сезона и профиль',()=>{
+  const {w,d,$,click,tab}=boot('?demo=1');
+  tab('plants');
+  const h0=w.eval('HARVEST.length');
+  const totalBefore=w.eval('harvestTotal()');
+  const bedBefore=w.eval("harvestForObj(resolveObj('o-bed3'))");
+  const varBefore=w.eval("harvestForVariety(VARIETIES.find(v=>v.id==='v-tom'))");
+  const greenBefore=w.eval("harvestForObj(resolveObj('o-green'))");
+  const row=()=>d.querySelector('.vcard[data-vid="v-tom"] .pl-e[data-plid="pl-v-tom"]');
+  if(!row()) return {ok:0,got:'нет строки посадки'};
+  const addBtn=row().querySelector('.hv-add');
+  if(!addBtn) return {ok:0,got:'нет кнопки Сбор'};
+  click(addBtn);
+  const pre=$('harvestModal').classList.contains('on')&&$('hvHead').textContent.includes('Новый сбор')
+    &&$('hvPlant').value==='pl-v-tom'&&$('hvDate').value==='2026-06-13'
+    &&$('hvDelete').style.display==='none'&&$('hvKg').value==='';
+  $('hvKg').value=''; click('hvSave');
+  const emptyBlocked=$('harvestModal').classList.contains('on')&&w.eval('HARVEST.length')===h0&&/Укажи вес/.test($('toast').textContent);
+  $('hvKg').value='3.5'; $('hvDate').value='2026-06-12'; $('hvNote').value='Первые томаты';
+  click('hvSave');
+  const rec=JSON.parse(w.eval('JSON.stringify(HARVEST[HARVEST.length-1])'));
+  const recOk=!$('harvestModal').classList.contains('on')&&w.eval('HARVEST.length')===h0+1
+    &&rec.plantingId==='pl-v-tom'&&rec.objId==='o-bed3'&&rec.varietyId==='v-tom'&&rec.date==='2026-06-12'
+    &&rec.kg===3.5&&rec.note==='Первые томаты'&&/^hv-/.test(String(rec.id));
+  const rowTxt=row().textContent;
+  const totals=Math.abs(w.eval('harvestTotal()')-(totalBefore+3.5))<1e-9
+    &&Math.abs(w.eval("harvestForObj(resolveObj('o-bed3'))")-(bedBefore+3.5))<1e-9
+    &&Math.abs(w.eval("harvestForVariety(VARIETIES.find(v=>v.id==='v-tom'))")-(varBefore+3.5))<1e-9
+    &&Math.abs(w.eval('harvestForPlanting(PLANTINGS.find(p=>p.id==="pl-v-tom"))')-3.5)<1e-9;
+  const varSum=d.querySelector('.vcard[data-vid="v-tom"] .pl-hvsum').textContent;
+  const varSumOk=varSum.includes(w.eval('fmtKg('+(varBefore+3.5)+')'));
+  const seasonTxt=$('seasonStats').textContent;
+  const seasonOk=/2026/.test(seasonTxt)&&/3,5 кг/.test(seasonTxt)&&/Томат/.test(seasonTxt)
+    &&/лучшая культура/.test(seasonTxt)&&/1 сбор/.test(seasonTxt);
+  w.eval('renderProfile()');
+  const pfOk=$('pfRec').textContent.includes(w.eval('fmtKg(harvestTotal())'))
+    &&Math.abs(w.eval('harvestTotal()')-(totalBefore+3.5))<1e-9;
+  w.eval("openSheet('o-green')");
+  click('shHarvestAdd');
+  const sheetPre=$('harvestModal').classList.contains('on')&&$('sheet').classList.contains('on')
+    &&$('hvPlant').value==='pl-v-cuc'&&$('shHarvest').textContent.includes(w.eval('fmtKg('+greenBefore+')'));
+  $('hvPlant').value='pl-v-pep'; $('hvKg').value='1.2'; $('hvDate').value='2026-06-13'; $('hvNote').value='Перцы с теплицы';
+  click('hvSave');
+  const rec2=JSON.parse(w.eval('JSON.stringify(HARVEST[HARVEST.length-1])'));
+  const rec2Ok=rec2&&rec2.plantingId==='pl-v-pep'&&rec2.objId==='o-green'&&rec2.varietyId==='v-pep'
+    &&rec2.kg===1.2&&rec2.date==='2026-06-13';
+  const shTxt=$('shHarvest').textContent;
+  const sheetOk=$('sheet').classList.contains('on')&&!$('harvestModal').classList.contains('on')
+    &&shTxt.includes(w.eval('fmtKg('+(greenBefore+1.2)+')'))&&/1,2 кг/.test(shTxt)
+    &&/Перцы с теплицы/.test(shTxt);
+  const ok=pre&&emptyBlocked&&recOk&&/🌾 3,5 кг/.test(rowTxt)&&totals&&varSumOk&&seasonOk&&pfOk&&sheetPre&&rec2Ok&&sheetOk;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({pre,emptyBlocked,recOk,rowTxt:rowTxt.slice(0,90),totals,varSumOk,seasonOk,pfOk,sheetPre,rec2Ok,sheetOk}).slice(0,300)};
+});
+t('45.10 D3: «Сезон в цифрах» и итоги по сезону/сорту/грядке/посадке',()=>{
+  const {w,d}=boot('?mine=1&date=2026-06-13&tab=plants');
+  const setup=JSON.parse(w.eval(`(()=>{
+    const beds=planOf().objs.filter(o=>o.kind==='bed');
+    const bed1=beds[0].id, bed2=beds[1].id;
+    VARIETIES.push({id:'v-a',name:'Томат тест',emo:'🍅',cls:'e-tom',status:'planted',place:'',date:'',stars:0,starsNote:'',note:''});
+    VARIETIES.push({id:'v-b',name:'Огурец тест',emo:'🥒',cls:'e-cuc',status:'planted',place:'',date:'',stars:0,starsNote:'',note:''});
+    PLANTINGS.push({id:'pl-a1',varietyId:'v-a',plotId:currentPlotId(),objId:bed1,place:'',qty:3,status:'growing',sowDate:'',sproutDate:'',pickDate:'',plantDate:'2026-05-01',harvestDate:'',note:'',year:2026});
+    PLANTINGS.push({id:'pl-b1',varietyId:'v-b',plotId:currentPlotId(),objId:bed1,place:'',qty:2,status:'growing',sowDate:'',sproutDate:'',pickDate:'',plantDate:'2026-05-02',harvestDate:'',note:'',year:2026});
+    PLANTINGS.push({id:'pl-a2',varietyId:'v-a',plotId:currentPlotId(),objId:bed1,place:'',qty:1,status:'harvested',sowDate:'',sproutDate:'',pickDate:'',plantDate:'2025-05-01',harvestDate:'',note:'',year:2025});
+    HARVEST.push({id:'h1',plantingId:'pl-a1',objId:bed1,varietyId:'v-a',date:'2026-06-10',kg:5,note:''});
+    HARVEST.push({id:'h2',plantingId:'pl-b1',objId:bed1,varietyId:'v-b',date:'2026-06-11',kg:7,note:''});
+    HARVEST.push({id:'h3',plantingId:'',objId:bed2,varietyId:'',date:'2026-06-12',kg:1,note:'Редис'});
+    HARVEST.push({id:'h4',plantingId:'pl-a2',objId:bed1,varietyId:'v-a',date:'2025-07-01',kg:2,note:''});
+    renderPlants(); renderProfile();
+    return JSON.stringify({bed1:bed1,bed2:bed2});
+  })()`));
+  const totals=Math.abs(w.eval('harvestTotal()')-15)<1e-9&&Math.abs(w.eval('harvestTotal(2026)')-13)<1e-9
+    &&w.eval('harvestKg()')==='15 кг'&&w.eval('harvestKg(2026)')==='13 кг'&&w.eval('harvestKg(2025)')==='2 кг'
+    &&Math.abs(w.eval("harvestForVariety(VARIETIES.find(v=>v.id==='v-a'))")-7)<1e-9
+    &&Math.abs(w.eval("harvestForVariety(VARIETIES.find(v=>v.id==='v-b'))")-7)<1e-9
+    &&Math.abs(w.eval('harvestForPlanting(PLANTINGS.find(p=>p.id==="pl-a1"))')-5)<1e-9
+    &&Math.abs(w.eval('harvestForObj(resolveObj('+JSON.stringify(setup.bed1)+'))')-14)<1e-9
+    &&Math.abs(w.eval('harvestForObj(resolveObj('+JSON.stringify(setup.bed2)+'))')-1)<1e-9;
+  const best=w.eval('bestHarvestCrop(2026)')==='🥒 Огурец тест'&&w.eval('bestHarvestCrop(2025)')==='🍅 Томат тест';
+  const cells=[...d.querySelectorAll('#seasonStats .stat')];
+  const head=d.getElementById('seasonStats').textContent;
+  const s0=cells[0]&&cells[0].querySelector('b').textContent;
+  const s1=cells[1]&&cells[1].querySelector('b').textContent;
+  const s2=cells[2]&&cells[2].querySelector('b').textContent;
+  const seasonOk=cells.length===3&&/Сезон в цифрах/.test(head)&&/2026/.test(head)&&/3 сбора/.test(head)
+    &&s0==='13 кг'&&s1==='2'&&/Огурец тест/.test(s2)
+    &&/собрано кг/.test(cells[0].textContent)&&/посадок/.test(cells[1].textContent)&&/лучшая культура/.test(cells[2].textContent);
+  const vaSum=d.querySelector('#plantList .pl-hvsum[data-vhv="v-a"]');
+  const vbSum=d.querySelector('#plantList .pl-hvsum[data-vhv="v-b"]');
+  const varDom=!!vaSum&&!!vbSum&&/7 кг/.test(vaSum.textContent)&&/7 кг/.test(vbSum.textContent);
+  const pfOk=d.getElementById('pfRec').textContent.includes('15 кг');
+  const ok=totals&&best&&seasonOk&&varDom&&pfOk;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({totals,best,seasonOk,s0,s1,s2,varDom,pfOk}).slice(0,260)};
+});
+t('45.11 D3: правка/удаление сбора с отменой, Escape, старые стор и бэкап без harvest',()=>{
+  const {w,d,$,click,tab,esc}=boot('?demo=1');
+  tab('plants');
+  const h0=w.eval('HARVEST.length');
+  const seedN=w.eval('SEED_DEMO.harvest.length');
+  click(d.querySelector('.vcard[data-vid="v-tom"] .pl-e[data-plid="pl-v-tom"] .hv-add'));
+  $('hvKg').value='4'; $('hvDate').value='2026-06-13'; $('hvNote').value='Сбор'; click('hvSave');
+  const rec=JSON.parse(w.eval('JSON.stringify(HARVEST[HARVEST.length-1])'));
+  const added=w.eval('HARVEST.length')===h0+1&&rec.kg===4&&/Сбор добавлен/.test($('toast').textContent);
+  w.eval("openSheet('o-bed3')");
+  const row=()=>d.querySelector('#shHarvest .hv-e[data-hvid="'+rec.id+'"]');
+  const rowShown=!!row()&&/4 кг/.test(row().textContent)&&/Сбор/.test(row().textContent);
+  click(row().querySelector('.hv-edit'));
+  const editPre=$('harvestModal').classList.contains('on')&&$('hvHead').textContent.includes('Изменить сбор')
+    &&$('hvKg').value==='4'&&$('hvDate').value==='2026-06-13'&&$('hvNote').value==='Сбор'&&$('hvDelete').style.display==='';
+  $('hvKg').value='4.5'; $('hvNote').value='Правка'; click('hvSave');
+  const rec2=JSON.parse(w.eval('JSON.stringify(HARVEST.find(h=>h.id==='+JSON.stringify(rec.id)+')||null)'));
+  const edited=!!rec2&&rec2.kg===4.5&&rec2.note==='Правка'&&w.eval('HARVEST.length')===h0+1
+    &&!$('harvestModal').classList.contains('on')&&$('sheet').classList.contains('on')
+    &&/4,5 кг/.test($('shHarvest').textContent)&&/Правка/.test($('shHarvest').textContent);
+  const totalBefore=w.eval('harvestTotal()');
+  click(row().querySelector('.hv-del'));
+  const deleted=w.eval('HARVEST.length')===h0&&!row()&&/Сбор удалён/.test($('toast').textContent)
+    &&Math.abs(w.eval('harvestTotal()')-(totalBefore-4.5))<1e-9;
+  click('toast');
+  const undone=w.eval('HARVEST.length')===h0+1&&!!row()&&/4,5 кг/.test(row().textContent)
+    &&Math.abs(w.eval('harvestTotal()')-totalBefore)<1e-9;
+  click(row().querySelector('.hv-edit')); esc();
+  const escClosed=!$('harvestModal').classList.contains('on')&&$('sheet').classList.contains('on');
+  click(row().querySelector('.hv-edit')); click('hvDelete');
+  const delModal=w.eval('HARVEST.length')===h0&&!$('harvestModal').classList.contains('on')
+    &&/Сбор удалён/.test($('toast').textContent);
+  click('toast');
+  const undo2=w.eval('HARVEST.length')===h0+1&&!!row();
+  const demoOld=JSON.stringify({v:2,tasks:[],entries:[],plants:[],plantings:[],plots:[{id:'lipki',name:'Дача «Липки»'}],s:{mode:'demo',obSeen:true}});
+  const bDemo=reloadWith(demoOld);
+  const demoSeed=bDemo.w.eval('HARVEST.length')===seedN&&seedN>0;
+  const mineOld=JSON.stringify({v:2,tasks:[],entries:[],plants:[],plantings:[],plots:[{id:'mine',name:'Мой участок'}],s:{mode:'mine',obSeen:true}});
+  const bMine=reloadWith(mineOld);
+  const mineEmpty=bMine.w.eval('HARVEST.length')===0&&bMine.w.eval('S.mode')==='mine';
+  w.eval("applyBackup({v:2,s:{mode:'mine'}})");
+  const backupMine=w.eval('HARVEST.length')===0;
+  w.eval("applyBackup({v:2,s:{mode:'demo'}})");
+  const backupDemo=w.eval('HARVEST.length')===seedN&&w.eval('S.mode')==='demo';
+  const ok=added&&rowShown&&editPre&&edited&&deleted&&undone&&escClosed&&delModal&&undo2&&demoSeed&&mineEmpty&&backupMine&&backupDemo;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({added,rowShown,editPre,edited,deleted,undone,escClosed,delModal,undo2,demoSeed,mineEmpty,backupMine,backupDemo}).slice(0,280)};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);
