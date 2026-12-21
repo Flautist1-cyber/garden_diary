@@ -458,7 +458,7 @@ await t('L39 К-11: «💾 Данные» — backupNote «не было» → �
   await p.click('#expBtn'); await p.waitForTimeout(400);
   const note1=await txt('#backupNote');
   const stamp=await p.evaluate(()=>{ try{ return JSON.parse(localStorage.getItem('gd_backup_v1')||'null'); }catch(e){ return null; } });
-  return (/не было/.test(note0)&&/сегодня/.test(note1)&&hasIcs&&hasMig&&stamp&&stamp.v===1&&stamp.at)
+  return (/не было/.test(note0)&&/сегодня/.test(note1)&&hasIcs&&hasMig&&stamp&&stamp.v===2&&stamp.at)
     ?1:'0='+note0+' 1='+note1+' ics='+hasIcs+' mig='+hasMig;});
 await shot('34_data_pane');
 await t('L40 C4: icalExport → blob .ics скачивается (garden_tasks.ics)',async()=>{

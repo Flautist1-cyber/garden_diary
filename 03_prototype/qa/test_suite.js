@@ -728,7 +728,7 @@ t('12.1 Store.save → localStorage, валидный JSON',()=>{
   const raw=w.localStorage.getItem('gd_state_v1');
   if(!raw) return {ok:0,got:'no key'};
   const d=JSON.parse(raw);
-  return (d.v===1&&d.tasks.length===14&&d.entries.length===4&&d.s.streak===6)?{ok:1}:{ok:0,got:[d.v,d.tasks&&d.tasks.length,d.entries&&d.entries.length]};
+  return (d.v===2&&d.tasks.length===14&&d.entries.length===4&&d.s.streak===6)?{ok:1}:{ok:0,got:[d.v,d.tasks&&d.tasks.length,d.entries&&d.entries.length]};
 });
 t('12.2 Store.load восстанавливает состояние в новой сессии',()=>{
   /* сессия 1: закрываем t-home-2, добавляем streak */
@@ -794,7 +794,7 @@ t('12.5 Модалка записи: сохранение → новая зап�
 });
 t('12.6 applyBackup: восстановление из бэкапа',()=>{
   const {d,w}=boot('');
-  w.eval("applyBackup({tasks:[{id:'b1',title:'Задача из бэкапа',sub:'сегодня',done:false,where:'home',day:13,month:5,year:2026,status:'новая'}],entries:[{when:'13 июня · Теплица',text:'Бэкап',tags:['запись'],photos:[],month:5,year:2026}],s:{streak:1}})");
+  w.eval("applyBackup({v:2,tasks:[{id:'b1',title:'Задача из бэкапа',sub:'сегодня',done:false,where:'home',day:13,month:5,year:2026,status:'новая'}],entries:[{when:'13 июня · Теплица',text:'Бэкап',tags:['запись'],photos:[],month:5,year:2026}],s:{streak:1}})");
   return (w.eval('TASKS.length')===1&&d.getElementById('todayTasks').textContent.includes('бэкапа')
     &&d.getElementById('petName').textContent==='Зерно')?{ok:1}:{ok:0,got:[w.eval('TASKS.length'),d.getElementById('petName').textContent]};
 });
@@ -2507,7 +2507,7 @@ t('36.18 Имя, описание, обложка и размер участка
 });
 t('36.19 applyBackup возвращает план, единицы и параметры участка',()=>{
   const {w}=boot('');
-  w.eval("applyBackup({s:{units:'ft'},plans:{lipki:{size:{w:10,h:8},objs:[]}},plots:[{id:'lipki',area:'1 сотка',desc:'из бэкапа',size:{w:10,h:8}}]})");
+  w.eval("applyBackup({v:2,s:{units:'ft'},plans:{lipki:{size:{w:10,h:8},objs:[]}},plots:[{id:'lipki',area:'1 сотка',desc:'из бэкапа',size:{w:10,h:8}}]})");
   const u=w.eval('S.units'), size=w.eval("planOf().size.w+'|'+planOf().size.h");
   const desc=w.eval('PLOTS[0].desc'), area=w.eval('PLOTS[0].area');
   const on=w.eval("document.querySelector('#unitRow button[data-unit=\"ft\"]').classList.contains('on')");
@@ -3696,7 +3696,7 @@ t('44.16 К-11: backupStamp/backupMark/backupNote — «не было» → «с
   const today=/сегодня/.test(note1);
   const key=w.localStorage.getItem('gd_backup_v1');
   const stamp1=w.eval('backupStamp()');
-  const v=(key?/"v":1/.test(key):false)&&(stamp1&&stamp1.v===1&&stamp1.at);
+  const v=(key?/"v":2/.test(key):false)&&(stamp1&&stamp1.v===2&&stamp1.at);
   return (zero&&today&&v&&stamp0===null)?{ok:1}:{ok:0,got:'0='+note0+' 1='+note1+' stamp0='+JSON.stringify(stamp0)+' v='+v};
 });
 t('44.17 C3: подписи плана ≥9.5px (нет font-size 8/8.5 в renderPlan)',()=>{
@@ -4096,6 +4096,71 @@ t('44.51 D3: тексты-правницы на месте',()=>{
   if(!/Разобрать кладовую/.test(html)) bad.push('кладовая');
   if(!/например, 20/.test(html)) bad.push('плейсхолдер20');
   return bad.length?{ok:0,got:bad.join(',')}:({ok:1});
+});
+
+t('44.52 C7: SCHEMA_V=2 — один источник для Store.data, сохранения, экспорта и apiToProto',()=>{
+  const {w}=boot('?demo=1');
+  let text=null;
+  w.Blob=function(parts){ text=String((parts&&parts[0])||''); };
+  w.eval("document.getElementById('expBtn').dispatchEvent(new Event('click'))");
+  let p=null; try{ p=JSON.parse(text); }catch(e){}
+  w.eval('Store.save()');
+  const saved=JSON.parse(w.localStorage.getItem('gd_state_v1')||'null');
+  const api=w.eval("apiToProto({tasks:[],entries:[]}).v");
+  const ok=w.eval('SCHEMA_V')===2&&saved&&saved.v===2&&p&&p.v===2&&p.schema===2&&p.app==='dnevnik-saovoda'&&api===2;
+  return ok?{ok:1}:{ok:0,got:[w.eval('SCHEMA_V'),saved&&saved.v,p&&p.v,p&&p.schema,api].join('|')};
+});
+t('44.53 C7: Store.load принимает v1, вызывает migrateState и кладёт копию в gd_state_v1_backup',()=>{
+  const v1={v:1,tasks:[],entries:[{when:'13 июня · Грядка № 3',text:'Старая запись',tags:[],photos:[],month:5,year:2026}],s:{obSeen:true,streak:2,mode:'demo'}};
+  const raw=JSON.stringify(v1);
+  const b=reloadWith(raw);
+  const w=b.w;
+  const e=JSON.parse(w.eval('JSON.stringify(ENTRIES[0])'));
+  const backup=JSON.parse(w.localStorage.getItem('gd_state_v1_backup')||'null');
+  const ok=e&&e.date==='2026-06-13'&&e.day===13&&e.placeId==='o-bed3'&&e.plotId==='lipki'&&e.varietyId===''
+    &&backup&&backup.v===1&&backup.entries&&backup.entries.length===1&&w.eval('TASKS.length')===0&&w.eval('S.streak')===2;
+  return ok?{ok:1}:{ok:0,got:'e='+JSON.stringify(e)+' backup='+(backup&&backup.v)+' tasks='+w.eval('TASKS.length')};
+});
+t('44.54 C7: битый gd_state_v1 не затирает сад — тост, сырьё сохранено в бэкап',()=>{
+  const raw='{битый json';
+  const b=reloadWith(raw);
+  const w=b.w;
+  const r=w.eval('Store.load()');
+  const toastTxt=b.d.getElementById('toast').textContent;
+  const sameRaw=w.localStorage.getItem('gd_state_v1')===raw;
+  const backupSame=w.localStorage.getItem('gd_state_v1_backup')===raw;
+  const ok=r===false&&sameRaw&&backupSame&&w.eval('TASKS.length')===14&&w.eval('ENTRIES.length')===4
+    &&/повреждено|не распознано/.test(toastTxt);
+  return ok?{ok:1}:{ok:0,got:'r='+r+' toast='+toastTxt+' raw='+sameRaw+' backup='+backupSame+' tasks='+w.eval('TASKS.length')};
+});
+t('44.55 C7: applyBackup отклоняет мусор «not-diary», сад/режим не меняются; старый schema:2 принят',()=>{
+  const {w}=boot('?demo=1');
+  const before=w.eval('TASKS.length+"/"+ENTRIES.length+"/"+PLOTS.length+"/"+S.mode');
+  const tryOne=js=>{ try{ w.eval('applyBackup('+js+')'); return 'ok'; }catch(e){ return e.message; } };
+  const r=[tryOne('null'),tryOne('"строка"'),tryOne('{foo:1}'),tryOne('{v:3,tasks:[]}'),
+    tryOne('{v:2,tasks:"x"}'),tryOne('{v:2,tasks:[1]}'),tryOne('{v:2,s:[]}'),tryOne('{v:2,s:{mode:"boss"}}')].join(',');
+  const allRejected=r==='not-diary,not-diary,not-diary,not-diary,not-diary,not-diary,not-diary,not-diary';
+  const after=w.eval('TASKS.length+"/"+ENTRIES.length+"/"+PLOTS.length+"/"+S.mode');
+  w.eval('applyBackup({v:2,s:{streak:4}})');
+  const stayMode=w.eval('S.mode')==='demo'&&w.eval('S.streak')===4;
+  let legacy='';
+  try{ w.eval('applyBackup({app:"dnevnik-saovoda",schema:2,s:{streak:5}})'); legacy=w.eval('S.streak')+'/'+w.eval('S.mode'); }
+  catch(e){ legacy='err:'+e.message; }
+  const ok=allRejected&&before===after&&stayMode&&legacy==='5/demo';
+  return ok?{ok:1}:{ok:0,got:'r='+r+' before='+before+' after='+after+' stay='+stayMode+' legacy='+legacy};
+});
+t('44.56 C7: экспорт v2/schema:2 + штамп бэкапа v2; собственный экспорт принимается',()=>{
+  const {w}=boot('?demo=1');
+  let text=null;
+  w.Blob=function(parts){ text=String((parts&&parts[0])||''); };
+  w.eval("document.getElementById('expBtn').dispatchEvent(new Event('click'))");
+  let p=null; try{ p=JSON.parse(text); }catch(e){}
+  const stamp=JSON.parse(w.localStorage.getItem('gd_backup_v1')||'null');
+  let accepted=false;
+  try{ w.eval('applyBackup('+text+')'); accepted=true; }catch(e){ accepted=false; }
+  const ok=p&&p.v===2&&p.schema===2&&stamp&&stamp.v===2&&!!stamp.at&&accepted
+    &&w.eval('TASKS.length')===14&&w.eval('ENTRIES.length')===4;
+  return ok?{ok:1}:{ok:0,got:'p='+(p&&p.v)+'/'+(p&&p.schema)+' stamp='+(stamp&&stamp.v)+' acc='+accepted+' t='+w.eval('TASKS.length')};
 });
 
 console.log('\n================ ИТОГ ================');

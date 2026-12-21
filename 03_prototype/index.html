@@ -1864,9 +1864,10 @@ function demoBanner(){
   const al=document.querySelector('#s-home .alert');
   if(al) al.style.display=(S.mode==='demo')?'':'none';
 }
-/* --- К-11: страховка бэкапа (SCHEMA_V + последний бэкап) --- */
-const SCHEMA_V=1;
+/* --- К-11/C7: страховка бэкапа (SCHEMA_V — один источник для Store.data) --- */
+const SCHEMA_V=2;
 const BACKUP_KEY='gd_backup_v1';
+const STATE_BACKUP_KEY='gd_state_v1_backup';
 function backupStamp(){ try{ return JSON.parse(localStorage.getItem(BACKUP_KEY)||'null'); }catch(e){ return null; } }
 function backupMark(){ try{ localStorage.setItem(BACKUP_KEY,JSON.stringify({v:SCHEMA_V,at:new Date().toISOString()})); }catch(e){} }
 function renderBackupNote(){
@@ -2090,7 +2091,7 @@ $('installBtn').addEventListener('click',()=>{
 });
 /* экспорт */
 $('expBtn').addEventListener('click',()=>{
-  const payload={ app:'dnevnik-saovoda', schema:2, version:1, exported:new Date().toISOString(),
+  const payload={ app:'dnevnik-saovoda', v:SCHEMA_V, schema:SCHEMA_V, exported:new Date().toISOString(),
     plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden',desc:p.desc||'',cover:p.cover||'',size:p.size||null})),
     plans:S.plans,
     tasks:TASKS.map(t=>({id:t.id,title:t.title,sub:t.sub,done:t.done,where:t.where,place:t.place,day:t.day,month:t.month,year:t.year,status:t.status})),
@@ -4988,7 +4989,7 @@ const Store={
   _t:null,
   _warned:false,
   data(){
-    return {v:1,
+    return {v:SCHEMA_V,
       tasks:TASKS.map(t=>({id:t.id,title:t.title,sub:t.sub,done:t.done,where:t.where,place:t.place,day:t.day,month:t.month,year:t.year,status:t.status})),
       entries:ENTRIES,
       plants:VARIETIES,
@@ -5024,9 +5025,20 @@ const Store={
   load(){
     let raw=null;
     try{ raw=lsGet(); }catch(e){ return false; }
+    if(!raw) return false;
     let d=null;
-    try{ d=JSON.parse(raw||'null'); }catch(e){ return false; }
-    if(!d||d.v!==1) return false;
+    try{ d=JSON.parse(raw); }catch(e){
+      copyStateBackup(raw,false);
+      toast('⚠️ Сохранение повреждено\nданные не тронуты');
+      return false;
+    }
+    /* C7: принимаем v1 (мигрирует migrateState) и v2; мусор не затирает сад */
+    if(!d||typeof d!=='object'||Array.isArray(d)||(d.v!==1&&d.v!==2)){
+      copyStateBackup(raw,false);
+      toast('⚠️ Сохранение не распознано\nданные не тронуты');
+      return false;
+    }
+    if(d.v===1) copyStateBackup(raw,true);
     /* пустой массив — тоже состояние (пустой «свой сад»), а не «оставить сиды» */
     if(Array.isArray(d.tasks)){
       TASKS.length=0;
@@ -5055,6 +5067,7 @@ const Store={
     S.plans=sanitizePlans(d.plans||{});
     S.layout=sanitizeLayout(S.layout);
     S.layEdit=false;
+    migrateState();
     return true;
   },
   /* немедленный сброс отложенного save() — при закрытии модалок/онбординга
@@ -5075,6 +5088,13 @@ function save(){
    ловим на границе, приложение без персистентности всё равно работает */
 function lsGet(){ try{ return localStorage.getItem(Store.KEY); }catch(e){ return null; } }
 function lsSet(v){ try{ localStorage.setItem(Store.KEY,v); return true; }catch(e){ return false; } }
+/* C7: перед миграцией v1 кладём копию старого состояния; битое сырьё
+   не затирает уже существующую хорошую копию */
+function copyStateBackup(raw,force){
+  try{
+    if(force||!localStorage.getItem(STATE_BACKUP_KEY)) localStorage.setItem(STATE_BACKUP_KEY,raw);
+  }catch(e){}
+}
 
 /* ---------- дневник: селект месяцев ---------- */
 function renderJMonths(){
@@ -5852,8 +5872,31 @@ document.addEventListener('keydown',e=>{
 });
 
 /* ---------- импорт бэкапа ---------- */
+/* C7: до применения проверяем версию, массивы и типы. Старый экспорт без
+   v (schema:1/2) принимаем, мусор — понятная ошибка «файл не от дневника». */
+function backupVersion(d){
+  if(!d||typeof d!=='object'||Array.isArray(d)) return 0;
+  if(d.v===1||d.v===2) return d.v;
+  if(d.schema===1||d.schema===2) return d.schema;
+  return 0;
+}
+function validateBackup(d){
+  const v=backupVersion(d);
+  if(!v) throw new Error('not-diary');
+  ['tasks','entries','plants','plots'].forEach(k=>{
+    if(d[k]!==undefined&&(!Array.isArray(d[k])||d[k].some(x=>!x||typeof x!=='object'||Array.isArray(x)))) throw new Error('not-diary');
+  });
+  ['s','plans','plan','rotation','profile'].forEach(k=>{
+    if(d[k]!==undefined&&(!d[k]||typeof d[k]!=='object'||Array.isArray(d[k]))) throw new Error('not-diary');
+  });
+  if(d.s&&d.s.mode!==undefined&&d.s.mode!=='demo'&&d.s.mode!=='mine') throw new Error('not-diary');
+  const diary=Array.isArray(d.tasks)||Array.isArray(d.entries)||Array.isArray(d.plants)||Array.isArray(d.plots)
+    ||(d.s&&typeof d.s==='object')||(d.plans&&typeof d.plans==='object')||(d.plan&&typeof d.plan==='object');
+  if(!diary) throw new Error('not-diary');
+  return v;
+}
 function applyBackup(d){
-  if(!d||typeof d!=='object') throw new Error('bad');
+  validateBackup(d);
   if(Array.isArray(d.tasks)&&d.tasks.length){
     TASKS.length=0;
     d.tasks.forEach(t=>{ t._sub0=t.sub; TASKS.push(t); });
@@ -5861,7 +5904,6 @@ function applyBackup(d){
   if(Array.isArray(d.entries)&&d.entries.length){
     ENTRIES.length=0;
     d.entries.forEach(en=>ENTRIES.push(en));
-    parseEntryMonths();
   }
   const s=d.s||{};
   if(s.plot!==undefined)S.plot=s.plot;
@@ -5883,6 +5925,8 @@ function applyBackup(d){
   if(d.plan&&typeof d.plan==='object') S.plan2027=d.plan;
   else if(d.rotation&&typeof d.rotation==='object') S.plan2027=d.rotation;   /* сторы после переименования */
   if(d.profile&&typeof d.profile==='object') S.profile={...(S.profile||{}),name:String(d.profile.name||'')};
+  /* миграция — после планов/участков, чтобы placeId искался в новых данных */
+  parseEntryMonths(); migrateState();
   syncToday(); demoBanner();
   S.filter='all'; S.jMonth='all'; S.jq='';
   if($('jSearch')) $('jSearch').value='';
@@ -5901,7 +5945,11 @@ $('impFile').addEventListener('change',e=>{
     try{
       applyBackup(JSON.parse(fr.result));
       toast('📥 Бэкап загружен\n'+TASKS.length+' задач · '+ENTRIES.length+' записей');
-    }catch(err){ toast('⚠️ Не удалось разобрать файл\nнужен JSON из «⬇️ Скачать копию»'); }
+    }catch(err){
+      toast(err&&err.message==='not-diary'
+        ?'⚠️ Файл не от дневника\nнужен JSON из «⬇️ Скачать копию»'
+        :'⚠️ Не удалось разобрать файл\nнужен JSON из «⬇️ Скачать копию»');
+    }
   };
   fr.onerror=()=>toast('⚠️ Файл не читается');
   fr.readAsText(f);
@@ -5973,7 +6021,7 @@ function apiToProto(api){
     return {when:day+' '+MONru[m]+' · '+place, text:e.body||e.text||'',
       tags:e.tags||[], photos:e.photos||[], month:m, year:y};
   });
-  return {v:1, tasks:tasks, entries:entries,
+  return {v:SCHEMA_V, tasks:tasks, entries:entries,
     s:{plot:0,filter:'all',jMonth:'all',streak:6,frozen:false,obSeen:true}};
 }
 
