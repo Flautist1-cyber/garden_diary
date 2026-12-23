@@ -5152,6 +5152,22 @@ t('51.3 K-15: UI — все карточки рендерят .kcal, загол�
   return (n===10&&c===10&&/Календарь ·/.test(head))?{ok:1}:{ok:0,got:n+'/'+c+' '+head};
 });
 
+
+t('52.1 K-12: bedCells 1.2×1.2 м → 3+3 линии (шаг 0.3 м)',()=>{
+  const {w}=boot('?demo=1');
+  const n=w.eval("bedCells({kind:'bed',x:0,y:0,w:1.2,h:1.2,rot:0}).match(/<line/g).length");
+  const other=w.eval("bedCells({kind:'green',x:0,y:0,w:1.2,h:1.2,rot:0}).length");
+  const rot=w.eval("bedCells({kind:'bed',x:0,y:0,w:1.2,h:1.2,rot:90}).length");
+  return (n===6&&other===0&&rot===0)?{ok:1}:{ok:0,got:n+'/'+other+'/'+rot};
+});
+t('52.2 K-12: renderPlan рисует .bedcells в грядках, не в теплице',()=>{
+  const {d,w}=boot('?demo=1');
+  w.eval("setTab('plot'); renderPlan();");
+  const inBed=d.querySelector('.plobj[data-oid="o-bed1"] .bedcells')!==null;
+  const inGreen=d.querySelectorAll('.plobj .bedcells').length>=1;
+  return (inBed&&inGreen)?{ok:1}:{ok:0,got:'bed='+inBed+' any='+inGreen};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);

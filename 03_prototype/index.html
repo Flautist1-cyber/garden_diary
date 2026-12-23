@@ -5310,6 +5310,15 @@ function fmtU(v){
 function fmtU2(v){ const u=unitOf(); return u==='sm'?Math.round(v*100)+' см²':fmt2(v)+' м²'; }
 function fmtUSize(w,h){ return fmtU(w)+' × '+fmtU(h); }   /* пара «6 м × 2,5 м» */
 /* одна запись плана → <g class="plobj"> с фигурой и подписями */
+function bedCells(o){
+  /* K-12: сетка ячеек 30x30 см внутри грядки (точки посадки) */
+  if(o.kind!=='bed'||(+o.rot||0)) return '';
+  const X=o.x*PSCALE, Y=o.y*PSCALE, W=o.w*PSCALE, H=o.h*PSCALE, step=0.3*PSCALE;
+  let g='<g class="bedcells" pointer-events="none">';
+  for(let x=step;x<W-0.5;x+=step) g+='<line x1="'+(X+x).toFixed(1)+'" y1="'+Y.toFixed(1)+'" x2="'+(X+x).toFixed(1)+'" y2="'+(Y+H).toFixed(1)+'" stroke="#7a9a6d" stroke-width="0.7" stroke-dasharray="2 3" opacity="0.65"/>';
+  for(let y=step;y<H-0.5;y+=step) g+='<line x1="'+X.toFixed(1)+'" y1="'+(Y+y).toFixed(1)+'" x2="'+(X+W).toFixed(1)+'" y2="'+(Y+y).toFixed(1)+'" stroke="#7a9a6d" stroke-width="0.7" stroke-dasharray="2 3" opacity="0.65"/>';
+  return g+'</g>';
+}
 function objSvg(pl,o){
   const k=OBJ_KINDS[o.kind]||OBJ_KINDS.bed;
   const X=o.x*PSCALE, Y=o.y*PSCALE, W=o.w*PSCALE, H=o.h*PSCALE;
@@ -5334,7 +5343,7 @@ function objSvg(pl,o){
     else if(!k.solid) txt+='<text x="'+(X+7).toFixed(1)+'" y="'+(Y+29).toFixed(1)+'" font-size="10" fill="#8a8571">'+sizeTxt+'</text>';
     else txt+='<text x="'+(X+7).toFixed(1)+'" y="'+(Y+H-6).toFixed(1)+'" font-size="9.5" fill="#8a9484">'+sizeTxt+'</text>';
   }
-  const inner=(rot?'<g transform="rotate('+rot+' '+cx.toFixed(1)+' '+cy.toFixed(1)+')">':'')+body+txt+(rot?'</g>':'');
+  const inner=(rot?'<g transform="rotate('+rot+' '+cx.toFixed(1)+' '+cy.toFixed(1)+')">':'')+body+bedCells(o)+txt+(rot?'</g>':'');
   const label=(o.name||k.t)+' · '+sizeTxt+(o.bkey?' · открыть карточку':'');
   return '<g class="plobj'+(o.bkey?' bedrect':'')+'" data-obj="'+pEsc(o.id)+'" data-oid="'+pEsc(o.id)+'"'
     +(o.bkey?' data-bedkey="'+pEsc(o.bkey)+'" data-bed="'+pEsc(o.name||k.t)+'"':'')
