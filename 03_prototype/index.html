@@ -956,6 +956,7 @@ window.__gdErrs=[];
         </div>
       </div>
       <button class="expbtn" id="printBtn" title="Печать листа «Сезон»" aria-label="Печать листа «Сезон»" style="position:static">🖨️</button>
+      <button class="expbtn" id="shareBtn" title="Поделиться садом по ссылке" aria-label="Поделиться садом по ссылке" style="position:static">🔗</button>
       <button class="expbtn" id="gSearchBtn" title="Поиск по всему саду" aria-label="Поиск по всему саду" style="position:static">🔍</button>
       <button class="expbtn" id="installBtn" title="Установить приложение" aria-label="Установить приложение" style="position:static">📲</button>
       <button class="expbtn" id="syncBtn" title="Синхронизация с сервером" aria-label="Синхронизация с сервером" style="position:static;display:none">☁️</button>
@@ -7376,6 +7377,22 @@ window.GDCAT={CAT,CAT_BOX,CAT_FLOW,CAT_LINES,catSpeak,catSet,catInit,catStep,cat
 (function(){ const dq=new URLSearchParams(location.search).get('date');
   if(dq&&/^\d{4}-\d{2}-\d{2}$/.test(dq)) window.__GD_NOW=dq+'T12:00:00'; })();
 const restored=Store.load();
+/* K-21: сад по ссылке — всё состояние в base64url-хэше #g= */
+function gardenShareEncode(){ return btoa(unescape(encodeURIComponent(JSON.stringify(Store.data())))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,''); }
+function gardenShareDecode(s){ try{ const b=String(s).replace(/-/g,'+').replace(/_/g,'/'); return JSON.parse(decodeURIComponent(escape(atob(b)))); }catch(e){ return null; } }
+function gardenShareUrl(){ return location.href.split('#')[0]+'#g='+gardenShareEncode(); }
+function applyGardenShare(){
+  let h=''; try{ h=location.hash||''; }catch(e){}
+  if(h.indexOf('#g=')!==0) return false;
+  const d=gardenShareDecode(h.slice(3));
+  if(!d||!validateBackup(d)) return false;
+  try{ lsSet(JSON.stringify(d)); Store.load(); refreshAll(); toast('🔗 Сад из ссылки загружен'); history.replaceState(null,'',location.pathname+location.search); return true; }catch(e){ return false; }
+}
+$('shareBtn').addEventListener('click',()=>{
+  const url=gardenShareUrl();
+  if(navigator.clipboard&&navigator.clipboard.writeText) navigator.clipboard.writeText(url).then(()=>toast('🔗 Ссылка на сад скопирована')).catch(()=>prompt('Ссылка на сад:',url));
+  else prompt('Ссылка на сад:',url);
+});
 /* --- C0: режим данных. ?demo=1 → демо принудительно (QA/скриншоты);
    ?mine=1 → свой сад; восстановленный стор → TODAY по сохранённому режиму;
    первый запуск → modeAsk, выбор на шаге 0 онбординга --- */
@@ -7383,7 +7400,7 @@ if(new URLSearchParams(location.search).get('demo')==='1') demoStart();
 else if(new URLSearchParams(location.search).get('mine')==='1') mineStart();
 else if(restored){ if(S.mode!=='mine') S.mode='demo'; syncToday(); }
 else S.modeAsk=true;
-demoBanner(); renderBackupNote(); fetchWeather();
+demoBanner(); renderBackupNote(); fetchWeather(); applyGardenShare();
 if(S.avatar) applyAvatar();   /* 📷 аватар: своё фото после загрузки Store */
 if(S.units) renderUnits();   /* 📏 шаг 3.6: после load() — подсветить сохранённые единицы */
 const consentOk=consentLoad();

@@ -5301,6 +5301,27 @@ t('57.4 K-20: renderMoon — карточка для выбранного дня
   return (h.includes('Луна ·')&&h.includes('дн.'))?{ok:1}:{ok:0,got:h.slice(0,120)};
 });
 
+t('58.1 K-21: gardenShareEncode/Decode — round-trip с кириллицей',()=>{
+  const {w}=boot('?demo=1');
+  const r=w.eval("JSON.stringify([gardenShareDecode(gardenShareEncode()).v, gardenShareDecode(gardenShareEncode()).tasks.length, gardenShareDecode('@@@')])");
+  return JSON.parse(r)[0]===2 && JSON.parse(r)[1]>0 && JSON.parse(r)[2]===null ? {ok:1} : {ok:0,got:r};
+});
+t('58.2 K-21: gardenShareUrl — хэш #g= без + и /',()=>{
+  const {w}=boot('?demo=1');
+  const u=w.eval('gardenShareUrl()');
+  return u.includes('#g=') && !u.split('#g=')[1].includes('+') && !u.split('#g=')[1].includes('/') ? {ok:1} : {ok:0,got:u.slice(0,80)};
+});
+t('58.3 K-21: applyGardenShare — загружает сад из #g=',()=>{
+  const {w}=boot('?demo=1');
+  const before=w.eval('TASKS.length');
+  w.eval("location.hash='#g='+gardenShareEncode(); applyGardenShare();");
+  return w.eval('TASKS.length')===before && w.eval('location.hash')==='' ? {ok:1} : {ok:0,got:'hash='+w.eval('location.hash')};
+});
+t('58.4 K-21: кнопка 🔗 #shareBtn в шапке',()=>{
+  const {d}=boot('?demo=1');
+  return !!d.getElementById('shareBtn') ? {ok:1} : {ok:0,got:'no shareBtn'};
+});
+
 (async()=>{ await Promise.all(pending);
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
