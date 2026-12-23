@@ -5280,7 +5280,7 @@ t('56.6 K-19: fetchWeather — stub fetch, парсит Open-Meteo',async ()=>{
 
 t('57.1 K-20: moonAge — опорное новолуние ≈ 0, диапазон [0, 29.53)',()=>{
   const {w}=boot('?demo=1');
-  const r=w.eval("JSON.stringify([Math.abs(moonAge(new Date(2000,0,6,18,14)))<0.01, moonAge(new Date(2026,5,13))>=0 && moonAge(new Date(2026,5,13))<29.53058867])");
+  const r=w.eval("JSON.stringify([Math.abs(moonAge(new Date(Date.UTC(2000,0,6,18,14))))<0.01, moonAge(new Date(2026,5,13))>=0 && moonAge(new Date(2026,5,13))<29.53058867])");
   return r==='[true,true]'?{ok:1}:{ok:0,got:r};
 });
 t('57.2 K-20: moonPhase — имя/совет для всех фаз',()=>{
