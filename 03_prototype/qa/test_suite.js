@@ -1532,16 +1532,16 @@ t('26.1 Под-секции «Мои растения» и «База знани
   const segs=d.querySelectorAll('#plantSecs .kseg');
   return segs.length===2&&segs[0].classList.contains('on')?{ok:1}:{ok:0,got:'segs='+segs.length};
 });
-t('26.2 «База знаний» прячет список и показывает 6 карточек',()=>{
+t('26.2 «База знаний» прячет список и показывает 10 карточек',()=>{
   const {d,$}=knowBoot();
   const cards=$('knowList').querySelectorAll('.kcard').length;
   const hidden=$('plantList').style.display==='none' && $('knowList').style.display==='';
-  return (cards===6&&hidden)?{ok:1}:{ok:0,got:'карточек='+cards+' скрыт='+hidden};
+  return (cards===10&&hidden)?{ok:1}:{ok:0,got:'карточек='+cards+' скрыт='+hidden};
 });
 t('26.3 Первая карточка раскрыта, внутри 4 блока',()=>{
   const {d,$}=knowBoot();
   const first=$('knowList').querySelector('.kcard');
-  return (first.classList.contains('open') && first.querySelectorAll('.krow').length===4
+  return (first.classList.contains('open') && first.querySelectorAll('.kbody > .krow').length===4
     && /Томат/.test(first.textContent))?{ok:1}:{ok:0,got:'open='+first.classList.contains('open')};
 });
 t('26.4 Тап по заголовку сворачивает карточку',()=>{
@@ -1561,7 +1561,7 @@ t('26.5 Поиск ищет по тексту блоков, а не только
   const multi=$('knowList').querySelectorAll('.kcard').length;
   w.eval("S.plantQ=''; renderKnow('');");
   const all=$('knowList').querySelectorAll('.kcard').length;
-  return (hit&&multi>=3&&all===6)?{ok:1}:{ok:0,got:'точное='+cards.length+' по подкормке='+multi+' всего='+all};
+  return (hit&&multi>=3&&all===10)?{ok:1}:{ok:0,got:'точное='+cards.length+' по подкормке='+multi+' всего='+all};
 });
 t('26.6 Возврат в «Мои растения» возвращает список',()=>{
   const {d,$}=knowBoot();
@@ -5067,7 +5067,7 @@ t('48.1 globalSearch: «томат» — записи, задачи, сорт и
 t('48.2 globalSearch: 1 символ — пусто; «фитофтора» — только база',()=>{
   const {w}=boot();
   const a=w.eval("globalSearch('т')"), b=w.eval("globalSearch('фитофтора')");
-  return (a.entries.length===0&&b.know.length===1&&b.entries.length===0)?{ok:1}:{ok:0,got:JSON.stringify([a,b])};
+  return (a.entries.length===0&&b.know.length===2&&b.entries.length===0)?{ok:1}:{ok:0,got:JSON.stringify([a,b])};
 });
 t('48.3 globalSearch: «грядка» находит объекты, «полив» — задачи',()=>{
   const {w}=boot();
@@ -5129,6 +5129,27 @@ t('50.3 UI: #printSheet и кнопка 🖨, @media print скрывает UI',
   const {d,w}=boot();
   const css=w.eval("(()=>{for(const sh of document.styleSheets){try{for(const r of sh.cssRules){if(r.cssText&&r.cssText.includes('@media print'))return r.cssText;}}catch(e){}}return '';})()");
   return (!!d.getElementById('printSheet')&&!!d.getElementById('printBtn')&&css.includes('.printSheet')&&css.includes('display: block'))?{ok:1}:{ok:0,got:css.slice(0,60)};
+});
+
+
+t('51.1 K-15: все 10 карточек базы имеют cal',()=>{
+  const {w}=boot('?demo=1');
+  const r=w.eval("KNOW.map(k=>k.id+':'+(k.cal?k.cal.length:0)).join(',')");
+  return /tom:7,cuc:6,cab:5,str:5,herb:12,pot:6,car:6,pep:8,onion:7,indo:7/.test(r)?{ok:1}:{ok:0,got:r};
+});
+t('51.2 K-15: knowCal сдвигает месяцы по региону (south +1, north -1)',()=>{
+  const {w}=boot('?demo=1');
+  w.eval("S.region='south'"); const s=w.eval("JSON.stringify(knowCal(KNOW.find(k=>k.id==='pep')).map(c=>c.m))");
+  w.eval("S.region='north'"); const n=w.eval("JSON.stringify(knowCal(KNOW.find(k=>k.id==='pep')).map(c=>c.m))");
+  w.eval("S.region='mid'"); const m=w.eval("JSON.stringify(knowCal(KNOW.find(k=>k.id==='pep')).map(c=>c.m))");
+  return (m==='[1,2,3,4,5,6,7,8]'&&s==='[2,3,4,5,6,7,8,9]'&&n==='[0,1,2,3,4,5,6,7]')?{ok:1}:{ok:0,got:m+'|'+s+'|'+n};
+});
+t('51.3 K-15: UI — все карточки рендерят .kcal, заголовок с регионом',()=>{
+  const {d,w}=boot('?demo=1');
+  w.eval("setTab('plants'); setPlantSec('know'); renderKnow('');");
+  const n=d.querySelectorAll('.kcard').length, c=d.querySelectorAll('.kcal').length;
+  const head=d.querySelector('.kcal b')?d.querySelector('.kcal b').textContent:'';
+  return (n===10&&c===10&&/Календарь ·/.test(head))?{ok:1}:{ok:0,got:n+'/'+c+' '+head};
 });
 
 console.log('\n================ ИТОГ ================');
