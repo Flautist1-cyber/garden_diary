@@ -5,11 +5,12 @@ const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 
 /* счётчики и результаты прогона; секции помечены комментариями «=== N. … ===» */
 let PASS=0,FAIL=0,WARN=0; const results=[];
+const pending=[];
+function record(name,r){ if(r===true||r===undefined||(r&&r.ok)){PASS++;results.push(['✅',name,'']);} else if(r&&r.warn){WARN++;results.push(['⚠️',name,r.warn]);} else {FAIL++;results.push(['❌',name,typeof r==='string'?r:JSON.stringify(r)]);} }
 function t(name,fn){
   try{ const r=fn();
-    if(r===true||r===undefined||(r&&r.ok)){PASS++;results.push(['✅',name,'']);}
-    else if(r&&r.warn){WARN++;results.push(['⚠️',name,r.warn]);}
-    else {FAIL++;results.push(['❌',name,typeof r==='string'?r:JSON.stringify(r)]);}
+    if(r&&typeof r.then==='function') pending.push(r.then(rr=>record(name,rr)).catch(e=>{FAIL++;results.push(['❌',name,'THROW async: '+e.message]);}));
+    else record(name,r);
   }catch(e){FAIL++;results.push(['❌',name,'THROW: '+e.message]);}
 }
 const has=(s,sub)=>s&&s.includes(sub)?{ok:1}:{ok:0,got:String(s).slice(0,110),sub};
@@ -5243,9 +5244,44 @@ t('55.4 K-11: renderSeeds — бейдж «просрочатся через 17 
   return (html.includes('просрочатся через 17 дн.')&&html.includes('seed-exp'))?{ok:1}:{ok:0,got:html.slice(0,120)};
 });
 
+t('56.1 K-19: wxEmoji — WMO-коды',()=>{
+  const {w}=boot('?demo=1');
+  const r=w.eval("JSON.stringify([wxEmoji(0),wxEmoji(2),wxEmoji(3),wxEmoji(51),wxEmoji(61),wxEmoji(71),wxEmoji(80),wxEmoji(95)])");
+  return r==='["☀️","🌤","☁️","🌧","🌧","🌨","🌦","⛈"]'?{ok:1}:{ok:0,got:r};
+});
+t('56.2 K-19: wxFrostDays — только первые 3 дня, минимум < 0',()=>{
+  const {w}=boot('?demo=1');
+  const r=w.eval("JSON.stringify([wxFrostDays({temperature_2m_min:[2,-1,0,-5]}),wxFrostDays({temperature_2m_min:[3,4,5]}),wxFrostDays({}),wxFrostDays(null)])");
+  return r==='[1,0,0,0]'?{ok:1}:{ok:0,got:r};
+});
+t('56.3 K-19: WX_COORDS — все три региона',()=>{
+  const {w}=boot('?demo=1');
+  const r=w.eval("JSON.stringify(Object.keys(WX_COORDS))+'|'+WX_COORDS.mid.join(',')");
+  return r==='["south","mid","north"]|55.75,37.62'?{ok:1}:{ok:0,got:r};
+});
+t('56.4 K-19: renderWeather — без WX демо показывает 21° ⛅',()=>{
+  const {d}=boot('?demo=1');
+  const t=d.querySelector('.plotbar .weather').textContent;
+  return t==='21° ⛅ · зона 4'?{ok:1}:{ok:0,got:t};
+});
+t('56.5 K-19: renderWeather — с WX показывает температуру и заморозки',()=>{
+  const {w,d}=boot('?demo=1');
+  w.eval("WX={temp:18.6,code:0,min:-2.4,frost:1}; renderWeather();");
+  const t=d.querySelector('.plotbar .weather').textContent;
+  const al=d.querySelector('#s-home .alert');
+  return (t==='19° ☀️ · зона 4'&&al.textContent.includes('заморозки')&&al.textContent.includes('-2°'))?{ok:1}:{ok:0,got:t+' | '+al.textContent};
+});
+t('56.6 K-19: fetchWeather — stub fetch, парсит Open-Meteo',async ()=>{
+  const {w}=boot('?demo=1');
+  w.fetch=async url=>({ok:true,json:async()=>({current:{temperature_2m:12.4,weather_code:3},daily:{temperature_2m_min:[5,4,6]}})});
+  await w.eval('fetchWeather()');
+  return w.eval("JSON.stringify([WX.temp,WX.code,WX.min,WX.frost])")==='[12.4,3,4,0]'?{ok:1}:{ok:0,got:w.eval('JSON.stringify(WX)')};
+});
+
+(async()=>{ await Promise.all(pending);
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);
 /* 🐱 кот-домовой крутит state-machine таймеры в jsdom-окнах — без этого
    процесс не завершится сам (цепочка setTimeout бесконечна) */
-process.exit(FAIL>0?1:0);
+process.exit(FAIL>0?1:0); })();

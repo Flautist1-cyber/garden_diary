@@ -2245,11 +2245,32 @@ function demoBanner(){
   b.hidden=(S.mode!=='demo');
   /* C3: статичные демо-карточки грядок не показываем в своём саду */
   document.querySelectorAll('.bedcard').forEach(c=>{ c.style.display=(S.mode==='demo'?'':'none'); });
-  /* C5: погода 21° и заморозки — демо-константы; в своём саду оставляем только зону */
-  const wl=document.querySelector('.plotbar .weather');
-  if(wl) wl.textContent=(S.mode==='demo')?'21° ⛅ · зона 4':'зона 4';
-  const al=document.querySelector('#s-home .alert');
-  if(al) al.style.display=(S.mode==='demo')?'':'none';
+  renderWeather();
+}
+/* K-19: погода — Open-Meteo (без ключа), координаты по региону, кэш 1 ч */
+const WX_COORDS={south:[45.03,38.98], mid:[55.75,37.62], north:[64.54,40.54]};
+let WX=null, WX_AT=0;
+function wxEmoji(code){ return code===0?'☀️':code<=2?'🌤':code===3?'☁️':code<=48?'🌫':code<=67?'🌧':code<=77?'🌨':code<=82?'🌦':code<=86?'🌨':'⛈'; }
+function wxFrostDays(daily){ if(!daily||!daily.temperature_2m_min) return 0; return daily.temperature_2m_min.slice(0,3).filter(t=>t<0).length; }
+function renderWeather(){
+  const wl=document.querySelector('.plotbar .weather'); if(!wl) return;
+  const zone=regionOf(S.region).zone;
+  if(WX){ wl.textContent=Math.round(WX.temp)+'° '+wxEmoji(WX.code)+' · '+zone;
+    const al=document.querySelector('#s-home .alert');
+    if(al){ if(WX.frost>0){ al.style.display=''; al.textContent='⚠️ Возможны заморозки: минимум '+Math.round(WX.min)+'° за ближайшие 3 дня — прикрой рассаду.'; } else if(S.mode==='demo'){ al.style.display=''; } else al.style.display='none'; }
+  } else { wl.textContent=(S.mode==='demo')?'21° ⛅ · зона 4':zone;
+    const al=document.querySelector('#s-home .alert'); if(al) al.style.display=(S.mode==='demo')?'':'none'; }
+}
+async function fetchWeather(){
+  if(typeof fetch!=='function'||Date.now()-WX_AT<3600e3) return;
+  const c=WX_COORDS[S.region]||WX_COORDS.mid;
+  try{
+    const r=await fetch('https://api.open-meteo.com/v1/forecast?latitude='+c[0]+'&longitude='+c[1]+'&current=temperature_2m,weather_code&daily=temperature_2m_min&timezone=auto');
+    if(!r.ok) return;
+    const j=await r.json();
+    WX={temp:j.current.temperature_2m, code:j.current.weather_code, min:Math.min.apply(null,j.daily.temperature_2m_min.slice(0,3)), frost:wxFrostDays(j.daily)};
+    WX_AT=Date.now(); renderWeather();
+  }catch(e){ /* офлайн — остаётся демо/зона */ }
 }
 /* --- К-11/C7: страховка бэкапа (SCHEMA_V — один источник для Store.data) --- */
 const SCHEMA_V=2;
@@ -7334,7 +7355,7 @@ if(new URLSearchParams(location.search).get('demo')==='1') demoStart();
 else if(new URLSearchParams(location.search).get('mine')==='1') mineStart();
 else if(restored){ if(S.mode!=='mine') S.mode='demo'; syncToday(); }
 else S.modeAsk=true;
-demoBanner(); renderBackupNote();
+demoBanner(); renderBackupNote(); fetchWeather();
 if(S.avatar) applyAvatar();   /* 📷 аватар: своё фото после загрузки Store */
 if(S.units) renderUnits();   /* 📏 шаг 3.6: после load() — подсветить сохранённые единицы */
 const consentOk=consentLoad();
