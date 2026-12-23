@@ -5278,6 +5278,29 @@ t('56.6 K-19: fetchWeather — stub fetch, парсит Open-Meteo',async ()=>{
   return w.eval("JSON.stringify([WX.temp,WX.code,WX.min,WX.frost])")==='[12.4,3,4,0]'?{ok:1}:{ok:0,got:w.eval('JSON.stringify(WX)')};
 });
 
+t('57.1 K-20: moonAge — опорное новолуние ≈ 0, диапазон [0, 29.53)',()=>{
+  const {w}=boot('?demo=1');
+  const r=w.eval("JSON.stringify([Math.abs(moonAge(new Date(2000,0,6,18,14)))<0.01, moonAge(new Date(2026,5,13))>=0 && moonAge(new Date(2026,5,13))<29.53058867])");
+  return r==='[true,true]'?{ok:1}:{ok:0,got:r};
+});
+t('57.2 K-20: moonPhase — имя/совет для всех фаз',()=>{
+  const {w}=boot('?demo=1');
+  const r=w.eval("[0,4,7,11,14,18,22,25,28].map(a=>moonPhase(new Date(Date.UTC(2000,0,6,18,14)+a*864e5)).name).join(';')+'|'+moonPhase(new Date(2026,5,13)).advice.length");
+  const advLen=parseInt(r.split('|')[1],10);
+  return r.includes('новолуние')&&r.includes('полнолуние')&&r.includes('убывающая')&&advLen>0?{ok:1}:{ok:0,got:r};
+});
+t('57.3 K-20: moonNext — полнолуние/новолуние в пределах 31 дня',()=>{
+  const {w}=boot('?demo=1');
+  const r=w.eval("JSON.stringify(moonNext(new Date(2026,5,13)))");
+  const o=JSON.parse(r);
+  return (['новолуние','полнолуние'].includes(o.kind)&&o.inDays>=1&&o.inDays<=31)?{ok:1}:{ok:0,got:r};
+});
+t('57.4 K-20: renderMoon — карточка для выбранного дня',()=>{
+  const {d}=boot('?demo=1');
+  const h=d.getElementById('moonCard').innerHTML;
+  return (h.includes('Луна ·')&&h.includes('дн.'))?{ok:1}:{ok:0,got:h.slice(0,120)};
+});
+
 (async()=>{ await Promise.all(pending);
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));

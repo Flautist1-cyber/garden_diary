@@ -1358,6 +1358,7 @@ window.__gdErrs=[];
       </div>
       <div class="week"><div>пн</div><div>вт</div><div>ср</div><div>чт</div><div>пт</div><div>сб</div><div>вс</div></div>
       <div class="days" id="calDays"></div>
+      <div class="card" id="moonCard" style="display:flex;gap:12px;align-items:center"></div>
       <div class="sec" id="calSelTitle">13 июня · суббота</div>
       <div class="card" id="calTasks"></div>
       <div class="card workcal" id="workCal">
@@ -5994,6 +5995,33 @@ function renderCal(){
   }
   renderCalTasks();
   renderWorkCal();
+  renderMoon();
+}
+/* K-20: лунный календарь — фаза от опорного новолуния 06.01.2000 18:14 UTC */
+const MOON_REF=Date.UTC(2000,0,6,18,14)/864e5, MOON_CYCLE=29.53058867;
+function moonAge(date){ const d=date.getTime()/864e5-MOON_REF; return ((d%MOON_CYCLE)+MOON_CYCLE)%MOON_CYCLE; }
+function moonPhase(date){
+  const a=moonAge(date);
+  const p=a<1.85?['🌑','новолуние','🌱 Перерывы: прополка, подкормка, рыхление — не сажать']
+    :a<5.53?['🌒','растущая луна','🌱 Посев на рассаду, высадка надземных культур']
+    :a<9.22?['🌓','первая четверть','🌱 Лучший день для посева и высадки']
+    :a<12.9?['🌔','растущая луна','🌱 Посев и полив — соки идут вверх']
+    :a<16.61?['🌕','полнолуние','✂️ Не сажать: обрезка, сбор урожая, защита от вредителей']
+    :a<20.29?['🌖','убывающая луна','🥕 Корнеплоды, уборка, окучивание']
+    :a<23.97?['🌗','последняя четверть','🥕 Посев корнеплодов, мульчирование']
+    :a<27.66?['🌘','убывающая луна','💧 Полив и уборка урожая']
+    :['🌑','новолуние','🌱 Перерывы: прополка, подкормка, рыхление — не сажать'];
+  return {age:a, icon:p[0], name:p[1], advice:p[2]};
+}
+function moonNext(date){
+  for(let i=1;i<=31;i++){ const a=moonAge(new Date(date.getTime()+i*864e5));
+    if(a<1.85) return {kind:'новолуние', inDays:i}; if(a>=12.9&&a<16.61) return {kind:'полнолуние', inDays:i}; }
+  return null;
+}
+function renderMoon(){
+  const box=$('moonCard'); if(!box) return;
+  const {m,y,day}=S.calSel, ph=moonPhase(new Date(y,m,day)), nx=moonNext(new Date(y,m,day));
+  box.innerHTML='<span style="font-size:34px" aria-hidden="true">'+ph.icon+'</span><div class="grow"><b style="font-size:14px">Луна · '+ph.name+'</b><div style="font-size:12.5px;color:var(--ink2);margin-top:3px">'+ph.advice+'</div>'+(nx?'<div style="font-size:12px;color:var(--ink2);margin-top:3px">'+nx.kind+' через '+nx.inDays+' дн.</div>':'')+'</div>';
 }
 /* живые точки: обновить dot в уже отрисованной сетке без полной перерисовки */
 function renderCalDots(){
