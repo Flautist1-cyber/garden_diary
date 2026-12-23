@@ -110,8 +110,10 @@ STAGES=[  # img-ключ, фон, svg-тело
 ]
 
 def svg_of(inner,bg,label):
+    # фон: мягкий овал-подложка (прозрачные углы), а не прямоугольник во весь кадр
+    pad='<ellipse cx="64" cy="66" rx="56" ry="54" fill="{bg}" opacity="0.9"/>'
     return ('<svg xmlns="http://www.w3.org/2000/svg" width="128" height="128" viewBox="0 0 128 128">'
-      f'<rect width="128" height="128" rx="24" fill="{bg}"/>'
+      + pad.format(bg=bg) +
       f'{inner}<text x="64" y="126" font-family="sans-serif" font-weight="800" font-size="11" fill="#8a9a7b" text-anchor="middle" letter-spacing="1">{label}</text></svg>')
 
 os.makedirs('cat_buddy/stages',exist_ok=True)

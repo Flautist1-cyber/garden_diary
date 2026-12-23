@@ -678,6 +678,14 @@ t('9.5 ESC закрывает онбординг',()=>{
   esc();
   return !d.getElementById('obWrap').classList.contains('on')?{ok:1}:{ok:0,got:'open'};
 });
+t('9.6 Онбординг показывает data-URI маскота, а не ключ стадии',()=>{
+  const {d,w}=boot('?ob=1');
+  w.eval('S.modeAsk=true; obI=0; BUDDY.petPose="st_dirt"; obRender()');
+  const img=d.querySelector('#obIc img');
+  const src=img&&img.getAttribute('src')||'';
+  const expected=w.eval('BUDDY_IMG.st_dirt');
+  return (img&&src===expected&&src.startsWith('data:image/svg+xml,'))?{ok:1}:{ok:0,got:src.slice(0,100)};
+});
 
 /* ============ 10. ЭКСПОРТ / PWA ============ */
 t('10.1 expBtn/impBtn — в профиле, в шапке только установка и аватар',()=>{
@@ -4865,6 +4873,244 @@ t('45.18 D5: Notification по кнопке — только локально, g
   const noTasksOk=noTasks===false&&calls.length===0&&/На сегодня задач нет/.test(toastEl.textContent);
   const ok=btnOk&&noSupport&&deniedOk&&defaultOk&&grantedOk&&directOk&&noTasksOk;
   return ok?{ok:1}:{ok:0,got:JSON.stringify({btnOk,noSupport,deniedOk,defaultOk,grantedOk,directOk,noTasksOk}).slice(0,300)};
+});
+
+/* ============ 45.19–45.21: D-6 СЕЗОНЫ ПО ГОДАМ ============ */
+t('45.19 D6: дневник — сезон по годам (демо 2023–2026, #jYears, фильтр записей, подзаголовок, сохранение/бэкап)',()=>{
+  const {d,w,tab}=boot('?demo=1');
+  tab('journal');
+  const sel=d.getElementById('jYears');
+  const optsOf=el=>[...el.options].map(o=>o.value);
+  const monthsOf=()=>[...d.getElementById('jMonths').options].map(o=>o.textContent);
+  const baseOk=!!sel&&sel.tagName==='SELECT'&&sel.value==='2026'
+    &&optsOf(sel).join(',')==='2026,2025,2024,2023'
+    &&d.querySelectorAll('#journalList .entry').length===4
+    &&d.getElementById('barSub').textContent==='4 записи за июнь';
+  w.eval("ENTRIES.unshift({when:'2 мая 2025 · Теплица', date:'2025-05-02', text:'Прошлогодняя запись', tags:['запись'], photos:[], month:4, year:2025, day:2}); renderJMonths(); renderJournal();");
+  const still2026=d.querySelectorAll('#journalList .entry').length===4&&sel.value==='2026'
+    &&d.getElementById('barSub').textContent==='4 записи за июнь';
+  sel.value='2025'; sel.dispatchEvent(new w.Event('change',{bubbles:true}));
+  const y25={year:w.eval('S.year'),season:w.eval('seasonYear()'),rot:d.getElementById('rotYears').value,
+    entries:d.querySelectorAll('#journalList .entry').length,
+    txt:d.getElementById('journalList').textContent,
+    months:monthsOf().join(','),sub:d.getElementById('barSub').textContent,
+    sel:d.getElementById('jYears').value,plan:w.eval('planYear()')};
+  const ok25=y25.year===2025&&y25.season===2025&&y25.rot==='2025'&&y25.entries===1
+    &&/Прошлогодняя запись/.test(y25.txt)&&y25.months==='Все месяцы,Май'
+    &&y25.sub==='1 запись за 2025'&&y25.sel==='2025'&&y25.plan===2026;
+  d.getElementById('jYears').value='2026';
+  d.getElementById('jYears').dispatchEvent(new w.Event('change',{bubbles:true}));
+  const back26=d.querySelectorAll('#journalList .entry').length===4
+    &&monthsOf().join(',')==='Все месяцы,Июнь'
+    &&d.getElementById('barSub').textContent==='4 записи за июнь'&&w.eval('S.year')===2026;
+  /* сохранение выбранного сезона и бэкап */
+  d.getElementById('jYears').value='2025';
+  d.getElementById('jYears').dispatchEvent(new w.Event('change',{bubbles:true}));
+  w.eval('Store.save()');
+  const saved=JSON.parse(w.localStorage.getItem('gd_state_v1')||'null');
+  const savedOk=!!saved&&saved.s&&saved.s.year===2025;
+  w.eval("applyBackup({v:2,s:{year:2024}})");
+  const b24={year:w.eval('S.year'),sel:d.getElementById('jYears').value,entries:d.querySelectorAll('#journalList .entry').length,
+    txt:d.getElementById('journalList').textContent,sub:d.getElementById('barSub').textContent};
+  const ok24=b24.year===2024&&b24.sel==='2024'&&b24.entries===0&&/В 2024 году записей нет/.test(b24.txt)&&b24.sub==='0 записей за 2024';
+  w.eval("applyBackup({v:2,s:{year:'abc'}})");
+  const badOk=w.eval('S.year')===2026&&d.getElementById('jYears').value==='2026'
+    &&d.querySelectorAll('#journalList .entry').length===4&&d.getElementById('barSub').textContent==='4 записи за июнь';
+  const ok=baseOk&&still2026&&ok25&&back26&&savedOk&&ok24&&badOk;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({baseOk,still2026,y25,back26,savedOk,b24,badOk}).slice(0,520)};
+});
+t('45.20 D6: севооборот — сезон из года: демо 2023–2026, окно/план сдвигаются, planYear=сезон+1, рекомендация в план',()=>{
+  const {d,w,click}=boot('?demo=1&tab=plot&sec=rot');
+  const yearsOf=el=>[...el.options].map(o=>o.value);
+  const headers=()=>[...d.querySelectorAll('#rotMatrix tr:first-child th')].slice(1).map(x=>x.textContent).join(',');
+  const filled=()=>d.querySelectorAll('#rotMatrix .mcell:not(.m-empty)').length;
+  const ry=d.getElementById('rotYears');
+  const initOk=!!ry&&ry.tagName==='SELECT'&&ry.value==='2026'
+    &&yearsOf(ry).join(',')==='2026,2025,2024,2023'
+    &&yearsOf(d.getElementById('jYears')).join(',')==='2026,2025,2024,2023'
+    &&headers()==='2023,2024,2025,2026'&&filled()===20
+    &&/2027/.test(d.getElementById('planHead').textContent)
+    &&/2027/.test(d.getElementById('shPlan').textContent)
+    &&/Рекомендация на 2027/.test(d.getElementById('rotWarn').textContent)
+    &&w.eval('planYear()')===2027&&w.eval('seasonYear()')===2026
+    &&w.eval("rotData().years.join(',')")==='2023,2024,2025,2026'
+    &&w.eval("rotData(2024).years.join(',')")==='2021,2022,2023,2024';
+  ry.value='2025'; ry.dispatchEvent(new w.Event('change',{bubbles:true}));
+  const s25={year:w.eval('S.year'),season:w.eval('seasonYear()'),plan:w.eval('planYear()'),
+    headers:headers(),filled:filled(),
+    head:d.getElementById('planHead').textContent,sh:d.getElementById('shPlan').textContent,
+    warn:d.getElementById('rotWarn').textContent.slice(0,120),
+    ry:d.getElementById('rotYears').value,jy:d.getElementById('jYears').value};
+  const ok25=s25.year===2025&&s25.season===2025&&s25.plan===2026&&s25.headers==='2022,2023,2024,2025'&&s25.filled===15
+    &&/2026/.test(s25.head)&&!/2027/.test(s25.head)&&/2026/.test(s25.sh)&&/Рекомендация на 2026/.test(s25.warn)
+    &&s25.ry==='2025'&&s25.jy==='2025';
+  click('rotAccept');
+  const selKey=w.eval('S.rotSel');
+  const recFam=w.eval('rotRecommend(S.rotSel).fam');
+  const plan=JSON.parse(w.eval('JSON.stringify(S.plan2027)'));
+  const accepted=!!plan[selKey]&&plan[selKey].fam===recFam&&/План на 2026/.test(d.getElementById('toastMsg').textContent);
+  const ry2=d.getElementById('rotYears'); ry2.value='2026'; ry2.dispatchEvent(new w.Event('change',{bubbles:true}));
+  const back={headers:headers(),filled:filled(),head:d.getElementById('planHead').textContent,
+    sh:d.getElementById('shPlan').textContent,plan:w.eval('planYear()'),season:w.eval('seasonYear()'),
+    ry:d.getElementById('rotYears').value,jy:d.getElementById('jYears').value};
+  const backOk=back.headers==='2023,2024,2025,2026'&&back.filled===20&&back.head==='🔄 План на 2027'
+    &&back.sh==='План на 2027'&&back.plan===2027&&back.season===2026&&back.ry==='2026'&&back.jy==='2026';
+  const ok=initOk&&ok25&&accepted&&backOk;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({initOk,ok25,accepted,back,selKey,recFam}).slice(0,520)};
+});
+t('45.21 D6: свой сад — сезоны от TODAY (?date=2030 → 2027–2030, план 2031), годы данных в списке, старый стор без S.year → TODAY.y',()=>{
+  const {d,w}=boot('?mine=1&date=2030-05-10&tab=plot&sec=rot');
+  const yearsOf=el=>[...el.options].map(o=>o.value);
+  const headers=()=>[...d.querySelectorAll('#rotMatrix tr:first-child th')].slice(1).map(x=>x.textContent).join(',');
+  const init={
+    year:w.eval('S.year'),season:w.eval('seasonYear()'),plan:w.eval('planYear()'),
+    jy:yearsOf(d.getElementById('jYears')).join(','),ry:yearsOf(d.getElementById('rotYears')).join(','),
+    jyv:d.getElementById('jYears').value,ryv:d.getElementById('rotYears').value,
+    headers:headers(),filled:d.querySelectorAll('#rotMatrix .mcell:not(.m-empty)').length,
+    head:d.getElementById('planHead').textContent,sh:d.getElementById('shPlan').textContent,
+    warn:d.getElementById('rotWarn').textContent};
+  const initOk=init.year===2030&&init.season===2030&&init.plan===2031
+    &&init.jy==='2030,2029,2028,2027'&&init.ry==='2030,2029,2028,2027'
+    &&init.jyv==='2030'&&init.ryv==='2030'&&init.headers==='2027,2028,2029,2030'&&init.filled===0
+    &&/2031/.test(init.head)&&/2031/.test(init.sh)&&/2031/.test(init.warn)&&!/2027/.test(init.head);
+  /* годы из данных (запись 2025, сбор 2024, посадка 2022) добавляются к окну 4 лет */
+  w.eval("ENTRIES.unshift({when:'3 мая 2025 · Грядка', date:'2025-05-03', text:'Старая запись 2025', tags:['запись'], photos:[], month:4, year:2025, day:3});"
+    +"HARVEST.push({id:'hv-old', date:'2024-08-01', kg:2, note:'old'});"
+    +"PLANTINGS.push({id:'pl-old', year:2022, varietyId:'', plotId:'mine', objId:'', qty:1, status:'harvested'});"
+    +"renderJMonths(); renderJournal(); renderRot();");
+  const jyData=yearsOf(d.getElementById('jYears')).join(',');
+  const ryData=yearsOf(d.getElementById('rotYears')).join(',');
+  const dataOk=jyData==='2030,2029,2028,2027,2025,2024,2022'&&ryData===jyData
+    &&!yearsOf(d.getElementById('jYears')).includes('2023')
+    &&!yearsOf(d.getElementById('jYears')).includes('2026');
+  /* переключение года в дневнике двигает общий сезон и план севооборота */
+  const jy=d.getElementById('jYears'); jy.value='2025'; jy.dispatchEvent(new w.Event('change',{bubbles:true}));
+  const s25={year:w.eval('S.year'),season:w.eval('seasonYear()'),plan:w.eval('planYear()'),
+    head:d.getElementById('planHead').textContent,sh:d.getElementById('shPlan').textContent,
+    ryv:d.getElementById('rotYears').value,headers:headers(),
+    entries:d.querySelectorAll('#journalList .entry').length,txt:d.getElementById('journalList').textContent,
+    sub:w.eval("subtitleFor('journal')")};
+  const ok25=s25.year===2025&&s25.season===2025&&s25.plan===2026&&/2026/.test(s25.head)&&/2026/.test(s25.sh)
+    &&s25.ryv==='2025'&&s25.headers==='2022,2023,2024,2025'&&s25.entries===1
+    &&/Старая запись 2025/.test(s25.txt)&&s25.sub==='1 запись за 2025';
+  /* переключение сезона в севообороте двигает окно и дневник */
+  const ry=d.getElementById('rotYears'); ry.value='2028'; ry.dispatchEvent(new w.Event('change',{bubbles:true}));
+  const s28={year:w.eval('S.year'),plan:w.eval('planYear()'),head:d.getElementById('planHead').textContent,
+    headers:headers(),jyv:d.getElementById('jYears').value,entries:d.querySelectorAll('#journalList .entry').length,
+    txt:d.getElementById('journalList').textContent,months:[...d.getElementById('jMonths').options].map(o=>o.textContent).join(',')};
+  const ok28=s28.year===2028&&s28.plan===2029&&/2029/.test(s28.head)&&s28.headers==='2025,2026,2027,2028'
+    &&s28.jyv==='2028'&&s28.entries===0&&/В 2028 году записей нет/.test(s28.txt)&&s28.months==='Все месяцы';
+  /* старый стор без S.year и с мусорным годом → TODAY.y из ?date; валидный год сохраняется */
+  const oldNoYear=w.eval("(function(){Store.save();var raw=JSON.parse(localStorage.getItem('gd_state_v1'));delete raw.s.year;localStorage.setItem('gd_state_v1',JSON.stringify(raw));S.year=2025;var ok=Store.load();syncToday();return ok+'/'+S.year;})()");
+  const oldBadYear=w.eval("(function(){var raw=JSON.parse(localStorage.getItem('gd_state_v1'));raw.s.year=1999;localStorage.setItem('gd_state_v1',JSON.stringify(raw));S.year=2025;Store.load();syncToday();return S.year;})()");
+  const keepYear=w.eval("(function(){var raw=JSON.parse(localStorage.getItem('gd_state_v1'));raw.s.year=2027;localStorage.setItem('gd_state_v1',JSON.stringify(raw));S.year=2025;Store.load();syncToday();return S.year;})()");
+  const backupNoYear=w.eval("(function(){S.year=2025;applyBackup({v:2,s:{mode:'mine'}});return S.year;})()");
+  const backupYear=w.eval("(function(){applyBackup({v:2,s:{mode:'mine',year:2027}});return S.year;})()");
+  const loadOk=oldNoYear==='true/2030'&&oldBadYear===2030&&keepYear===2027&&backupNoYear===2030&&backupYear===2027;
+  const ok=initOk&&dataOk&&ok25&&ok28&&loadOk;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({initOk,dataOk,jyData,ok25,ok28,loadOk,oldNoYear,oldBadYear,keepYear,backupNoYear,backupYear}).slice(0,560)};
+});
+
+/* ============ 46. E1: доступность и мета ============ */
+t('46.1 E1: meta description + OpenGraph + twitter-card на месте',()=>{
+  const {d}=boot(); const m=q=>d.querySelector('meta['+q+']');
+  const ok=m('name="description"')&&/дневник/i.test(m('name="description"').content)
+    &&m('property="og:title"')&&m('property="og:description"')&&m('property="og:image"')
+    &&m('name="twitter:card"');
+  return ok?{ok:1}:{ok:0,got:'meta не найдены'};
+});
+t('46.2 E1: skip-link ведёт на #main с tabindex=-1',()=>{
+  const {d}=boot(); const a=d.querySelector('.skiplink');
+  return (a&&a.getAttribute('href')==='#main'&&d.getElementById('main').tabIndex===-1)?{ok:1}:{ok:0,got:a?a.href:'нет ссылки'};
+});
+t('46.3 E1: tabbar — type=button, aria-current и roving tabindex после setTab',()=>{
+  const {d,w,tab}=boot(); tab('journal');
+  const tabs=[...d.querySelectorAll('.tab')];
+  const cur=tabs.find(x=>x.dataset.s==='journal');
+  const ok=tabs.every(x=>x.type==='button')&&cur.getAttribute('aria-current')==='page'&&cur.tabIndex===0
+    &&tabs.filter(x=>x!==cur).every(x=>x.tabIndex===-1&&!x.hasAttribute('aria-current'));
+  return ok?{ok:1}:{ok:0,got:tabs.map(x=>x.dataset.s+':'+x.tabIndex+':'+(x.getAttribute('aria-current')||'-')).join(' ')};
+});
+t('46.4 E1: ArrowRight в tablist двигает фокус и вкладку',()=>{
+  const {d,w}=boot(); const first=d.querySelector('.tab[data-s="home"]'); first.focus();
+  first.dispatchEvent(new w.KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));
+  return (d.activeElement.dataset.s==='plot'&&d.querySelector('.tab[data-s="plot"]').classList.contains('on'))?{ok:1}:{ok:0,got:'focus='+(d.activeElement.dataset&&d.activeElement.dataset.s)};
+});
+
+
+/* ============ 47. E2: производительность и alt фото ============ */
+t('47.1 E2: photoInnerHtml — lazy + decoding=async',()=>{
+  const {w}=boot();
+  const h=w.eval("photoInnerHtml({src:'x.jpg',alt:'Томаты'})");
+  return (/loading="lazy"/.test(h)&&/decoding="async"/.test(h)&&/alt="Томаты"/.test(h))?{ok:1}:{ok:0,got:h};
+});
+t('47.2 E2: превью записи — alt из photoAlt, не голое «фото»',()=>{
+  const {d,w}=boot();
+  w.eval("entryPhotos=[{src:'a.jpg',alt:'Огурцы в теплице'}]; renderEntryPrev();");
+  const img=d.querySelector('#entryPrev img');
+  return (img&&img.alt==='Огурцы в теплице'&&img.getAttribute('loading')==='lazy')?{ok:1}:{ok:0,got:img?img.outerHTML:'нет img'};
+});
+t('47.3 E2: buddyPose ставит alt и decoding маскоту',()=>{
+  const {d,w}=boot();
+  w.eval("buddyPose('idle')");
+  const img=d.getElementById('buddyImg');
+  return (/^Котопыт/.test(img.alt||'')&&img.decoding==='async')?{ok:1}:{ok:0,got:img.alt+'/'+img.decoding};
+});
+
+
+/* ===== 48. K-16: глобальный поиск ===== */
+t('48.1 globalSearch: «томат» — записи, задачи, сорт и база',()=>{
+  const {w}=boot();
+  const r=w.eval("globalSearch('томат')");
+  return (r.entries.length>=2&&r.tasks.length>=2&&r.varieties.length>=1&&r.know.length>=1)?{ok:1}:{ok:0,got:JSON.stringify(Object.fromEntries(Object.entries(r).map(([k,v])=>[k,v.length])))};
+});
+t('48.2 globalSearch: 1 символ — пусто; «фитофтора» — только база',()=>{
+  const {w}=boot();
+  const a=w.eval("globalSearch('т')"), b=w.eval("globalSearch('фитофтора')");
+  return (a.entries.length===0&&b.know.length===1&&b.entries.length===0)?{ok:1}:{ok:0,got:JSON.stringify([a,b])};
+});
+t('48.3 globalSearch: «грядка» находит объекты, «полив» — задачи',()=>{
+  const {w}=boot();
+  const a=w.eval("globalSearch('грядка')"), b=w.eval("globalSearch('полив')");
+  return (a.objs.length>=4&&b.tasks.length>=2)?{ok:1}:{ok:0,got:a.objs.length+'/'+b.tasks.length};
+});
+t('48.4 UI: openGSearch + ввод «огур» рисует хиты всех групп',()=>{
+  const {d,w}=boot();
+  w.eval("openGSearch(); document.getElementById('gq').value='огур'; renderGSearch();");
+  const hits=d.querySelectorAll('.ghit').length, groups=d.querySelectorAll('.ggrp').length;
+  return (hits>=5&&groups>=4&&d.getElementById('gsearch').classList.contains('on'))?{ok:1}:{ok:0,got:hits+'/'+groups};
+});
+t('48.5 gGo journal: вкладка дневника и S.jq подставляются',()=>{
+  const {d,w}=boot();
+  w.eval("gGo('journal','Томаты');");
+  return (w.eval("S.tab")==='journal'&&w.eval("S.jq")==='Томаты'&&d.getElementById('jSearch').value==='Томаты')?{ok:1}:{ok:0,got:w.eval("S.tab")+'/'+w.eval("S.jq")};
+});
+
+
+/* ===== 49. K-14: семена ===== */
+t('49.1 seedsLeft / seedsToBuy: пустые пакетики — в «докупить»',()=>{
+  const {w}=boot();
+  return (w.eval("seedsLeft(SEEDS.find(x=>x.id==='sd-cuc'))")===0
+    && w.eval("seedsLeft(SEEDS.find(x=>x.id==='sd-pep'))")===2
+    && w.eval("seedsToBuy().map(x=>x.id).join(',')")==='sd-cuc')?{ok:1}:{ok:0,got:w.eval("seedsToBuy().length")};
+});
+t('49.2 seedVariety связывает семена с сортом',()=>{
+  const {w}=boot();
+  return (w.eval("seedVariety(SEEDS.find(x=>x.id==='sd-tom')).name")==='Томат «Чёрный принц»'
+    && w.eval("seedVariety(SEEDS.find(x=>x.id==='sd-rad'))")===null)?{ok:1}:{ok:0};
+});
+t('49.3 renderSeeds: 4 строки, 1 кнопка «докупить», −1 уменьшает остаток',()=>{
+  const {d,w}=boot();
+  w.eval("renderPlants()");
+  const rows=d.querySelectorAll('.seedsrow').length, buy=d.querySelectorAll('.seedbuy').length;
+  d.querySelector('[data-seed-minus="sd-pep"]').click();
+  return (rows===4&&buy===1&&w.eval("seedsLeft(SEEDS.find(x=>x.id==='sd-pep'))")===1)?{ok:1}:{ok:0,got:rows+'/'+buy};
+});
+t('49.4 Store.data и applyBackup сохраняют семена',()=>{
+  const {w}=boot();
+  const n=w.eval("Store.data().seeds.length");
+  w.eval("const _b=Store.data(); _b.seeds=[{id:'sd-x',name:'Тест',qty:5,sown:1}]; applyBackup(_b);");
+  return (n===4&&w.eval("SEEDS.length")===1&&w.eval("SEEDS[0].id")==='sd-x')?{ok:1}:{ok:0,got:n};
 });
 
 console.log('\n================ ИТОГ ================');

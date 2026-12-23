@@ -157,7 +157,7 @@ BG = {'idle':'#eef3e8','writing':'#eef3e8','thinking':'#eef3e8','sad':'#e8ecf0',
 # ---------- сборка ----------
 def svg_of(pose, with_label=True, with_bg=True):
     inner = POSES[pose]
-    bg = f'<rect width="128" height="128" rx="24" fill="{BG[pose]}"/>' if with_bg else ''
+    bg = f'<ellipse cx="64" cy="66" rx="56" ry="54" fill="{BG[pose]}" opacity="0.9"/>' if with_bg else ''
     lbl = ''
     if with_label:
         lbl = f'<text x="64" y="126" font-family="sans-serif" font-weight="800" font-size="11" fill="#8a9a7b" text-anchor="middle" letter-spacing="1">{pose.upper()}</text>'
