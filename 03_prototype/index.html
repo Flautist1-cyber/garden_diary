@@ -17,6 +17,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Дневник садовода">
 <link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon-192.png">
 <title>Электронный дневник садовода — прототип MVP</title>
 <script>
 /* ОТЛАДОЧНЫЙ ШИНА ОКШИБОК — включается ?dbg=1 (или всегда, если ?errlog=1).
@@ -632,6 +633,12 @@ window.__gdErrs=[];
   .expbtn{position:absolute; top:104px; right:14px; z-index:45; border:1px solid var(--line); background:#fffdf8;
           border-radius:11px; width:44px; height:44px; font-size:17px; cursor:pointer; display:none; align-items:center; justify-content:center}
   .expbtn.on{display:inline-flex}
+  .csvwrap{position:relative}
+  .csvmenu{position:absolute; top:calc(100% + 6px); right:0; z-index:60; background:#fffdf8;
+    border:1px solid var(--line); border-radius:12px; padding:6px; box-shadow:0 8px 24px rgba(44,92,43,.18); min-width:190px}
+  .csvmenu button{display:block; width:100%; text-align:left; padding:9px 10px; border:0; background:none;
+    font:inherit; font-size:14px; border-radius:8px; cursor:pointer}
+  .csvmenu button:hover{background:#eef4e6}
   .expbtn:hover{border-color:var(--green-d)}
   /* переключатель участка в шапке главной */
   .ppitem{width:100%; display:flex; align-items:center; justify-content:space-between; gap:10px; border:1px solid var(--line);
@@ -939,6 +946,14 @@ window.__gdErrs=[];
   <div class="appbar">
     <div><h1 id="barTitle">Главная</h1><div class="sub" id="barSub">суббота, 13 июня</div></div>
     <div class="row" style="gap:8px">
+      <div class="csvwrap">
+        <button class="expbtn" id="csvBtn" title="Экспорт в CSV (Excel / Google Sheets)" aria-label="Экспорт в CSV" style="position:static">📊</button>
+        <div class="csvmenu" id="csvMenu" hidden>
+          <button data-csv="harvest">📦 Урожай (кг по датам)</button>
+          <button data-csv="diary">📔 Дневник (записи)</button>
+          <button data-csv="all">📊 Всё сразу — 2 файла</button>
+        </div>
+      </div>
       <button class="expbtn" id="printBtn" title="Печать листа «Сезон»" aria-label="Печать листа «Сезон»" style="position:static">🖨️</button>
       <button class="expbtn" id="gSearchBtn" title="Поиск по всему саду" aria-label="Поиск по всему саду" style="position:static">🔍</button>
       <button class="expbtn" id="installBtn" title="Установить приложение" aria-label="Установить приложение" style="position:static">📲</button>
@@ -2970,6 +2985,54 @@ function printSeasonHtml(){
 }
 function printSeason(){ $('printSheet').innerHTML=printSeasonHtml(); window.print(); }
 $('printBtn').addEventListener('click',printSeason);
+
+/* =====================================================
+   K-17: экспорт в CSV — для Excel / Google Sheets.
+   Разделитель ';' и BOM \ufeff — чтобы RU-Excel открыл кириллицу
+   и не склеил числа. Целые строки: урожай и дневник.
+   ===================================================== */
+function csvCell(v){
+  if(v==null) return '';
+  const t=typeof v==='number'?String(v):String(v);
+  return /[;"\n\r]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t;
+}
+function toCSV(rows){
+  return '\ufeff'+rows.map(r=>r.map(csvCell).join(';')).join('\r\n');
+}
+function harvestRows(){
+  const rows=[['Дата','Культура','Место','кг','Заметка']];
+  HARVEST.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).forEach(h=>{
+    const v=VARIETIES.find(x=>x.id===h.varietyId);
+    rows.push([h.date||'', v?v.name:(h.note||''), h.objId||'', h.kg==null?'':h.kg, h.note||'']);
+  });
+  return rows;
+}
+function diaryRows(){
+  const rows=[['Дата','Где','Сорт','Теги','Запись','Фото']];
+  ENTRIES.slice().sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).forEach(e=>{
+    const v=VARIETIES.find(x=>x.id===e.varietyId);
+    rows.push([e.date||'', e.when||'', v?v.name:'', (e.tags||[]).join(' '), e.text||'', (e.photos||[]).length]);
+  });
+  return rows;
+}
+function downloadCSV(name,csv){
+  const blob=new Blob([csv],{type:'text/csv;charset=utf-8'});
+  const url=URL.createObjectURL(blob);
+  const a=document.createElement('a'); a.href=url; a.download=name;
+  document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(()=>{ try{URL.revokeObjectURL(url);}catch(e){} },400);
+}
+function exportCSV(kind){
+  if(kind==='harvest') downloadCSV('urozhay.csv', toCSV(harvestRows()));
+  else if(kind==='diary') downloadCSV('dnevnik.csv', toCSV(diaryRows()));
+  else if(kind==='all'){ downloadCSV('urozhay.csv', toCSV(harvestRows())); downloadCSV('dnevnik.csv', toCSV(diaryRows())); }
+  toast('📊 CSV готов — открывается в Excel / Google Sheets');
+}
+$('csvBtn').addEventListener('click',e=>{ e.stopPropagation(); $('csvMenu').hidden=!$('csvMenu').hidden; });
+document.querySelectorAll('#csvMenu [data-csv]').forEach(b=>b.addEventListener('click',()=>{
+  $('csvMenu').hidden=true; exportCSV(b.dataset.csv);
+}));
+document.addEventListener('click',e=>{ if(!$('csvMenu').hidden && !e.target.closest('.csvwrap')) $('csvMenu').hidden=true; });
 
 /* =====================================================
    ГЛАВНАЯ

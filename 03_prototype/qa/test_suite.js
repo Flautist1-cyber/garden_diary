@@ -5168,6 +5168,60 @@ t('52.2 K-12: renderPlan рисует .bedcells в грядках, не в те�
   return (inBed&&inGreen)?{ok:1}:{ok:0,got:'bed='+inBed+' any='+inGreen};
 });
 
+
+t('53.1 K-17: csvCell экранирует ; " и переводы строки',()=>{
+  const {w}=boot('?demo=1');
+  const j=JSON.parse(w.eval("JSON.stringify([csvCell('a;b'),csvCell('say \"hi\"'),csvCell(3.5),csvCell(null),csvCell('просто')])"));
+  return (j[0]==='"a;b"' && j[1]==='"say ""hi"""' && j[2]==='3.5' && j[3]==='' && j[4]==='просто')?{ok:1}:{ok:0,got:JSON.stringify(j)};
+});
+t('53.2 K-17: toCSV — BOM, разделитель ;, CRLF, заголовок урожая',()=>{
+  const {w}=boot('?demo=1');
+  const r=w.eval("toCSV(harvestRows())");
+  return (r.charCodeAt(0)===0xFEFF && r.includes('Дата;Культура;Место;кг;Заметка') && r.split('\r\n').length>1)?{ok:1}:{ok:0,got:r.slice(0,80)};
+});
+t('53.3 K-17: harvestRows — все сборы, отсортированы по дате, кг числами',()=>{
+  const {w}=boot('?demo=1');
+  const r=w.eval("(()=>{const r=harvestRows(); return JSON.stringify({n:r.length-1, first:r[1][0], sorted:r.slice(1).every((x,i,a)=>i===0||a[i-1][0]<=x[0]), kg:r.slice(1).every(x=>typeof x[3]==='number')});})()");
+  return JSON.parse(r).n===w.eval("HARVEST.length")&&JSON.parse(r).sorted&&JSON.parse(r).kg?{ok:1}:{ok:0,got:r};
+});
+t('53.4 K-17: diaryRows — все записи, теги и счётчик фото',()=>{
+  const {w}=boot('?demo=1');
+  const r=w.eval("(()=>{const r=diaryRows(); return JSON.stringify({n:r.length-1, head:r[0].join('|'), photo:r[1][5]});})()");
+  const j=JSON.parse(r);
+  return (j.n===w.eval("ENTRIES.length")&&j.head==='Дата|Где|Сорт|Теги|Запись|Фото'&&typeof j.photo==='number')?{ok:1}:{ok:0,got:r};
+});
+t('53.5 K-17: UI — меню 📊 открывается, кнопка «Урожай» скачивает urozhay.csv',()=>{
+  const {d,w}=boot('?demo=1');
+  const names=[];
+  const orig=w.HTMLAnchorElement.prototype.click;
+  w.HTMLAnchorElement.prototype.click=function(){ names.push(this.download); };
+  d.getElementById('csvBtn').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  const opened=!d.getElementById('csvMenu').hidden;
+  d.querySelector('#csvMenu [data-csv="harvest"]').dispatchEvent(new w.MouseEvent('click',{bubbles:true}));
+  w.HTMLAnchorElement.prototype.click=orig;
+  return (opened&&names[0]==='urozhay.csv'&&d.getElementById('csvMenu').hidden)?{ok:1}:{ok:0,got:opened+' '+names.join(',')};
+});
+
+t('54.1 K-18: head — manifest + apple-touch-icon + capable',()=>{
+  return (html.includes('<link rel="manifest" href="manifest.json">')
+    && html.includes('<link rel="apple-touch-icon" href="icon-192.png">')
+    && html.includes('apple-mobile-web-app-capable'))?{ok:1}:{ok:0,got:'head'};
+});
+t('54.2 K-18: manifest — standalone, иконки 192/512, start_url',()=>{
+  const m=JSON.parse(fs.readFileSync(path.join(__dirname,'..','manifest.json'),'utf8'));
+  const sizes=m.icons.map(i=>i.sizes).join(',');
+  return (m.display==='standalone'&&m.start_url==='./index.html'&&sizes.includes('192x192')&&sizes.includes('512x512'))?{ok:1}:{ok:0,got:sizes+' '+m.display};
+});
+t('54.3 K-18: sw.js — кэш v18, прекеш index+иконок, регистрация в index.html',()=>{
+  const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');
+  return (sw.includes("gd-cache-v18")&&sw.includes("'./index.html'")&&sw.includes('icon-512.png')
+    && html.includes("navigator.serviceWorker.register('./sw.js')"))?{ok:1}:{ok:0,got:'sw'};
+});
+t('54.4 K-18: кнопка 📲 installBtn + beforeinstallprompt',()=>{
+  const {d}=boot('?demo=1');
+  return (d.getElementById('installBtn')&&html.includes('beforeinstallprompt'))?{ok:1}:{ok:0,got:'installBtn'};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);
