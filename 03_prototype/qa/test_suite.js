@@ -5113,6 +5113,24 @@ t('49.4 Store.data и applyBackup сохраняют семена',()=>{
   return (n===4&&w.eval("SEEDS.length")===1&&w.eval("SEEDS[0].id")==='sd-x')?{ok:1}:{ok:0,got:n};
 });
 
+
+/* ===== 50. K-13: печать листа «Сезон» ===== */
+t('50.1 printSeasonHtml: 5 разделов, все записи дневника',()=>{
+  const {w}=boot();
+  const h=w.eval("printSeasonHtml()");
+  return ((h.match(/<h2>/g)||[]).length===5 && h.includes('Мой сад') && h.includes('Дневник ('+w.eval('ENTRIES.length')+' записей)') && h.includes('Томаты'))?{ok:1}:{ok:0,got:h.length};
+});
+t('50.2 printSeasonHtml: урожай сводит HARVEST по культурам',()=>{
+  const {w}=boot();
+  const h=w.eval("printSeasonHtml()");
+  return (h.includes('Урожай')&&h.includes('кг')&&h.includes('Задачи сезона')&&h.includes('Семена'))?{ok:1}:{ok:0};
+});
+t('50.3 UI: #printSheet и кнопка 🖨, @media print скрывает UI',()=>{
+  const {d,w}=boot();
+  const css=w.eval("(()=>{for(const sh of document.styleSheets){try{for(const r of sh.cssRules){if(r.cssText&&r.cssText.includes('@media print'))return r.cssText;}}catch(e){}}return '';})()");
+  return (!!d.getElementById('printSheet')&&!!d.getElementById('printBtn')&&css.includes('.printSheet')&&css.includes('display: block'))?{ok:1}:{ok:0,got:css.slice(0,60)};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);

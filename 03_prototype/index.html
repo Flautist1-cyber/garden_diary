@@ -95,6 +95,18 @@ window.__gdErrs=[];
 .seedsbar i.low{background:#e08a3c}
 .seedbtn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:5px 9px;font-weight:800;cursor:pointer;font-family:inherit}
 .seedbuy{border:0;background:#fff4df;color:#8a5a12;border-radius:9px;padding:6px 9px;font-weight:800;cursor:pointer;font-family:inherit}
+.printSheet{display:none}
+@media print{
+  body{background:#fff}
+  .phone{max-width:none;padding:0}
+  .appbar,.tabbar,.notch,.skiplink,.offbar,.demoBanner,.gsearch,.backdrop,.sheet,.mwrap,.toast,#main{display:none!important}
+  .printSheet{display:block;font-family:Georgia,serif;color:#111;padding:8mm 4mm}
+  .printSheet h1{font-size:22pt;margin:0 0 4mm}
+  .printSheet h2{font-size:13pt;margin:6mm 0 2mm;border-bottom:1px solid #999;padding-bottom:1mm}
+  .printSheet table{width:100%;border-collapse:collapse;font-size:10.5pt}
+  .printSheet td,.printSheet th{border-bottom:1px solid #ccc;padding:1.6mm 1mm;text-align:left;vertical-align:top}
+  .printSheet .pnote{font-size:10pt;color:#444}
+}
 .gempty{padding:14px 4px;color:var(--ink2);font-size:14px}
 .skiplink{position:fixed;left:10px;top:-60px;z-index:99998;background:var(--green-d);color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;text-decoration:none;transition:top .15s}
   .skiplink:focus{top:10px}
@@ -923,6 +935,7 @@ window.__gdErrs=[];
   <div class="appbar">
     <div><h1 id="barTitle">Главная</h1><div class="sub" id="barSub">суббота, 13 июня</div></div>
     <div class="row" style="gap:8px">
+      <button class="expbtn" id="printBtn" title="Печать листа «Сезон»" aria-label="Печать листа «Сезон»" style="position:static">🖨️</button>
       <button class="expbtn" id="gSearchBtn" title="Поиск по всему саду" aria-label="Поиск по всему саду" style="position:static">🔍</button>
       <button class="expbtn" id="installBtn" title="Установить приложение" aria-label="Установить приложение" style="position:static">📲</button>
       <button class="expbtn" id="syncBtn" title="Синхронизация с сервером" aria-label="Синхронизация с сервером" style="position:static;display:none">☁️</button>
@@ -1361,6 +1374,8 @@ window.__gdErrs=[];
       <div id="gResults"></div>
     </div>
   </div>
+
+  <div class="printSheet" id="printSheet" aria-hidden="true"></div>
 
   <!-- ---------- bottom sheet ---------- -->
   <div class="backdrop" id="backdrop"></div>
@@ -2925,6 +2940,32 @@ $('gsearch').addEventListener('click',e=>{ if(e.target.id==='gsearch') closeGSea
 $('gq').addEventListener('input',e=>{ $('gSearchWrap').classList.toggle('has',!!e.target.value.trim()); renderGSearch(); });
 $('gqClear').addEventListener('click',()=>{ $('gq').value=''; $('gSearchWrap').classList.remove('has'); renderGSearch(); $('gq').focus(); });
 document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeGSearch(); });
+
+/* =====================================================
+   K-13: печать — лист «Сезон» (дневник, урожай, план, задачи)
+   ===================================================== */
+function printSeasonHtml(){
+  const year=seasonYear();
+  const fmt=d=>d?String(d).slice(0,10):'—';
+  const harvestByVar={}; HARVEST.forEach(h=>{ const k=h.varietyId||h.note||'—'; harvestByVar[k]=(harvestByVar[k]||0)+(h.kg||0); });
+  const totalKg=Object.values(harvestByVar).reduce((a,b)=>a+b,0);
+  const rowsEntries=ENTRIES.map(e=>'<tr><td>'+esc(fmt(e.date||''))+'</td><td>'+esc(e.when||'')+'</td><td>'+esc(e.text||'')+'</td></tr>').join('');
+  const rowsHarvest=Object.keys(harvestByVar).map(k=>{ const v=VARIETIES.find(x=>x.id===k);
+    return '<tr><td>'+esc(v?v.name:k)+'</td><td>'+harvestByVar[k].toFixed(1).replace('.',',')+' кг</td></tr>'; }).join('');
+  const rowsTasks=TASKS.slice().sort((a,b)=>(a.month-b.month)||(a.day-b.day)).map(t=>'<tr><td>'+t.day+' '+MONgen[t.month]+' '+t.year+'</td><td>'+esc(t.title)+'</td><td>'+(t.done?'✓ выполнено':'○ не сделано')+'</td></tr>').join('');
+  const rowsPlots=PLOTS.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.area||'')+'</td><td>'+esc(p.desc||'')+'</td></tr>').join('');
+  const rowsSeeds=SEEDS.map(sd=>'<tr><td>'+esc(sd.name)+'</td><td>'+seedsLeft(sd)+' из '+sd.qty+' '+esc(sd.unit||'пакетик')+'</td></tr>').join('');
+  return '<h1>🌱 Мой сад · сезон '+year+'</h1>'
+    +'<p class="pnote">Лист «Сезон» · напечатано '+fmt(new Date().toISOString())+' · данные хранятся локально в приложении «Дневник садовода»</p>'
+    +'<h2>Участки</h2><table><tr><th>Участок</th><th>Размер</th><th>Описание</th></tr>'+rowsPlots+'</table>'
+    +'<h2>Дневник ('+ENTRIES.length+' записей)</h2><table><tr><th>Дата</th><th>Где</th><th>Запись</th></tr>'+rowsEntries+'</table>'
+    +'<h2>Урожай · всего '+totalKg.toFixed(1).replace('.',',')+' кг</h2><table><tr><th>Культура</th><th>Собрано</th></tr>'+(rowsHarvest||'<tr><td colspan="2">Сборов пока нет</td></tr>')+'</table>'
+    +'<h2>Задачи сезона</h2><table><tr><th>Дата</th><th>Задача</th><th>Статус</th></tr>'+rowsTasks+'</table>'
+    +'<h2>Семена · остатки</h2><table><tr><th>Семена</th><th>Осталось</th></tr>'+(rowsSeeds||'<tr><td colspan="2">Нет данных</td></tr>')+'</table>'
+    +'<p class="pnote">Подсказка: в браузере выберите «Сохранить как PDF», чтобы поделиться листом.</p>';
+}
+function printSeason(){ $('printSheet').innerHTML=printSeasonHtml(); window.print(); }
+$('printBtn').addEventListener('click',printSeason);
 
 /* =====================================================
    ГЛАВНАЯ
