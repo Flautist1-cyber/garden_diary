@@ -94,6 +94,7 @@ window.__gdErrs=[];
 .seedsbar{height:6px;background:#eee9dc;border-radius:99px;overflow:hidden;margin-top:5px}
 .seedsbar i{display:block;height:100%;background:var(--green)}
 .seedsbar i.low{background:#e08a3c}
+.seed-exp{color:#b86a1d}.seed-exp.expired{color:#b3261e}
 .seedbtn{border:1px solid var(--line);background:#fff;border-radius:9px;padding:5px 9px;font-weight:800;cursor:pointer;font-family:inherit}
 .seedbuy{border:0;background:#fff4df;color:#8a5a12;border-radius:9px;padding:6px 9px;font-weight:800;cursor:pointer;font-family:inherit}
 .printSheet{display:none}
@@ -1972,10 +1973,17 @@ const SHOP=[
 const SEEDS=[
   {id:'sd-tom', varietyId:'v-tom', name:'Томат «Чёрный принц»', qty:2, sown:1, unit:'пакетик', year:2026, note:'Всхожесть отличная'},
   {id:'sd-cuc', varietyId:'v-cuc', name:'Огурец «Мунц»', qty:1, sown:1, unit:'пакетик', year:2026, note:'Посеяно всё — докупить к маю'},
-  {id:'sd-pep', varietyId:'v-pep', name:'Перец «Торпедо»', qty:3, sown:1, unit:'пакетик', year:2026, note:'Дорогой, хранить до весны'},
-  {id:'sd-rad', varietyId:'', name:'Редис «18 дней»', qty:1, sown:0, unit:'пакетик', year:2026, note:'Подсев каждые 2 недели'}
+  {id:'sd-pep', varietyId:'v-pep', name:'Перец «Торпедо»', qty:3, sown:1, unit:'пакетик', year:2021, note:'Дорогой, хранить до весны'},
+  {id:'sd-rad', varietyId:'', name:'Редис «18 дней»', qty:1, sown:0, unit:'пакетик', year:2022, note:'Подсев каждые 2 недели'}
 ];
 function seedsLeft(sd){ return Math.max(0,(sd.qty||0)-(sd.sown||0)); }
+/* K-11: срок годности семян — всхожесть гарантирована до конца посевного сезона (30 июня) года year+4 */
+const SEED_SHELF_YEARS=4;
+function seedExpiry(sd){ return sd&&sd.year?new Date(sd.year+SEED_SHELF_YEARS,5,30):null; }
+function seedDaysLeft(sd){ const e=seedExpiry(sd); if(!e) return null; const t=new Date(TODAY.y,TODAY.m,TODAY.day); return Math.round((e-t)/864e5); }
+function seedExpired(sd){ const d=seedDaysLeft(sd); return d!==null&&d<0; }
+function seedExpiringSoon(sd){ const d=seedDaysLeft(sd); return d!==null&&d>=0&&d<=30; }
+function seedExpiryLabel(sd){ const d=seedDaysLeft(sd); if(d===null) return ''; if(d<0) return '⏰ просрочены '+(-d)+' дн. назад'; return '⏰ просрочатся через '+d+' дн.'; }
 function seedsToBuy(){ return SEEDS.filter(sd=>seedsLeft(sd)<=0); }
 function seedVariety(sd){ return sd&&sd.varietyId?VARIETIES.find(v=>v.id===sd.varietyId):null; }
 const VAR_STATUS={
@@ -4794,7 +4802,7 @@ function renderSeeds(){
       +'<b style="font-size:13.5px">'+esc(sd.name)+'</b>'
       +'<div class="seedsbar"><i class="'+(left<=0?'low':'')+'" style="width:'+pct+'%"></i></div>'
       +'<div style="font-size:12px;color:var(--ink2);margin-top:4px">осталось '+left+' из '+sd.qty+' '+esc(sd.unit||'пакетик')
-      +(left<=0?' · <b style="color:#b86a1d">докупить к сезону</b>':'')+(sd.note?' · '+esc(sd.note):'')+'</div></div>'
+      +(left<=0?' · <b style="color:#b86a1d">докупить к сезону</b>':'')+(sd.note?' · '+esc(sd.note):'')+(seedDaysLeft(sd)!==null?' · <b class="seed-exp'+(seedExpired(sd)?' expired':'')+'">'+seedExpiryLabel(sd)+'</b>':'')+'</div></div>'
       +'<button type="button" class="seedbtn" data-seed-minus="'+sd.id+'" aria-label="Использовано ещё">−1</button>'
       +'<button type="button" class="seedbtn" data-seed-plus="'+sd.id+'" aria-label="Вернуть пакетик">+1</button>'
       +(left<=0?'<button type="button" class="seedbuy" data-seed-buy="'+sd.id+'">🛒 докупить</button>':'')

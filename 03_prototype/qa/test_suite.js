@@ -5222,6 +5222,27 @@ t('54.4 K-18: кнопка 📲 installBtn + beforeinstallprompt',()=>{
   return (d.getElementById('installBtn')&&html.includes('beforeinstallprompt'))?{ok:1}:{ok:0,got:'installBtn'};
 });
 
+t('55.1 K-11: seedExpiry — 30 июня года year+4, без года → null',()=>{
+  const {w}=boot('?demo=1');
+  const r=w.eval("JSON.stringify([seedExpiry({year:2022}).toISOString().slice(0,10), seedExpiry({})])");
+  return r==='["2026-06-30",null]'?{ok:1}:{ok:0,got:r};
+});
+t('55.2 K-11: seedDaysLeft от демо-даты 13.06.2026',()=>{
+  const {w}=boot('?demo=1');
+  const r=w.eval("JSON.stringify([seedDaysLeft({year:2022}), seedDaysLeft({year:2021}), seedDaysLeft({year:2026})])");
+  return r==='[17,-348,1478]'?{ok:1}:{ok:0,got:r};
+});
+t('55.3 K-11: seedExpiringSoon/seedExpired + label',()=>{
+  const {w}=boot('?demo=1');
+  const r=w.eval("JSON.stringify([seedExpiringSoon({year:2022}),seedExpired({year:2022}),seedExpiringSoon({year:2021}),seedExpired({year:2021}),seedExpiringSoon({year:2026}),seedExpiryLabel({year:2022}),seedExpiryLabel({year:2021})])");
+  return r==='[true,false,false,true,false,"⏰ просрочатся через 17 дн.","⏰ просрочены 348 дн. назад"]'?{ok:1}:{ok:0,got:r};
+});
+t('55.4 K-11: renderSeeds — бейдж «просрочатся через 17 дн.» в списке',()=>{
+  const {d}=boot('?demo=1');
+  const html=d.getElementById('seedsList').innerHTML;
+  return (html.includes('просрочатся через 17 дн.')&&html.includes('seed-exp'))?{ok:1}:{ok:0,got:html.slice(0,120)};
+});
+
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
 console.log('\nPASS: '+PASS+'  FAIL: '+FAIL+'  WARN: '+WARN);
