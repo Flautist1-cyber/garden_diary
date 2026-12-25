@@ -627,6 +627,62 @@ await t('L43e E-1: drag на занятую клетку (4,3) отклонён 
   return ok?1:JSON.stringify(r);
 });
 await shot('36_e1_sheet');
+await t('L44 H-1: соседи на клетках — огурец рядом с томатом даёт предупреждение и подсветку nbad/ngood',async()=>{
+  await p.evaluate(()=>{
+    window.eval("PLANTINGS.push({id:'pl-h1-cuc',varietyId:'v-cuc',plotId:'lipki',objId:'o-bed3',qty:1,status:'growing',year:2026,cell:{i:6,j:0}}); save(); if(typeof closeSheet==='function') closeSheet(); openSheet('o-bed3');");
+  });
+  await p.waitForTimeout(350);
+  const warn=await p.evaluate(()=>{
+    const w=document.querySelector('#shLayout .cellwarn');
+    return w?w.textContent.replace(/\s+/g,' '):'';
+  });
+  await p.click('#shLayout .plcell-chip[data-cellplid="pl-v-tom"]');
+  await p.waitForTimeout(250);
+  const r=await p.evaluate(()=>{
+    const box=document.getElementById('shLayout');
+    const bad=box.querySelector('.cellnbrs .cellnbr.bad');
+    const nbrs=box.querySelector('.cellnbrs');
+    const cCuc=box.querySelector('.bcell[data-ci="6"][data-cj="0"]');
+    return {
+      nbrHead:nbrs?nbrs.querySelector('.cellnbr-head').textContent:'',
+      bad:bad?bad.textContent.replace(/\s+/g,' '):'',
+      cucClass:cCuc?cCuc.className:'',
+      other:box.querySelectorAll('.bcell.nbad').length,
+      toast:document.getElementById('toast').textContent
+    };
+  });
+  await shot('37_h1_companion');
+  const ok=/Плохие соседи/.test(warn)&&/Огурец/.test(warn)&&/влажн/.test(warn)
+    &&r.nbrHead==='Соседи: 🍅 Томат Чёрный принц'
+    &&/Огурец/.test(r.bad)&&/влажн/.test(r.bad)
+    &&r.cucClass.includes('nbad')&&r.other===1;
+  return ok?1:JSON.stringify({warn:warn.slice(0,140),...r}).slice(0,420);
+});
+await t('L44b H-1: модалка посадки — выбор клетки у огурца показывает плохого соседа, занятая клетка не в счёт',async()=>{
+  await p.click('#shPlantAdd'); await p.waitForTimeout(350);
+  const open=await p.evaluate(()=>document.getElementById('plantingModal').classList.contains('on')
+    &&document.getElementById('plCellWrap').style.display!=='none');
+  const auto=await p.evaluate(()=>{
+    const n=document.querySelector('#plCellNbr .cellnbr.bad');
+    return {nbad:document.querySelectorAll('#plCellGrid .bcell.nbad').length,
+      txt:n?n.textContent.replace(/\s+/g,' '):'', info:document.getElementById('plCellInfo').textContent};
+  });
+  await p.click('#plCellGrid .bcell[data-pci="6"][data-pcj="1"]'); await p.waitForTimeout(200);
+  const info=await txt('#plCellInfo');
+  const bad=await p.evaluate(()=>{
+    const n=document.querySelector('#plCellNbr .cellnbr.bad');
+    const c=document.querySelector('#plCellGrid .bcell[data-pci="6"][data-pcj="0"]');
+    return {txt:n?n.textContent.replace(/\s+/g,' '):'', cls:c?c.className:'',
+      nbad:document.querySelectorAll('#plCellGrid .bcell.nbad').length};
+  });
+  await p.click('#plCancel'); await p.waitForTimeout(250);
+  const closed=await p.evaluate(()=>!document.getElementById('plantingModal').classList.contains('on'));
+  const ok=open&&/Огурец/.test(auto.txt)&&auto.nbad===1&&/клетк/i.test(auto.info)
+    &&info==='Клетка 7×2 · 1 шт → 1 кл.'
+    &&/Огурец/.test(bad.txt)&&/влажн/.test(bad.txt)&&bad.cls.includes('nbad')&&bad.nbad===1
+    &&closed;
+  return ok?1:JSON.stringify({open,auto,info,bad,closed}).slice(0,450);
+});
 await p.evaluate(()=>{ closeSheet && closeSheet(); });
 await p.waitForTimeout(200);
 

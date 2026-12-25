@@ -5584,6 +5584,129 @@ t('59.12 E-1 UI: клетки грядки 30×30 ↔ 40×40 — пересчё�
   return ok?{ok:1}:{ok:0,got:JSON.stringify({before,cells40,lay40,dom40,meta40,btn40,lines,saved40,cells30,total30,btn30})};
 });
 
+/* ===== 60. H-1: совместимость соседей на клетках ===== */
+t('60.1 H-1: companionGroup — группы культур; companionPairInfo — хорошо/плохо/нейтрально',()=>{
+  const {w}=boot('?demo=1');
+  const r=JSON.parse(w.eval(`JSON.stringify({
+    groups:{
+      tom:companionGroup('Томат «Чёрный принц»'), pep:companionGroup('Перец «Торпедо»'),
+      cuc:companionGroup('Огурец «Мунц»'), bas:companionGroup('Базилик'), dill:companionGroup('Укроп'),
+      mint:companionGroup('Мята'), onion:companionGroup('Лук репчатый'), garlic:companionGroup('Чеснок'),
+      carrot:companionGroup('Морковь'), beet:companionGroup('Свёкла'), leg:companionGroup('Фасоль'),
+      pea:companionGroup('Горох'), cab:companionGroup('Капуста белокочанная'), rad:companionGroup('Редис'),
+      grn:companionGroup('Салат листовой'), str:companionGroup('Земляника «Альбион»'),
+      corn:companionGroup('Кукуруза'), pot:companionGroup('Картофель'), unk:companionGroup('Монстера')
+    },
+    bad:companionPairInfo('Томат «Чёрный принц»','Огурец «Мунц»'),
+    good:companionPairInfo('Томат «Чёрный принц»','Базилик'),
+    carrotOnion:companionPairInfo('Морковь','Лук репчатый'),
+    same:companionPairInfo('Томат «А»','Томат «Б»'),
+    unk:companionPairInfo('Монстера','Фикус'),
+    mint:companionPairInfo('Мята','Томат'),
+    beetBeans:companionPairInfo('Свёкла','Фасоль'),
+    cabMint:companionPairInfo('Капуста','Мята'),
+    tomDill:companionPairInfo('Томат','Укроп')
+  })`));
+  const g=r.groups;
+  const ok=g.tom==='tomato'&&g.pep==='pepper'&&g.cuc==='cucumber'&&g.bas==='herb'&&g.dill==='dill'
+    &&g.mint==='mint'&&g.onion==='onion'&&g.garlic==='onion'&&g.carrot==='carrot'&&g.beet==='beet'
+    &&g.leg==='legume'&&g.pea==='legume'&&g.cab==='cabbage'&&g.rad==='radish'&&g.grn==='greens'
+    &&g.str==='strawberry'&&g.corn==='corn'&&g.pot==='potato'&&g.unk==='other'
+    &&r.bad.status==='bad'&&/влажн/.test(r.bad.tip)&&r.bad.icon==='⚠️'
+    &&r.good.status==='good'&&/Базилик/.test(r.good.tip)&&r.good.icon==='✅'
+    &&r.carrotOnion.status==='good'
+    &&r.same.status==='neutral'&&/Одна культура/.test(r.same.tip)
+    &&r.unk.status==='neutral'&&r.unk.icon==='•'
+    &&r.mint.status==='bad'&&r.beetBeans.status==='bad'&&r.cabMint.status==='good'&&r.tomDill.status==='bad';
+  return ok?{ok:1}:{ok:0,got:JSON.stringify(r).slice(0,600)};
+});
+t('60.2 H-1: companionNeighbors/bedCompanionIssues — соседи блока, good/bad-клетки, конфликт томат-огурец',()=>{
+  const {w}=boot('?demo=1');
+  const r=JSON.parse(w.eval(`(()=>{
+    VARIETIES.push({id:'v-bas', name:'Базилик', emo:'🌿'});
+    PLANTINGS.push({id:'pl-bas', varietyId:'v-bas', plotId:'lipki', objId:'o-bed3', qty:1, status:'growing', year:2026, cell:{i:1,j:3}});
+    PLANTINGS.push({id:'pl-cuc2', varietyId:'v-cuc', plotId:'lipki', objId:'o-bed3', qty:2, status:'growing', year:2026, cell:{i:7,j:1}});
+    const o=resolveObjInPlot('lipki','o-bed3');
+    const g=bedGrid(o);
+    const lay=bedSeasonLayout(o,2026);
+    const owner={}; lay.blocks.forEach(b=>b.cells.forEach(c=>{ owner[c.i+','+c.j]=b.p; }));
+    const block=lay.blocks.find(b=>String(b.p.id)==='pl-v-tom');
+    const nb=companionNeighbors(g,owner,block.cells,plantingVarietyName(block.p));
+    const iss=bedCompanionIssues(lay);
+    return JSON.stringify({used:lay.used, blocks:lay.blocks.length, conflicts:lay.conflicts.length,
+      cells:nb.cells, list:nb.list.map(it=>({id:it.p.id,status:it.info.status,n:it.count})),
+      issues:iss.map(it=>({a:it.a.id,b:it.b.id,status:it.status,tip:it.tip}))});
+  })()`));
+  const listOk=r.list.length===2
+    &&r.list.some(x=>x.id==='pl-bas'&&x.status==='good'&&x.n===2)
+    &&r.list.some(x=>x.id==='pl-cuc2'&&x.status==='bad'&&x.n===2);
+  const ok=r.used===15&&r.blocks===3&&r.conflicts===0&&listOk
+    &&r.cells['1,3']==='ngood'&&r.cells['7,1']==='nbad'&&!r.cells['8,1']&&!r.cells['1,1']
+    &&r.issues.length===1&&r.issues[0].a==='pl-v-tom'&&r.issues[0].b==='pl-cuc2'
+    &&r.issues[0].status==='bad'&&/влажн/.test(r.issues[0].tip);
+  return ok?{ok:1}:{ok:0,got:JSON.stringify(r).slice(0,600)};
+});
+t('60.3 H-1 UI: шит грядки — предупреждение о плохих соседях, выбор томата подсвечивает соседей и даёт советы',()=>{
+  const {d,w,$,click}=boot('?demo=1');
+  w.eval("VARIETIES.push({id:'v-bas',name:'Базилик',emo:'🌿'}); PLANTINGS.push({id:'pl-bas',varietyId:'v-bas',plotId:'lipki',objId:'o-bed3',qty:1,status:'growing',year:2026,cell:{i:1,j:3}}); PLANTINGS.push({id:'pl-cuc2',varietyId:'v-cuc',plotId:'lipki',objId:'o-bed3',qty:2,status:'growing',year:2026,cell:{i:7,j:1}}); openSheet('o-bed3');");
+  const box=$('shLayout');
+  const warn=box.querySelector('.cellwarn');
+  const warnTxt=warn?warn.textContent:'';
+  const noPick=!box.querySelector('.cellnbrs');
+  click(box.querySelector('.plcell-chip[data-cellplid="pl-v-tom"]'));
+  const nbr=box.querySelector('.cellnbrs');
+  const head=nbr?nbr.querySelector('.cellnbr-head').textContent:'';
+  const bad=nbr?nbr.querySelector('.cellnbr.bad'):null;
+  const good=nbr?nbr.querySelector('.cellnbr.good'):null;
+  const cBad=box.querySelector('.bcell[data-ci="7"][data-cj="1"]');
+  const cGood=box.querySelector('.bcell[data-ci="1"][data-cj="3"]');
+  const cSelf=box.querySelector('.bcell[data-ci="1"][data-cj="1"]');
+  const ok1=/Плохие соседи/.test(warnTxt)&&/Огурец/.test(warnTxt)&&/влажн/.test(warnTxt)&&noPick
+    &&head==='Соседи: 🍅 Томат Чёрный принц'
+    &&bad&&/Огурец/.test(bad.textContent)&&/влажн/.test(bad.textContent)
+    &&good&&/Базилик/.test(good.textContent)&&/пряные травы/.test(good.textContent)
+    &&cBad.classList.contains('nbad')&&cGood.classList.contains('ngood')
+    &&cSelf.classList.contains('pick')&&!cSelf.classList.contains('nbad')&&!cSelf.classList.contains('ngood')
+    &&!box.querySelector('.bcell[data-ci="10"][data-cj="5"]').classList.contains('nbad');
+  click(box.querySelector('.plcell-chip[data-cellplid="pl-v-tom"]'));
+  const off=!$('shLayout').querySelector('.cellnbrs')&&!$('shLayout').querySelector('.bcell.nbad');
+  return (ok1&&off)?{ok:1}:{ok:0,got:JSON.stringify({warnTxt:warnTxt.slice(0,80),head,bad:bad&&bad.textContent.slice(0,60),good:good&&good.textContent.slice(0,60),cBad:cBad.className,cGood:cGood.className,off})};
+});
+t('60.4 H-1 UI: модалка посадки — авто/выбор клетки показывает хороших и плохих соседей, занятая клетка не в счёт',()=>{
+  const {d,w,$,click}=boot('?demo=1');
+  w.eval("PLANTINGS.push({id:'pl-b4-cuc',varietyId:'v-cuc',plotId:'lipki',objId:'o-bed4',qty:2,status:'growing',year:2026,cell:{i:0,j:0}}); PLANTINGS.push({id:'pl-b4-pep',varietyId:'v-pep',plotId:'lipki',objId:'o-bed4',qty:1,status:'growing',year:2026,cell:{i:5,j:5}}); openSheet('o-bed4');");
+  click('shPlantAdd');
+  const preInfo=$('plCellInfo').textContent;
+  const preNbr=$('plCellNbr');
+  const preBad=preNbr.querySelector('.cellnbr.bad');
+  const preBadCell=d.querySelector('#plCellGrid .bcell[data-pci="1"][data-pcj="0"]');
+  const preNbad=d.querySelectorAll('#plCellGrid .bcell.nbad').length;
+  click(d.querySelector('#plCellGrid .bcell[data-pci="6"][data-pcj="5"]'));
+  const gInfo=$('plCellInfo').textContent;
+  const gNbr=$('plCellNbr');
+  const gGood=gNbr.querySelector('.cellnbr.good');
+  const gGoodCell=d.querySelector('#plCellGrid .bcell[data-pci="5"][data-pcj="5"]');
+  click(d.querySelector('#plCellGrid .bcell[data-pci="10"][data-pcj="6"]'));
+  const farInfo=$('plCellInfo').textContent;
+  const farNbr=$('plCellNbr').innerHTML;
+  const farMarks=d.querySelectorAll('#plCellGrid .bcell.ngood, #plCellGrid .bcell.nbad').length;
+  click(d.querySelector('#plCellGrid .bcell[data-pci="0"][data-pcj="1"]'));
+  const badNbr=$('plCellNbr');
+  const badLine=badNbr.querySelector('.cellnbr.bad');
+  const badMarks=d.querySelectorAll('#plCellGrid .bcell.nbad').length;
+  click('plCancel');
+  const ok=preInfo==='Авто: клетка 3×1 · 1 шт → 1 кл.'
+    &&preBad&&/Огурец/.test(preBad.textContent)&&/влажн/.test(preBad.textContent)
+    &&preBadCell.classList.contains('nbad')&&preNbad===1
+    &&gInfo==='Клетка 7×6 · 1 шт → 1 кл.'
+    &&gGood&&/Перец/.test(gGood.textContent)&&/Перец и томат/.test(gGood.textContent)
+    &&gGoodCell.classList.contains('ngood')
+    &&farInfo==='Клетка 11×7 · 1 шт → 1 кл.'&&farNbr===''&&farMarks===0
+    &&badLine&&/Огурец/.test(badLine.textContent)&&badMarks===2
+    &&!$('plantingModal').classList.contains('on');
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({preInfo,preBad:preBad&&preBad.textContent.slice(0,50),preNbad,gInfo,gGood:gGood&&gGood.textContent.slice(0,60),farInfo,farMarks,badMarks}).slice(0,500)};
+});
+
 (async()=>{ await Promise.all(pending);
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));

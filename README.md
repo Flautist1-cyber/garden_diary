@@ -19,7 +19,8 @@ GitHub Pages отдаёт корневой `index.html` — его собира�
 | `03_prototype/qa/` | `test_suite.js` (jsdom) + `live_test.js` (headless Chrome) |
 | `07_backend/` | API синхронизации (FastAPI) |
 | `08_vk/`, `08_production/` | VK-хостинг и прод-конфиги |
-| `06_roadmap/PLAN.md` | план работ по волнам |
+| `06_roadmap/PLAN.md` | план работ по волнам (A–H, §4.10 — волна H) |
+| `06_roadmap/PLAN_H.md` | детальный план волны H: соседи, автозадачи, касса, фото/отчёт |
 | `02_backlog/CLIENT_V2.md` | ТЗ клиентки, чек-лист |
 | `legal/` | соглашение и политика конфиденциальности |
 | `/index.html` (корень) | **не редактировать** — это копия прототипа для Pages |
@@ -37,6 +38,6 @@ GitHub Pages отдаёт корневой `index.html` — его собира�
 
 ```bash
 cd 03_prototype/qa
-node test_suite.js     # 516/516 jsdom (сам перезапустится с достаточным heap)
-node live_test.js      # 59/59 headless Chrome (нужен сервер: python3 -m http.server 8091)
+node test_suite.js     # 520/520 jsdom (сам перезапустится с достаточным heap)
+node live_test.js      # 61/61 headless Chrome (нужен сервер: python3 -m http.server 8091)
 ```

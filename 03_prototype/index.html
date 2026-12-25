@@ -687,6 +687,18 @@ window.__gdErrs=[];
   .bcell.dropok{outline:2px dashed var(--green-d); outline-offset:1px; background:#e8f5df}
   .bcell.dropbad{outline:2px dashed #b3541e; outline-offset:1px; background:#f8e5d8}
   .bcell.dragging{opacity:.45}
+  /* H-1: совместимость соседей на клетках */
+  .bcell.ngood{box-shadow:inset 0 0 0 2px #2f7a3f}
+  .bcell.nbad{box-shadow:inset 0 0 0 2px #c05621}
+  .bcell.ngood.other,.bcell.nbad.other{opacity:.92}
+  .cellnbrs{margin:7px 0 0; padding:7px 9px; border:1px solid var(--line); border-radius:10px; background:#fbfcf8}
+  .cellnbr-head{font-size:10.5px; font-weight:800; color:var(--ink2); text-transform:uppercase; letter-spacing:.03em; margin-bottom:3px}
+  .cellnbr{font-size:11.5px; line-height:1.35; padding:2px 0; display:flex; gap:5px; align-items:baseline; flex-wrap:wrap}
+  .cellnbr span{font-weight:700; color:var(--ink)}
+  .cellnbr small{font-size:11px; color:var(--ink2)}
+  .cellnbr.good span{color:#2f6b37}
+  .cellnbr.bad span{color:#9a4515}
+  .cellnbr.bad small{color:#7c3d14}
   #plCellWrap{margin-top:2px}
   #plCellWrap .cellgrid{max-height:210px; overflow-y:auto; margin-top:4px}
   #plCellAuto{flex:none; width:auto; margin-left:auto; padding:4px 10px; font-size:11px; border-radius:9px; line-height:1.2}
@@ -1679,6 +1691,7 @@ window.__gdErrs=[];
         <div id="plCellInfo" class="cellmeta"></div>
         <div id="plCellGrid" class="cellgrid" role="group" aria-label="Клетки грядки"></div>
         <div id="plCellHint" class="cellhint"></div>
+        <div id="plCellNbr"></div>
       </div>
       <label>Даты</label>
       <div class="mrow">
@@ -4783,7 +4796,8 @@ function renderPlantingCellPicker(){
   const d=plantingFormDraft();
   const obj=resolveObjInPlot(d.plotId,d.objId);
   const g=obj?bedGrid(obj):null;
-  if(!g){ wrap.style.display='none'; gridEl.innerHTML=''; if(info) info.textContent=''; if(hint) hint.textContent=''; return; }
+  const nbrBox=$('plCellNbr');
+  if(!g){ wrap.style.display='none'; gridEl.innerHTML=''; if(info) info.textContent=''; if(hint) hint.textContent=''; if(nbrBox) nbrBox.innerHTML=''; return; }
   wrap.style.display='';
   const key=d.plotId+'|'+d.objId;
   if(key!==plantingCellBedKey){ plantingCellBedKey=key; plantingCellSel=null; }
@@ -4798,6 +4812,8 @@ function renderPlantingCellPicker(){
   const prevSet={};
   if(prev) prev.forEach(c=>{ prevSet[c.i+','+c.j]=1; });
   const prevBad=!!prev&&!prev.every(c=>cellInGrid(g,c)&&owner[c.i+','+c.j]===undefined);
+  const prevValid=prev?prev.filter(c=>cellInGrid(g,c)):[];
+  const nbr=prevValid.length?companionNeighbors(g,owner,prevValid,(d.v&&d.v.name)||''):{cells:{},list:[]};
   const emo=(d.v&&d.v.emo)||'🌱';
   let h='';
   for(let j=0;j<g.rows;j++){
@@ -4808,6 +4824,7 @@ function renderPlantingCellPicker(){
       let cls='bcell', style='', content='';
       if(op){
         cls+=' on other';
+        if(!inPrev&&nbr.cells[i+','+j]) cls+=' '+nbr.cells[i+','+j];
         style=' style="background:'+plantingColor(op)+'"';
         const oc=plantingCell(op), ov=plantingVariety(op);
         if(oc&&oc.i===i&&oc.j===j) content=pEsc((ov&&ov.emo)||'🌱');
@@ -4822,6 +4839,7 @@ function renderPlantingCellPicker(){
   }
   gridEl.setAttribute('style','--cols:'+g.cols);
   gridEl.innerHTML=h;
+  if(nbrBox) nbrBox.innerHTML=companionNbrsHtml('Соседи: '+(d.v&&d.v.name?String(d.v.name):'посадки'), nbr.list);
   if(info){
     let t='';
     if(anchor){
@@ -4854,6 +4872,7 @@ function resetPlantingCellPick(){
   plantingCellSel=null; plantingCellBedKey='';
   const w=$('plCellWrap'); if(w) w.style.display='none';
   const g=$('plCellGrid'); if(g) g.innerHTML='';
+  const nb=$('plCellNbr'); if(nb) nb.innerHTML='';
 }
 let harvestEditId=null, harvestCtx={};
 function fillPlantingVarietySelect(selId){
@@ -5803,6 +5822,172 @@ function plantingShortName(p){
   if(!v) return '🌱 Сорт';
   return (v.emo||'🌱')+' '+String(v.name||'').replace(/[«»"]/g,'').replace(/\s+/g,' ').trim();
 }
+function plantingVarietyName(p){
+  const v=p?plantingVariety(p):null;
+  return v&&v.name?String(v.name):'';
+}
+/* H-1: совместимость соседей — группы культур и таблица пар (только локальные данные) */
+const COMPANION_GROUPS={
+  tomato:{label:'томаты', emoji:'🍅'},
+  pepper:{label:'перцы и баклажаны', emoji:'🌶️'},
+  potato:{label:'картофель', emoji:'🥔'},
+  cucumber:{label:'огурцы и тыквенные', emoji:'🥒'},
+  legume:{label:'бобовые', emoji:'🫘'},
+  onion:{label:'лук и чеснок', emoji:'🧅'},
+  carrot:{label:'морковь', emoji:'🥕'},
+  beet:{label:'свёкла', emoji:'🍠'},
+  cabbage:{label:'капуста', emoji:'🥬'},
+  radish:{label:'редис и репа', emoji:'🌱'},
+  greens:{label:'салат и зелень', emoji:'🥗'},
+  herb:{label:'пряные травы', emoji:'🌿'},
+  dill:{label:'укроп и фенхель', emoji:'🌿'},
+  mint:{label:'мята', emoji:'🌿'},
+  strawberry:{label:'земляника', emoji:'🍓'},
+  corn:{label:'кукуруза', emoji:'🌽'},
+  other:{label:'прочее', emoji:'🌱'}
+};
+function companionGroup(name){
+  const s=String(name==null?'':name).toLowerCase();
+  if(!s) return 'other';
+  if(/картоф|батат/.test(s)) return 'potato';
+  if(/томат|помидор/.test(s)) return 'tomato';
+  if(/перец|перц|баклажан/.test(s)) return 'pepper';
+  if(/огур|кабач|тыкв|патиссон/.test(s)) return 'cucumber';
+  if(/фасол|горох|боб|чечевиц|нут|соя/.test(s)) return 'legume';
+  if(/чеснок|лук/.test(s)) return 'onion';
+  if(/морков|пастернак/.test(s)) return 'carrot';
+  if(/свёкл|свекл/.test(s)) return 'beet';
+  if(/капуст|брокколи|кольраби|брюссель/.test(s)) return 'cabbage';
+  if(/редис|редьк|репа|репу|репой|репк/.test(s)) return 'radish';
+  if(/земляник|клубник/.test(s)) return 'strawberry';
+  if(/кукуруз/.test(s)) return 'corn';
+  if(/мят|мелисс/.test(s)) return 'mint';
+  if(/укроп|фенхель|фенхел|тмин|кориандр|анис/.test(s)) return 'dill';
+  if(/укроп|петрушк|базилик|тимьян|чабер|розмарин|шалфей|тархун|эстрагон|душиц|орегано|майоран|иссоп/.test(s)) return 'herb';
+  if(/салат|шпинат|руккол|щавел|зелен|горчиц|кресс|айсберг|ромэн|мангольд/.test(s)) return 'greens';
+  return 'other';
+}
+const COMPANION_RULES=[
+  ['tomato','herb','good','Базилик и пряные травы отпугивают вредителей и улучшают вкус томатов.'],
+  ['tomato','carrot','good','Морковь рыхлит почву рядом с томатами, а те отпугивают морковную муху.'],
+  ['tomato','onion','good','Лук и чеснок отпугивают тлю и совку от томатов.'],
+  ['tomato','greens','good','Салат прикрывает почву от пересыхания, пока томаты не сомкнулись.'],
+  ['tomato','pepper','good','Перец и томат любят одинаковые тепло и полив — просто не загущай посадку.'],
+  ['tomato','cucumber','bad','Томату нужен сухой воздух, огурцу — влажный: разведи их по разным краям грядки.'],
+  ['tomato','potato','bad','У томата и картофеля общие болезни (фитофтора) — рядом не сажать.'],
+  ['tomato','cabbage','bad','Капуста угнетает томат и спорит с ним за азот.'],
+  ['tomato','dill','bad','Укроп угнетает томаты — сей его отдельной грядкой.'],
+  ['tomato','mint','bad','Мята быстро разрастается и душит томат — только в отдельном горшке.'],
+  ['cucumber','legume','good','Бобовые обогащают почву азотом — огурцы растут крепче.'],
+  ['cucumber','corn','good','Кукуруза прикрывает огурцы от ветра и палящего солнца.'],
+  ['cucumber','radish','good','Редис отпугивает огуречных вредителей и быстро освобождает место.'],
+  ['cucumber','greens','good','Салат прикрывает почву и сохраняет влагу для огурцов.'],
+  ['cucumber','dill','good','Укроп привлекает к огурцам полезных насекомых.'],
+  ['cucumber','onion','bad','Лук и чеснок угнетают огурцы — держи их на соседней грядке.'],
+  ['cucumber','potato','bad','Огурцам и картофелю тесно вместе: общие болезни и борьба за влагу.'],
+  ['cucumber','mint','bad','Мята сильно разрастается и угнетает огурцы.'],
+  ['legume','potato','good','Фасоль и горох отпугивают колорадского жука от картофеля.'],
+  ['legume','corn','good','Классическое трио: кукуруза, бобовые и тыквенные прикрывают друг друга.'],
+  ['legume','carrot','good','Морковь и бобовые хорошо соседствуют и не мешают друг другу.'],
+  ['legume','beet','bad','Свёкла угнетает фасоль и горох — разведи их по разным грядкам.'],
+  ['legume','onion','bad','Лук и чеснок угнетают бобовые — рядом сажать не стоит.'],
+  ['onion','carrot','good','Лук и морковь взаимно отпугивают луковую и морковную муху.'],
+  ['onion','beet','good','Лук защищает свёклу от вредителей и не мешает корнеплоду.'],
+  ['onion','cabbage','good','Лук и чеснок отпугивают капустных вредителей.'],
+  ['onion','strawberry','good','Фитонциды лука и чеснока защищают землянику от серой гнили.'],
+  ['carrot','radish','good','Редис рыхлит почву и не мешает моркови.'],
+  ['carrot','greens','good','Салат и шпинат прикрывают почву вокруг моркови.'],
+  ['carrot','dill','bad','Укроп и фенхель угнетают морковь — сей их отдельно.'],
+  ['carrot','mint','bad','Мята разрастается корнями и мешает корнеплодам.'],
+  ['beet','greens','good','Салат прикрывает почву и сохраняет влагу для свёклы.'],
+  ['cabbage','herb','good','Пряные травы отпугивают капустную белянку.'],
+  ['cabbage','mint','good','Мята отпугивает капустных вредителей — только ограничивай корни.'],
+  ['cabbage','dill','good','Укроп привлекает к капусте полезных насекомых.'],
+  ['cabbage','strawberry','bad','Капуста и земляника угнетают друг друга — рядом не сажать.'],
+  ['radish','greens','good','Редис и салат успевают друг за другом и прикрывают почву.'],
+  ['strawberry','greens','good','Салат прикрывает почву вокруг кустиков земляники.'],
+  ['strawberry','legume','good','Бобовые обогащают почву азотом рядом с земляникой.']
+];
+const COMPANION_MAP={};
+COMPANION_RULES.forEach(r=>{
+  const k=r[0]<r[1]?r[0]+'|'+r[1]:r[1]+'|'+r[0];
+  COMPANION_MAP[k]={status:r[2], tip:r[3]};
+});
+const COMPANION_STATUS={
+  good:{icon:'✅', label:'хорошо'},
+  bad:{icon:'⚠️', label:'плохо'},
+  neutral:{icon:'•', label:'нейтрально'}
+};
+function companionPairInfo(nameA,nameB){
+  const a=companionGroup(nameA), b=companionGroup(nameB);
+  const ga=COMPANION_GROUPS[a]||COMPANION_GROUPS.other;
+  const gb=COMPANION_GROUPS[b]||COMPANION_GROUPS.other;
+  const k=a<b?a+'|'+b:b+'|'+a;
+  const rule=COMPANION_MAP[k];
+  let status='neutral', tip='';
+  if(rule&&a!==b){ status=rule.status; tip=rule.tip; }
+  else if(a===b&&a!=='other'){ status='neutral'; tip='Одна культура рядом — нормально, но следи за проветриванием и не загущай.'; }
+  else if(a==='mint'||b==='mint'){ tip='Мята сильно разрастается — лучше держать её в отдельном горшке.'; }
+  else { tip='Нейтральное соседство — следи, чтобы хватало места и света.'; }
+  const st=COMPANION_STATUS[status]||COMPANION_STATUS.neutral;
+  return {a:a, b:b, aLabel:ga.label, bLabel:gb.label, status:status, tip:tip, icon:st.icon, statusLabel:st.label};
+}
+/* соседи блока/клеток: ownerMap хранит id или объект посадки; возвращает
+   клетки-соседи с классом ngood/nbad и сводку по посадкам */
+function companionNeighbors(g, ownerMap, cells, name){
+  const out={cells:{}, list:[]};
+  if(!g||!ownerMap||!cells||!cells.length) return out;
+  const own={}; cells.forEach(c=>{ if(c) own[c.i+','+c.j]=1; });
+  const seen={};
+  cells.forEach(c=>{
+    if(!c||!cellInGrid(g,c)) return;
+    for(let dj=-1;dj<=1;dj++) for(let di=-1;di<=1;di++){
+      if(!di&&!dj) continue;
+      const i=c.i+di, j=c.j+dj;
+      if(i<0||j<0||i>=g.cols||j>=g.rows) continue;
+      const kk=i+','+j;
+      if(own[kk]) continue;
+      const raw=ownerMap[kk];
+      if(raw===undefined||raw===null||raw==='') continue;
+      const p=(raw&&typeof raw==='object')?raw:PLANTINGS.find(x=>x&&String(x.id)===String(raw));
+      if(!p) continue;
+      const info=companionPairInfo(name, plantingVarietyName(p));
+      if(info.status==='good') out.cells[kk]='ngood';
+      else if(info.status==='bad') out.cells[kk]='nbad';
+      const pid=String(p.id);
+      if(!seen[pid]){ seen[pid]={p:p, info:info, count:0}; out.list.push(seen[pid]); }
+      seen[pid].count++;
+    }
+  });
+  return out;
+}
+function companionNbrsHtml(title, list){
+  if(!list||!list.length) return '';
+  let h='<div class="cellnbrs"><div class="cellnbr-head">'+pEsc(title)+'</div>';
+  list.forEach(it=>{
+    const info=it.info||companionPairInfo('', '');
+    h+='<div class="cellnbr '+info.status+'"><span>'+info.icon+' '+pEsc(plantingShortName(it.p))+'</span>'
+      +'<small>'+pEsc(info.tip)+'</small></div>';
+  });
+  return h+'</div>';
+}
+function bedCompanionIssues(lay){
+  const out=[];
+  if(!lay||!lay.grid||!lay.blocks||!lay.blocks.length) return out;
+  const owner={};
+  lay.blocks.forEach(b=>b.cells.forEach(c=>{ owner[c.i+','+c.j]=b.p; }));
+  const seen={};
+  lay.blocks.forEach(b=>{
+    const res=companionNeighbors(lay.grid, owner, b.cells, plantingVarietyName(b.p));
+    res.list.forEach(it=>{
+      if(it.info.status!=='bad') return;
+      const k=[String(b.p.id),String(it.p.id)].sort().join('|');
+      if(seen[k]) return; seen[k]=1;
+      out.push({a:b.p, b:it.p, status:'bad', tip:it.info.tip});
+    });
+  });
+  return out;
+}
 function blockAtCell(lay,i,j){
   if(!lay) return null;
   for(let n=0;n<lay.blocks.length;n++){
@@ -5842,9 +6027,11 @@ function renderBedLayout(o){
   const year=seasonYear();
   const lay=bedSeasonLayout(o,year);
   if(cellPickId&&!lay.plantings.some(p=>String(p.id)===String(cellPickId))) cellPickId=null;
-  const owner={};
-  lay.blocks.forEach(b=>b.cells.forEach(c=>{ owner[c.i+','+c.j]=b; }));
+  const owner={}, ownerPl={};
+  lay.blocks.forEach(b=>b.cells.forEach(c=>{ owner[c.i+','+c.j]=b; ownerPl[c.i+','+c.j]=b.p; }));
   const selPl=cellPickId?lay.plantings.find(p=>String(p.id)===String(cellPickId)):null;
+  const selBlock=selPl?lay.blocks.find(b=>String(b.p.id)===String(selPl.id))||null:null;
+  const selNbr=selBlock?companionNeighbors(g,ownerPl,selBlock.cells,plantingVarietyName(selBlock.p)):{cells:{},list:[]};
   let h='<div class="cellmeta"><span>Свободно <b>'+lay.free+'</b> из '+lay.total+' клеток</span>'
     +'<span class="cellsize">Клетки: '
     +'<button type="button" class="'+(g.cw===0.3&&g.ch===0.3?'on':'')+'" data-cellsize="0.3" aria-pressed="'+(g.cw===0.3&&g.ch===0.3)+'">30×30</button>'
@@ -5862,6 +6049,10 @@ function renderBedLayout(o){
   const warns=[];
   if(lay.overcrowded) warns.push('Загущение: посадкам нужно '+lay.needed+' клеток, а на грядке '+lay.total+' — уменьши количество или расширь грядку');
   lay.conflicts.forEach(c=>{ warns.push('«'+plantingShortName(c.p)+'» не помещается в '+c.count+' кл. — выбери другую клетку'); });
+  const cIssues=bedCompanionIssues(lay);
+  cIssues.slice(0,2).forEach(it=>{
+    warns.push('Плохие соседи: «'+plantingShortName(it.a)+'» и «'+plantingShortName(it.b)+'» — '+it.tip);
+  });
   if(warns.length) h+='<div class="cellwarn">⚠️ '+pEsc(warns.join('; '))+'</div>';
   h+='<div class="cellgrid" style="--cols:'+g.cols+'" data-oid="'+pEsc(o.id)+'" role="group" aria-label="Клетки грядки '+g.cols+' на '+g.rows+'">';
   for(let j=0;j<g.rows;j++){
@@ -5873,10 +6064,12 @@ function renderBedLayout(o){
       const label='Клетка '+(i+1)+', '+(j+1)+(b?': '+plantingShortName(b.p):': свободно');
       const style=b?' style="background:'+plantingColor(b.p)+'"':'';
       const content=(b&&first&&v&&v.emo)?esc(v.emo):'';
-      h+='<button type="button" tabindex="-1" class="bcell '+(b?'on':'free')+(isSel?' pick':'')+'" data-ci="'+i+'" data-cj="'+j+'"'+(b?' data-owner="'+pEsc(b.p.id)+'"':'')+style+' aria-label="'+pEsc(label)+'">'+content+'</button>';
+      const ncls=(b&&!isSel&&selNbr.cells[i+','+j])?' '+selNbr.cells[i+','+j]:'';
+      h+='<button type="button" tabindex="-1" class="bcell '+(b?'on':'free')+(isSel?' pick':'')+ncls+'" data-ci="'+i+'" data-cj="'+j+'"'+(b?' data-owner="'+pEsc(b.p.id)+'"':'')+style+' aria-label="'+pEsc(label)+'">'+content+'</button>';
     }
   }
   h+='</div>';
+  if(selBlock) h+=companionNbrsHtml('Соседи: '+plantingShortName(selBlock.p), selNbr.list);
   if(cellPickId) h+='<div class="cellact"><button type="button" class="sbtn" id="cellUnplace">✖ Снять с грядки</button></div>';
   h+='<div class="cellhint">'+(lay.plantings.length
     ?(cellPickId?'Тапни клетку — посадка встанет туда. Занятые клетки подсвечиваются.'
