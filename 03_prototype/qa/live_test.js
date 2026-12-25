@@ -686,6 +686,59 @@ await t('L44b H-1: модалка посадки — выбор клетки у 
 await p.evaluate(()=>{ closeSheet && closeSheet(); });
 await p.waitForTimeout(200);
 
+await t('L45 Котопыт 4.0: SVG-маскот виден, зрачки следят за курсором, тап — прыжок/сердечки/реплика',async()=>{
+  await p.evaluate(()=>{ try{ if($('obWrap')&&$('obWrap').classList.contains('on')&&$('obSkip')) $('obSkip').click(); }catch(e){} try{ setTab('home'); }catch(e){} });
+  await p.waitForTimeout(600);
+  const vis=await p.evaluate(()=>{
+    const b=document.getElementById('buddy'), s=document.getElementById('buddySvg');
+    if(!b||!s) return {ok:false};
+    const r=s.getBoundingClientRect(), cs=getComputedStyle(s);
+    return {ok:r.width>40&&r.height>40&&cs.visibility!=='hidden'&&cs.opacity!=='0',
+      on:b.classList.contains('on'), stage:s.getAttribute('data-stage'), pose:s.getAttribute('data-pose')};
+  });
+  const box=await p.locator('#buddySvg').boundingBox();
+  if(!box) return 'нет bbox #buddySvg';
+  await p.mouse.move(30,300); await p.waitForTimeout(220);
+  const pupL=await p.evaluate(()=>[...document.querySelectorAll('#buddySvg .b-pupil')].map(x=>x.style.transform).join('|'));
+  await p.mouse.move(400,180); await p.waitForTimeout(220);
+  const pupR=await p.evaluate(()=>[...document.querySelectorAll('#buddySvg .b-pupil')].map(x=>x.style.transform).join('|'));
+  await p.mouse.click(box.x+box.width/2, box.y+box.height/2); await p.waitForTimeout(160);
+  const tap=await p.evaluate(()=>{
+    const b=document.getElementById('buddy'), s=document.getElementById('buddySvg');
+    const h=s.querySelector('.b-hearts');
+    return {cls:b.className, pose:s.getAttribute('data-pose'), mood:s.getAttribute('data-mood'),
+      hearts:h?getComputedStyle(h).display:'', say:($('buddySay')||{}).textContent||''};
+  });
+  const ok=vis.ok&&vis.on&&pupL!==pupR&&/translate\(-/.test(pupL)&&/translate\(-?0?\.?\d|translate\(0\./.test(pupR)
+    &&/tap/.test(tap.cls)&&tap.pose==='love'&&tap.mood==='open'&&tap.hearts==='block'&&tap.say.length>3;
+  return ok?1:JSON.stringify({vis,pupL,pupR,tap}).slice(0,400);
+});
+await t('L45b пиксельный кот в hero: виден на главной, клик — реплика в #catBubble и состояние idle',async()=>{
+  await p.evaluate(()=>{ const h=document.querySelector('.hero'); if(h) h.dataset.time='day';
+    try{ localStorage.setItem('gd_catMode','awake'); }catch(e){} catSet('idle'); });
+  await p.waitForTimeout(150);
+  const box=await p.locator('#pixelCat').boundingBox();
+  if(!box||box.width<10) return 'нет bbox #pixelCat';
+  await p.mouse.click(box.x+box.width/2, box.y+box.height/2); await p.waitForTimeout(260);
+  const r=await p.evaluate(()=>{
+    const b=document.getElementById('catBubble'), g=document.getElementById('pixelCat');
+    return {bubble:b.textContent, show:b.classList.contains('show'), state:g.getAttribute('data-state')};
+  });
+  const ok=r.show&&r.bubble.length>4&&r.state==='idle';
+  return ok?1:JSON.stringify(r).slice(0,300);
+});
+await t('L45b H-2: кнопка в календаре добавляет 14 задач из посадок и переживает перезагрузку',async()=>{
+  await p.evaluate(()=>{ try{ setTab('cal'); }catch(e){} });
+  await p.waitForTimeout(300);
+  const before=await p.evaluate(()=>TASKS.length);
+  await p.click('#autoTasksBtn'); await p.waitForTimeout(400);
+  const after=await p.evaluate(()=>({n:TASKS.length, auto:TASKS.filter(t=>t.src==='planting').length,
+    toast:document.getElementById('toast').classList.contains('show')}));
+  await p.goto(URL,{waitUntil:'load'}); await p.waitForTimeout(600); /* ?demo=1 сбрасывал бы сиды — чистый URL */
+  const reloaded=await p.evaluate(()=>TASKS.filter(t=>t.src==='planting').length);
+  const ok=before===14 && after.n===28 && after.auto===14 && after.toast && reloaded===14;
+  return ok?1:JSON.stringify({before,after,reloaded}).slice(0,300);
+});
 await t('L16 За прогон нет pageerror',()=> errs.length===0?1:errs.join(' | '));
 await b.close();
 const pass=R.filter(r=>r[0]).length, fail=R.length-pass;

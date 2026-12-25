@@ -5707,6 +5707,77 @@ t('60.4 H-1 UI: модалка посадки — авто/выбор клетк
   return ok?{ok:1}:{ok:0,got:JSON.stringify({preInfo,preBad:preBad&&preBad.textContent.slice(0,50),preNbad,gInfo,gGood:gGood&&gGood.textContent.slice(0,60),farInfo,farMarks,badMarks}).slice(0,500)};
 });
 
+t('61.1 H-2: tasksFromPlantings — даты посадки → задачи, ключи, полив +7, заморозки региона',()=>{
+  const {w}=boot('?demo=1');
+  const r=JSON.parse(w.eval(`JSON.stringify((()=>{
+    const all=tasksFromPlantings(2026);
+    const byKey={}; all.forEach(t=>byKey[t.srcKey]=t);
+    const tom=PLANTINGS.find(p=>p.id==='pl-v-tom');
+    const pep=PLANTINGS.find(p=>p.id==='pl-v-pep');
+    return {
+      n:all.length,
+      keys:Object.keys(byKey).sort(),
+      sow:byKey['pl-v-tom:sow']&&{day:byKey['pl-v-tom:sow'].day,month:byKey['pl-v-tom:sow'].month,year:byKey['pl-v-tom:sow'].year,src:byKey['pl-v-tom:sow'].src,srcKey:byKey['pl-v-tom:sow'].srcKey,id:byKey['pl-v-tom:sow'].id,title:byKey['pl-v-tom:sow'].title,sub:byKey['pl-v-tom:sow'].sub,done:byKey['pl-v-tom:sow'].done,_sub0:byKey['pl-v-tom:sow']._sub0},
+      water:byKey['pl-v-tom:water']&&{day:byKey['pl-v-tom:water'].day,month:byKey['pl-v-tom:water'].month,title:byKey['pl-v-tom:water'].title},
+      pepPlant:!!byKey['pl-v-pep:plant'], pepSow:!!byKey['pl-v-pep:sow'],
+      frost:byKey['frost:mid:2026']&&{day:byKey['frost:mid:2026'].day,month:byKey['frost:mid:2026'].month,title:byKey['frost:mid:2026'].title},
+      y2027:tasksFromPlantings(2027).length,
+      plotOther:tasksFromPlantings(2026,'nowhere').filter(t=>!t.srcKey.startsWith('frost:')).length
+    };
+  })())`));
+  /* томат: sow,sprout,pick,plant,water,harvest=6; огурец: sow,sprout,plant,water,harvest=5; перец: plant,water=2; заморозки=1 → 14 */
+  const ok=r.n===14 && r.sow && r.sow.day===18 && r.sow.month===2 && r.sow.year===2026
+    && r.sow.src==='planting' && r.sow.srcKey==='pl-v-tom:sow' && r.sow.id==='auto-pl-v-tom:sow'
+    && /Посеять/.test(r.sow.title) && /Грядка № 3/.test(r.sow.sub) && r.sow.done===false && r.sow._sub0===r.sow.sub
+    && r.water && r.water.day===12 && r.water.month===5 && /Полить/.test(r.water.title) /* 2026-06-05 + 7 дн. */
+    && r.pepPlant && !r.pepSow
+    && r.frost && r.frost.day===13 && r.frost.month===4 && /Прикрыть рассаду/.test(r.frost.title) /* mid 05-15 минус 2 */
+    && r.y2027===1 && r.plotOther===0;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify(r).slice(0,700)};
+});
+t('61.2 H-2: refreshTasksFromPlantings — дедупликация, ручные не трогаем, removed пропущен',()=>{
+  const {w}=boot('?demo=1');
+  const r=JSON.parse(w.eval(`JSON.stringify((()=>{
+    const before=TASKS.length;
+    const a1=refreshTasksFromPlantings(2026).length;
+    const after1=TASKS.length;
+    const a2=refreshTasksFromPlantings(2026).length;
+    const manual=TASKS.find(t=>t.id==='t-cal-11b');
+    PLANTINGS.push({id:'pl-x',varietyId:'v-tom',plotId:'lipki',place:'Грядка № 1',qty:1,status:'removed',year:2026,plantDate:'2026-06-20'});
+    const a3=refreshTasksFromPlantings(2026).length;
+    const auto=TASKS.filter(t=>t.src==='planting');
+    return {before,a1,after1,a2,a3,manualDone:manual.done,autoN:auto.length,allHaveKey:auto.every(t=>t.srcKey&&t._sub0===t.sub)};
+  })())`));
+  const ok=r.before===14 && r.a1===14 && r.after1===28 && r.a2===0 && r.a3===0
+    && r.manualDone===false && r.autoN===14 && r.allHaveKey;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify(r)};
+});
+t('61.3 H-2 UI: кнопка «Обновить задачи из посадок» — добавляет, тост с отменой возвращает',()=>{
+  const {d,w,$,click}=boot('?demo=1');
+  const r0=JSON.parse(w.eval(`JSON.stringify({n:TASKS.length,btn:!!document.getElementById('autoTasksBtn')})`));
+  w.eval(`S.tab='cal'; renderCal();`);
+  click('autoTasksBtn');
+  const r1=JSON.parse(w.eval(`JSON.stringify({n:TASKS.length,toast:document.getElementById('toast').classList.contains('show'),msg:document.getElementById('toastMsg').textContent})`));
+  w.eval(`document.getElementById('toast').click();`);
+  const r2=JSON.parse(w.eval(`JSON.stringify({n:TASKS.length,auto:TASKS.filter(t=>t.src==='planting').length})`));
+  const ok=r0.n===14 && r0.btn && r1.n===28 && r1.toast && /Добавлено задач из посадок: 14/.test(r1.msg)
+    && r2.n===14 && r2.auto===0;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({r0,r1,r2})};
+});
+t('61.4 H-2: демо-контракт — 14 задач не меняются, пока кнопку не нажали; экспорт хранит srcKey',()=>{
+  const {w}=boot('?demo=1');
+  const r=JSON.parse(w.eval(`JSON.stringify((()=>{
+    const before=TASKS.map(t=>t.id).join(',');
+    const added=refreshTasksFromPlantings(2026);
+    const exp=TASKS.map(t=>({src:t.src||'',srcKey:t.srcKey||''}));
+    const autoExp=exp.filter(e=>e.src==='planting');
+    return {before,added:added.length,autoExp:autoExp.length,first:autoExp[0]||null};
+  })())`));
+  const ok=r.before.split(',').length===14 && r.added===14 && r.autoExp===14
+    && r.first.src==='planting' && /^(pl-|frost:)/.test(r.first.srcKey);
+  return ok?{ok:1}:{ok:0,got:JSON.stringify(r)};
+});
+
 (async()=>{ await Promise.all(pending);
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));
