@@ -5331,6 +5331,259 @@ t('58.4 K-21: кнопка 🔗 #shareBtn в шапке',()=>{
   return !!d.getElementById('shareBtn') ? {ok:1} : {ok:0,got:'no shareBtn'};
 });
 
+/* ===== 59. E-1: клетки и раскладка посадок ===== */
+t('59.1 E-1: bedGrid/bedCellSize — 30×30 по умолчанию, cells:{w,h} 40×40, не-грядка/поворот → null',()=>{
+  const {w}=boot('?demo=1');
+  const r=JSON.parse(w.eval(`JSON.stringify({
+    def:bedGrid({kind:'bed',x:0,y:0,w:6,h:2.5,rot:0}),
+    c40:bedGrid({kind:'bed',x:0,y:0,w:6,h:2.5,rot:0,cells:{w:0.4,h:0.4}}),
+    c55:bedGrid({kind:'bed',x:0,y:0,w:6,h:2.5,rot:0,cells:{w:5.5,h:0.3}}),
+    green:bedGrid({kind:'green',x:0,y:0,w:6,h:2.5}),
+    rot:bedGrid({kind:'bed',x:0,y:0,w:6,h:2.5,rot:90})
+  })`));
+  const lines=w.eval("JSON.stringify([bedCells({kind:'bed',x:0,y:0,w:1.2,h:1.2,rot:0}).match(/<line/g).length, bedCells({kind:'bed',x:0,y:0,w:1.2,h:1.2,rot:0,cells:{w:0.4,h:0.4}}).match(/<line/g).length])");
+  const ok=r.def.cols===20&&r.def.rows===8&&r.def.cw===0.3&&r.def.ch===0.3
+    &&r.c40.cols===15&&r.c40.rows===6&&r.c40.cw===0.4
+    &&r.c55.cw===0.3&&r.c55.cols===20
+    &&r.green===null&&r.rot===null&&lines==='[6,4]';
+  return ok?{ok:1}:{ok:0,got:JSON.stringify(r)+' '+lines};
+});
+t('59.2 E-1: норма на клетку и число клеток — томат 1 шт/кл, редис 9 шт/кл',()=>{
+  const {w}=boot('?demo=1');
+  const r=w.eval(`(()=>{
+    VARIETIES.push({id:'v-rad-test',name:'Редис «18 дней»',emo:'🥬'});
+    const a=plantingCellCount({varietyId:'v-rad-test',qty:9});
+    const b=plantingCellCount({varietyId:'v-rad-test',qty:10});
+    const c=plantingCellCount({varietyId:'v-tom',qty:12});
+    const d=plantingCellCount({varietyId:'v-tom',qty:0});
+    const dens=cellDensity('Редис «18 дней»')+'/'+cellDensity('Томат «Чёрный принц»');
+    VARIETIES.pop();
+    return [a,b,c,d,dens].join('|');
+  })()`);
+  return r==='1|2|12|1|9/1'?{ok:1}:{ok:0,got:r};
+});
+t('59.3 E-1: раскладка грядки — демо-томаты занимают 12 клеток, свободно 148 из 160',()=>{
+  const {w}=boot('?demo=1');
+  const r=JSON.parse(w.eval(`(()=>{
+    const o=resolveObjInPlot('lipki','o-bed3');
+    const l=bedSeasonLayout(o,2026);
+    const b=l.blocks[0];
+    return JSON.stringify({total:l.total,used:l.used,free:l.free,blocks:l.blocks.length,
+      unplaced:l.unplaced.length,conflicts:l.conflicts.length,over:l.overcrowded,
+      cell:b?plantingCell(b.p):null, first:b?b.cells.slice(0,2):[], last:b?b.cells[b.cells.length-1]:null});
+  })()`));
+  const ok=r.total===160&&r.used===12&&r.free===148&&r.blocks===1&&r.unplaced===0&&r.conflicts===0&&!r.over
+    &&r.cell&&r.cell.i===1&&r.cell.j===1
+    &&r.first.length===2&&r.first[0].i===1&&r.first[0].j===1&&r.first[1].i===2&&r.first[1].j===1
+    &&r.last&&r.last.i===6&&r.last.j===2;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify(r)};
+});
+t('59.4 E-1: canPlacePlanting/autoPlace/place/clear — занятость, границы, перенос',()=>{
+  const {w}=boot('?demo=1');
+  const r=JSON.parse(w.eval(`(()=>{
+    const cand={id:'pl-cand', varietyId:'v-tom', plotId:'lipki', objId:'o-bed3', qty:4, status:'growing', year:2026};
+    const free=canPlacePlanting(cand,0,0,2026,'lipki');
+    const occ=canPlacePlanting(cand,0,1,2026,'lipki');
+    const bad=canPlacePlanting(cand,19,7,2026,'lipki');
+    const auto=autoPlacePlanting(cand);
+    const move=placePlantingCell('pl-v-tom',14,0);
+    const cell=plantingCell(PLANTINGS.find(p=>p.id==='pl-v-tom'));
+    const clr=clearPlantingCell('pl-v-tom');
+    const gone=plantingCell(PLANTINGS.find(p=>p.id==='pl-v-tom'));
+    return JSON.stringify({free:free.ok,freeCells:free.cells&&free.cells.length,occ:occ.ok,occReason:occ.reason,
+      bad:bad.ok,badReason:bad.reason,auto:auto.ok,autoCell:auto.cell,candCell:cand.cell,
+      move:move.ok,cell:cell,clr:clr,gone:gone});
+  })()`));
+  const ok=r.free&&r.freeCells===4&&!r.occ&&r.occReason==='occupied'&&!r.bad&&r.badReason==='nofit'
+    &&r.auto&&r.autoCell&&r.autoCell.i===0&&r.autoCell.j===0&&r.candCell&&r.candCell.i===0&&r.candCell.j===0
+    &&r.move&&r.cell&&r.cell.i===14&&r.cell.j===0&&r.clr&&r.gone===null;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify(r)};
+});
+t('59.5 E-1: бэкап/Store хранят cell и cells:{w,h}; мусор в cell отбивается, sanitizePlantingCells чистит',()=>{
+  const {w}=boot('?demo=1');
+  const r=JSON.parse(w.eval(`(()=>{
+    const snap=Store.data();
+    const ok=JSON.parse(JSON.stringify(snap));
+    let bad1='',bad2='';
+    try{ applyBackup({v:2,plantings:[{varietyId:'v-tom',qty:1,cell:{i:-1,j:0}}],s:{mode:'demo'}}); }catch(e){ bad1=e.message; }
+    try{ applyBackup({v:2,plantings:[{varietyId:'v-tom',qty:1,cell:'x'}],s:{mode:'demo'}}); }catch(e){ bad2=e.message; }
+    PLANTINGS.length=0; applyBackup(ok);
+    const restored=plantingCell(PLANTINGS.find(p=>p.id==='pl-v-tom'));
+    planOf().objs.find(o=>o.id==='o-bed3').cells={w:0.4,h:0.4};
+    const json=JSON.parse(JSON.stringify(Store.data()));
+    PLANTINGS.length=0; applyBackup(json);
+    const cellPlan=planOf().objs.find(o=>o.id==='o-bed3').cells;
+    const stored=Store.data().plantings.find(p=>p.id==='pl-v-tom').cell;
+    PLANTINGS.push({id:'pl-bad1',cell:{i:'2',j:3}},{id:'pl-bad2',cell:{i:'x',j:1}});
+    sanitizePlantingCells();
+    const norm=plantingCell(PLANTINGS.find(p=>p.id==='pl-bad1'));
+    const dropped=PLANTINGS.find(p=>p.id==='pl-bad2').cell===undefined;
+    return JSON.stringify({bad1:bad1,bad2:bad2,restored:restored,cellPlan:cellPlan,stored:stored,norm:norm,dropped:dropped});
+  })()`));
+  const ok=r.bad1==='not-diary'&&r.bad2==='not-diary'
+    &&r.restored&&r.restored.i===1&&r.restored.j===1
+    &&r.cellPlan&&r.cellPlan.w===0.4&&r.cellPlan.h===0.4
+    &&r.stored&&r.stored.i===1&&r.stored.j===1
+    &&r.norm&&r.norm.i===2&&r.norm.j===3&&r.dropped;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify(r)};
+});
+t('59.6 E-1 UI: шит грядки — сетка 20×8, «Свободно 148 из 160», маркеры посадок на плане',()=>{
+  const {d,w,$}=boot('?demo=1');
+  w.eval("openSheet('o-bed3')");
+  const wrap=$('shLayoutWrap'), box=$('shLayout');
+  const grid=box.querySelector('.cellgrid');
+  const chip=box.querySelector('.plcell-chip[data-cellplid="pl-v-tom"]');
+  const b11=box.querySelector('.bcell[data-ci="1"][data-cj="1"]');
+  const metaOk=box.textContent.includes('Свободно 148 из 160 клеток');
+  const domOk=wrap.style.display!=='none'&&!!grid&&grid.getAttribute('style')==='--cols:20'
+    &&box.querySelectorAll('.bcell').length===160&&box.querySelectorAll('.bcell.on').length===12
+    &&box.querySelectorAll('.bcell[data-owner="pl-v-tom"]').length===12
+    &&!!chip&&/12 шт · 12 кл\./.test(chip.textContent)
+    &&!!b11&&/🍅/.test(b11.textContent)&&b11.dataset.owner==='pl-v-tom';
+  w.eval("renderPlan()");
+  const marker=d.querySelector('.plobj[data-oid="o-bed3"] .bedplanted .pcell');
+  const planOk=d.querySelectorAll('.plobj[data-oid="o-bed3"] .bedplanted .pcell').length===12
+    &&!!marker&&marker.getAttribute('x')==='22.1'&&marker.getAttribute('y')==='124.1'
+    &&!d.querySelector('.plobj[data-oid="o-green"] .bedplanted');
+  return (metaOk&&domOk&&planOk)?{ok:1}:{ok:0,got:[metaOk,domOk,planOk,grid&&grid.getAttribute('style'),box.querySelectorAll('.bcell.on').length].join('|')};
+});
+t('59.7 E-1 UI: выбор посадки, перенос по клику, «Снять с грядки» и возврат',()=>{
+  const {d,w,$,click}=boot('?demo=1');
+  w.eval("openSheet('o-bed3')");
+  const box=$('shLayout');
+  click(box.querySelector('.plcell-chip[data-cellplid="pl-v-tom"]'));
+  const sel=d.querySelectorAll('#shLayout .bcell.pick').length;
+  const hint=/Тапни клетку/.test($('shLayout').textContent);
+  click(d.querySelector('#shLayout .bcell[data-ci="14"][data-cj="0"]'));
+  const cell=JSON.parse(w.eval("JSON.stringify(plantingCell(PLANTINGS.find(p=>p.id==='pl-v-tom')))"));
+  const ownerNew=d.querySelector('#shLayout .bcell[data-ci="14"][data-cj="0"]').dataset.owner;
+  const oldFree=!d.querySelector('#shLayout .bcell[data-ci="1"][data-cj="2"]').dataset.owner;
+  const selStill=d.querySelectorAll('#shLayout .bcell.pick').length;
+  const meta1=$('shLayout').textContent.includes('Свободно 148 из 160 клеток');
+  click($('cellUnplace'));
+  const cellAfter=w.eval("plantingCell(PLANTINGS.find(p=>p.id==='pl-v-tom'))");
+  const unplaced=/не размещено/.test($('shLayout').textContent);
+  const meta2=$('shLayout').textContent.includes('Свободно 160 из 160 клеток');
+  const selAfter=!!$('cellUnplace');
+  click(d.querySelector('#shLayout .bcell[data-ci="0"][data-cj="0"]'));
+  const cellRe=JSON.parse(w.eval("JSON.stringify(plantingCell(PLANTINGS.find(p=>p.id==='pl-v-tom')))"));
+  const ok=sel===12&&hint&&cell&&cell.i===14&&cell.j===0&&ownerNew==='pl-v-tom'&&oldFree
+    &&selStill===12&&meta1&&cellAfter===null&&unplaced&&meta2&&selAfter
+    &&cellRe&&cellRe.i===0&&cellRe.j===0;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({sel,hint,cell,ownerNew,oldFree,selStill,meta1,cellAfter,unplaced,meta2,selAfter,cellRe})};
+});
+t('59.8 E-1 UI: drag между клетками — перенос блока и отказ на занятой клетке',()=>{
+  const {d,w,$}=boot('?demo=1');
+  w.eval("PLANTINGS.push({id:'pl-b3-pep', varietyId:'v-pep', plotId:'lipki', objId:'o-bed3', place:'Грядка № 3', qty:4, status:'growing', year:2026, cell:{i:0,j:0}}); openSheet('o-bed3');");
+  const meta=/Свободно 144 из 160 клеток/.test($('shLayout').textContent);
+  const fire=(type,el,x,y)=>{ const e=new w.Event(type,{bubbles:true}); Object.defineProperty(e,'clientX',{value:x}); Object.defineProperty(e,'clientY',{value:y}); el.dispatchEvent(e); };
+  const src=d.querySelector('#shLayout .bcell[data-ci="1"][data-cj="1"]');
+  const dst=d.querySelector('#shLayout .bcell[data-ci="14"][data-cj="0"]');
+  d.elementFromPoint=()=>dst;
+  fire('pointerdown',src,10,10); fire('pointermove',d,60,10); fire('pointerup',d,60,10);
+  const cell=JSON.parse(w.eval("JSON.stringify(plantingCell(PLANTINGS.find(p=>p.id==='pl-v-tom')))"));
+  const moved=cell&&cell.i===14&&cell.j===0;
+  const owner=d.querySelector('#shLayout .bcell[data-ci="14"][data-cj="0"]').dataset.owner;
+  const src2=d.querySelector('#shLayout .bcell[data-ci="14"][data-cj="0"]');
+  const bad=d.querySelector('#shLayout .bcell[data-ci="0"][data-cj="0"]');
+  d.elementFromPoint=()=>bad;
+  fire('pointerdown',src2,10,10); fire('pointermove',d,60,10); fire('pointerup',d,60,10);
+  const cell2=JSON.parse(w.eval("JSON.stringify(plantingCell(PLANTINGS.find(p=>p.id==='pl-v-tom')))"));
+  const stayed=cell2&&cell2.i===14&&cell2.j===0;
+  const tst=$('toast').textContent;
+  const ok=meta&&moved&&owner==='pl-v-tom'&&stayed&&/занята/.test(tst);
+  return ok?{ok:1}:{ok:0,got:[meta,moved,owner,stayed,tst].join('|')};
+});
+t('59.9 E-1: загущение — 212 нужных клеток на 160, предупреждение в шите',()=>{
+  const {d,w,$}=boot('?demo=1');
+  w.eval("PLANTINGS.push({id:'pl-big', varietyId:'v-tom', plotId:'lipki', objId:'o-bed3', place:'Грядка № 3', qty:200, status:'growing', year:2026}); openSheet('o-bed3');");
+  const r=JSON.parse(w.eval("JSON.stringify((()=>{const o=resolveObjInPlot('lipki','o-bed3'); const l=bedSeasonLayout(o,2026); return {over:l.overcrowded,needed:l.needed,total:l.total,unplaced:l.unplaced.length,free:l.free};})())"));
+  const warn=$('shLayout').querySelector('.cellwarn');
+  const wt=warn?warn.textContent:'';
+  const ok=r.over&&r.needed===212&&r.total===160&&r.unplaced===1&&r.free===148
+    &&/Загущение/.test(wt)&&/212/.test(wt)&&/160/.test(wt);
+  return ok?{ok:1}:{ok:0,got:JSON.stringify(r)+' '+wt.slice(0,80)};
+});
+t('59.10 E-1 UI: модалка — выбор клетки, авто-подбор, сохранение cell и отказ на занятой',()=>{
+  const {d,w,$,click}=boot('?demo=1');
+  w.eval("openSheet('o-bed4')");
+  click('shPlantAdd');
+  const preOpen=$('plantingModal').classList.contains('on')&&$('plCellWrap').style.display!=='none';
+  const preInfo=$('plCellInfo').textContent;
+  const prePrev=d.querySelectorAll('#plCellGrid .bcell.preview').length;
+  $('plQty').value='5';
+  $('plQty').dispatchEvent(new w.Event('input',{bubbles:true}));
+  const qInfo=$('plCellInfo').textContent;
+  const qPrev=d.querySelectorAll('#plCellGrid .bcell.preview').length;
+  click(d.querySelector('#plCellGrid .bcell[data-pci="4"][data-pcj="3"]'));
+  const pickInfo=$('plCellInfo').textContent;
+  const pickPrev=d.querySelectorAll('#plCellGrid .bcell.preview').length;
+  click('plSave');
+  const rec=JSON.parse(w.eval("JSON.stringify(PLANTINGS[PLANTINGS.length-1])"));
+  const closed=!$('plantingModal').classList.contains('on');
+  const savedCell=rec&&rec.qty===5&&rec.cell&&rec.cell.i===4&&rec.cell.j===3;
+  const owner=d.querySelector('#shLayout .bcell[data-ci="4"][data-cj="3"]').dataset.owner;
+  const beforeN=w.eval('PLANTINGS.length');
+  click('shPlantAdd');
+  click(d.querySelector('#plCellGrid .bcell[data-pci="4"][data-pcj="3"]'));
+  const warnInfo=$('plCellInfo').textContent;
+  const badPrev=d.querySelectorAll('#plCellGrid .bcell.previewbad').length;
+  click('plSave');
+  const stillOpen=$('plantingModal').classList.contains('on');
+  const sameN=w.eval('PLANTINGS.length')===beforeN;
+  const tst=$('toast').textContent;
+  click('plCancel');
+  const ok=preOpen&&/Авто: клетка 1×1 · 1 шт → 1 кл\./.test(preInfo)&&prePrev===1
+    &&/5 шт → 5 кл\./.test(qInfo)&&qPrev===5
+    &&/Клетка 5×4 · 5 шт → 5 кл\./.test(pickInfo)&&pickPrev===5
+    &&closed&&savedCell&&owner===rec.id
+    &&/Здесь занято/.test(warnInfo)&&badPrev===1&&stillOpen&&sameN&&/занята/.test(tst);
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({preOpen,preInfo,prePrev,qInfo,qPrev,pickInfo,pickPrev,closed,savedCell,owner,warnInfo,badPrev,stillOpen,sameN,tst:tst.slice(0,40)})};
+});
+t('59.11 E-1 UI: правка посадки — клетка сохраняется, выбранная новая клетка переносит блок',()=>{
+  const {d,w,$,click}=boot('?demo=1');
+  w.eval("openSheet('o-bed3'); openPlantingModal(null,'pl-v-tom');");
+  const open=$('plantingModal').classList.contains('on')&&$('plCellWrap').style.display!=='none';
+  const info=$('plCellInfo').textContent;
+  const prev=d.querySelectorAll('#plCellGrid .bcell.preview').length;
+  const bad=d.querySelectorAll('#plCellGrid .bcell.previewbad').length;
+  click(d.querySelector('#plCellGrid .bcell[data-pci="14"][data-pcj="0"]'));
+  const info2=$('plCellInfo').textContent;
+  click('plSave');
+  const cell=JSON.parse(w.eval("JSON.stringify(plantingCell(PLANTINGS.find(p=>p.id==='pl-v-tom')))"));
+  click(d.querySelector('#shPlantings .pl-e[data-plid="pl-v-tom"] .pl-edit'));
+  $('plNote').value='Правка клетки';
+  click('plSave');
+  const rec=JSON.parse(w.eval("JSON.stringify(PLANTINGS.find(p=>p.id==='pl-v-tom'))"));
+  const kept=rec.cell&&rec.cell.i===14&&rec.cell.j===0&&rec.note==='Правка клетки'&&w.eval('PLANTINGS.length')===3;
+  const ok=open&&/Клетка 2×2 · 12 шт → 12 кл\./.test(info)&&prev===12&&bad===0
+    &&/Клетка 15×1 · 12 шт → 12 кл\./.test(info2)
+    &&cell&&cell.i===14&&cell.j===0&&kept;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({open,info,prev,bad,info2,cell,kept})};
+});
+t('59.12 E-1 UI: клетки грядки 30×30 ↔ 40×40 — пересчёт, план, сохранение и бэкап',()=>{
+  const {d,w,$,click}=boot('?demo=1');
+  w.eval("openSheet('o-bed3')");
+  const before=w.eval("bedSeasonLayout(resolveObjInPlot('lipki','o-bed3'),2026).total");
+  click(d.querySelector('#shLayout [data-cellsize="0.4"]'));
+  const cells40=JSON.parse(w.eval("JSON.stringify(planOf().objs.find(o=>o.id==='o-bed3').cells)"));
+  const lay40=JSON.parse(w.eval("JSON.stringify((()=>{const l=bedSeasonLayout(resolveObjInPlot('lipki','o-bed3'),2026); return {total:l.total,free:l.free};})())"));
+  const dom40=d.querySelectorAll('#shLayout .bcell').length;
+  const meta40=$('shLayout').textContent.includes('Свободно 78 из 90 клеток');
+  const btn40=d.querySelector('#shLayout [data-cellsize="0.4"]').classList.contains('on');
+  const lines=d.querySelectorAll('.plobj[data-oid="o-bed3"] .bedcells line').length;
+  const saved40=JSON.parse(w.eval("JSON.stringify(Store.data().plans.lipki.objs.find(o=>o.id==='o-bed3').cells)"));
+  click(d.querySelector('#shLayout [data-cellsize="0.3"]'));
+  const cells30=JSON.parse(w.eval("JSON.stringify(planOf().objs.find(o=>o.id==='o-bed3').cells)"));
+  const total30=w.eval("bedSeasonLayout(resolveObjInPlot('lipki','o-bed3'),2026).total");
+  const btn30=d.querySelector('#shLayout [data-cellsize="0.3"]').classList.contains('on');
+  const ok=before===160&&cells40.w===0.4&&cells40.h===0.4
+    &&lay40.total===90&&lay40.free===78&&dom40===90&&meta40&&btn40
+    &&lines===20&&saved40&&saved40.w===0.4
+    &&cells30&&cells30.w===0.3&&total30===160&&btn30;
+  return ok?{ok:1}:{ok:0,got:JSON.stringify({before,cells40,lay40,dom40,meta40,btn40,lines,saved40,cells30,total30,btn30})};
+});
+
 (async()=>{ await Promise.all(pending);
 console.log('\n================ ИТОГ ================');
 for(const [ic,name,det] of results) console.log(ic+' '+name+(det?'  →  '+det:''));

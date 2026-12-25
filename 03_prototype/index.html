@@ -669,6 +669,43 @@ window.__gdErrs=[];
          padding:4px 10px; font-size:11.5px; font-weight:700; color:var(--ink2); cursor:pointer; font-family:inherit}
   .pchip.on{border-style:solid; border-color:var(--green-d); color:var(--green-d); background:#eef6e8}
   .pchip.set{border-style:solid; border-color:transparent; color:#fff}
+  /* ---------- E-1: раскладка посадок по клеткам 30×30 см ---------- */
+  #shLayoutWrap{margin-top:2px}
+  .cellgrid{display:grid; grid-template-columns:repeat(var(--cols,10),minmax(14px,1fr)); gap:2px;
+    background:#eef2e6; border:1px solid var(--line); border-radius:10px; padding:4px;
+    overflow-x:auto; -webkit-overflow-scrolling:touch; touch-action:manipulation;
+    -webkit-user-select:none; user-select:none}
+  .bcell{position:relative; aspect-ratio:1/1; border:1px solid #dfe6d5; border-radius:4px; background:#fbfcf8;
+    padding:0; font:inherit; font-size:9px; line-height:1; display:flex; align-items:center; justify-content:center;
+    cursor:pointer; min-width:0; color:#3a4a34; touch-action:pan-y}
+  .bcell.free:active{background:#e8f2df}
+  .bcell.on{border-color:rgba(255,255,255,.65); color:#fff; font-weight:800}
+  .bcell.other{opacity:.58}
+  .bcell.pick{outline:2px solid var(--green-d); outline-offset:1px; z-index:2}
+  .bcell.preview{outline:2px dashed var(--green-d); outline-offset:1px; background:#e8f5df}
+  .bcell.previewbad{outline:2px dashed #b3541e; outline-offset:1px; background:#f8e5d8}
+  .bcell.dropok{outline:2px dashed var(--green-d); outline-offset:1px; background:#e8f5df}
+  .bcell.dropbad{outline:2px dashed #b3541e; outline-offset:1px; background:#f8e5d8}
+  .bcell.dragging{opacity:.45}
+  #plCellWrap{margin-top:2px}
+  #plCellWrap .cellgrid{max-height:210px; overflow-y:auto; margin-top:4px}
+  #plCellAuto{flex:none; width:auto; margin-left:auto; padding:4px 10px; font-size:11px; border-radius:9px; line-height:1.2}
+  .plcell-chips{display:flex; flex-wrap:wrap; gap:6px; margin:0 0 8px}
+  .plcell-chip{display:inline-flex; align-items:center; gap:5px; border:1px solid var(--line); background:#fff; border-radius:999px;
+    padding:5px 10px; font:inherit; font-size:11.5px; font-weight:700; color:var(--ink); cursor:pointer; max-width:100%}
+  .plcell-chip.on{border-color:var(--green-d); background:var(--green-l); color:var(--green-d); box-shadow:0 0 0 1px var(--green-d) inset}
+  .plcell-chip i{width:10px; height:10px; border-radius:3px; flex:0 0 auto; display:inline-block}
+  .plcell-chip small{font-weight:600; color:var(--ink2); font-size:10.5px}
+  .cellmeta{font-size:11.5px; color:var(--ink2); font-weight:700; margin:0 2px 6px; display:flex; flex-wrap:wrap; gap:6px; justify-content:space-between}
+  .cellmeta b{color:var(--green-d)}
+  .cellsize{display:inline-flex; align-items:center; gap:4px; flex-wrap:wrap}
+  .cellsize button{border:1px solid var(--line); background:#fff; border-radius:7px; padding:2px 6px;
+    font:inherit; font-size:10.5px; font-weight:700; color:var(--ink2); cursor:pointer}
+  .cellsize button.on{border-color:var(--green-d); background:var(--green-l); color:var(--green-d)}
+  .cellwarn{font-size:11.5px; font-weight:700; color:#8a4a17; background:#fdf1e2; border:1px solid #f0d8b8; border-radius:9px; padding:6px 9px; margin:6px 0}
+  .cellhint{font-size:11px; color:var(--ink2); line-height:1.4; margin-top:6px}
+  .cellact{display:flex; gap:6px; margin:6px 0 0}
+  .cellact .sbtn{padding:6px 10px; font-size:11.5px}
   /* ---------- редактирование задачи / удаление записи ---------- */
   .tt{cursor:text}
   .task .del,.entry .del{border:0; background:none; color:var(--ink2); font-size:13px; cursor:pointer; padding:2px 4px;
@@ -1408,6 +1445,10 @@ window.__gdErrs=[];
       <button class="carnav" id="shClose">✕</button>
     </div>
     <div id="shCurrent"></div>
+    <div id="shLayoutWrap" style="display:none">
+      <div class="sec" id="shLayoutHead">🧩 Раскладка по клеткам</div>
+      <div id="shLayout"></div>
+    </div>
     <div class="sec" id="shPlantHead">🌱 Посадки</div>
     <div id="shPlantings"></div>
     <button class="sbtn" id="shPlantAdd" style="width:100%;margin-top:7px">＋ Посадка</button>
@@ -1629,6 +1670,15 @@ window.__gdErrs=[];
           <option value="harvested">Собрана</option>
           <option value="removed">Убрана</option>
         </select></div>
+      </div>
+      <div id="plCellWrap" style="display:none">
+        <div class="row" style="justify-content:space-between;align-items:center;margin-top:2px">
+          <label style="margin:0;flex:1">Место на грядке · клетки</label>
+          <button type="button" class="sbtn" id="plCellAuto" title="Подобрать свободное место автоматически">Авто</button>
+        </div>
+        <div id="plCellInfo" class="cellmeta"></div>
+        <div id="plCellGrid" class="cellgrid" role="group" aria-label="Клетки грядки"></div>
+        <div id="plCellHint" class="cellhint"></div>
       </div>
       <label>Даты</label>
       <div class="mrow">
@@ -1927,7 +1977,7 @@ const VARIETIES=[
 const PLANTINGS=[
   {id:'pl-v-tom', varietyId:'v-tom', plotId:'lipki', objId:'o-bed3', place:'Грядка № 3', qty:12, status:'growing',
    sowDate:'2026-03-18', sproutDate:'2026-03-29', pickDate:'2026-04-25', plantDate:'2026-06-05', harvestDate:'2026-07-20',
-   note:'Высажена в лунки с золой, по 40 см в ряду', year:2026},
+   note:'Высажена в лунки с золой, по 40 см в ряду', year:2026, cell:{i:1,j:1}},
   {id:'pl-v-cuc', varietyId:'v-cuc', plotId:'lipki', objId:'o-green', place:'Теплица', qty:8, status:'growing',
    sowDate:'2026-05-02', sproutDate:'2026-05-07', pickDate:'', plantDate:'2026-06-11', harvestDate:'2026-06-25',
    note:'Партенокарпик на шпалере', year:2026},
@@ -4693,13 +4743,118 @@ function migratePlantingsFromVarieties(){
     const parsed=parseRuDate(v.date, plantingDefaultYear());
     const plantDate=parsed?isoDate(parsed.y,parsed.m,parsed.day):'';
     const year=parsed?parsed.y:plantingDefaultYear();
-    PLANTINGS.push({id:'pl-'+vid+'-mig', varietyId:vid, plotId:pid, objId:oid, place:place,
+    const rec={id:'pl-'+vid+'-mig', varietyId:vid, plotId:pid, objId:oid, place:place,
       qty:1, status:'growing', sowDate:'', sproutDate:'', pickDate:'', plantDate:plantDate,
-      harvestDate:'', note:'', year:year});
+      harvestDate:'', note:'', year:year};
+    PLANTINGS.push(rec);
+    autoPlacePlanting(rec);
     have[vid]=1;
   });
 }
 let plantingEditId=null;
+let plantingCellSel=null, plantingCellBedKey='';
+function newPlantingId(){
+  const base='pl-'+Date.now();
+  let id=base, n=1;
+  while(PLANTINGS.some(p=>p&&String(p.id)===id)) id=base+'-'+(++n);
+  return id;
+}
+function plantingFormDraft(){
+  const vsel=$('plVariety');
+  const v=vsel?VARIETIES.find(x=>String(x.id)===String(vsel.value)):null;
+  const val=id=>($(id)&&$(id).value)||'';
+  const plotId=($('plPlot')&&$('plPlot').value)||currentPlotId();
+  const objId=($('plBed')&&$('plBed').value)||'';
+  const qty=Math.max(1,Math.min(999,parseInt($('plQty')&&$('plQty').value,10)||1));
+  const dates={sowDate:val('plSow'), sproutDate:val('plSprout'), pickDate:val('plPick'),
+    plantDate:val('plPlant'), harvestDate:val('plHarvest')};
+  const statusSel=$('plStatus')&&$('plStatus').value;
+  return {v:v, varietyId:v?String(v.id):'', plotId:String(plotId), objId:String(objId), place:'',
+    qty:qty, status:PLANTING_STATUS[statusSel]?statusSel:'growing',
+    sowDate:dates.sowDate, sproutDate:dates.sproutDate, pickDate:dates.pickDate,
+    plantDate:dates.plantDate, harvestDate:dates.harvestDate,
+    note:(($('plNote')&&$('plNote').value)||'').trim(), year:plantingYearFromDates(dates)};
+}
+/* E-1: выбор якорной клетки в модалке посадки — сетка 30×30 см,
+   занятые клетки других посадок, предпросмотр блока и «Авто» */
+function renderPlantingCellPicker(){
+  const wrap=$('plCellWrap'), gridEl=$('plCellGrid'), info=$('plCellInfo'), hint=$('plCellHint');
+  if(!wrap||!gridEl) return;
+  const d=plantingFormDraft();
+  const obj=resolveObjInPlot(d.plotId,d.objId);
+  const g=obj?bedGrid(obj):null;
+  if(!g){ wrap.style.display='none'; gridEl.innerHTML=''; if(info) info.textContent=''; if(hint) hint.textContent=''; return; }
+  wrap.style.display='';
+  const key=d.plotId+'|'+d.objId;
+  if(key!==plantingCellBedKey){ plantingCellBedKey=key; plantingCellSel=null; }
+  if(plantingCellSel&&!cellInGrid(g,plantingCellSel)) plantingCellSel=null;
+  const year=d.year||plantingDefaultYear();
+  const owner=bedOwnerMap(obj,year,plantingEditId,d.plotId);
+  const count=plantingCellCount(d), shape=footprintShape(g,count);
+  const anchor=plantingCellSel?cellNorm(plantingCellSel):null;
+  const auto=anchor?null:firstFreeCell(g,owner,count,shape);
+  const active=anchor||(auto&&auto.cell)||null;
+  const prev=active?footprintCells(g,active,count,shape):null;
+  const prevSet={};
+  if(prev) prev.forEach(c=>{ prevSet[c.i+','+c.j]=1; });
+  const prevBad=!!prev&&!prev.every(c=>cellInGrid(g,c)&&owner[c.i+','+c.j]===undefined);
+  const emo=(d.v&&d.v.emo)||'🌱';
+  let h='';
+  for(let j=0;j<g.rows;j++){
+    for(let i=0;i<g.cols;i++){
+      const oid=owner[i+','+j];
+      const op=oid?PLANTINGS.find(p=>p&&String(p.id)===String(oid)):null;
+      const inPrev=!!prevSet[i+','+j];
+      let cls='bcell', style='', content='';
+      if(op){
+        cls+=' on other';
+        style=' style="background:'+plantingColor(op)+'"';
+        const oc=plantingCell(op), ov=plantingVariety(op);
+        if(oc&&oc.i===i&&oc.j===j) content=pEsc((ov&&ov.emo)||'🌱');
+      }
+      if(inPrev){
+        cls+=prevBad?' previewbad':' preview';
+        if(active&&i===active.i&&j===active.j) content=pEsc(emo);
+      }
+      const label='Клетка '+(i+1)+', '+(j+1)+(op?(': '+plantingShortName(op)):inPrev?': место для посадки':': свободно');
+      h+='<button type="button" tabindex="-1" class="'+cls+'" data-pci="'+i+'" data-pcj="'+j+'"'+style+' aria-label="'+pEsc(label)+'">'+content+'</button>';
+    }
+  }
+  gridEl.setAttribute('style','--cols:'+g.cols);
+  gridEl.innerHTML=h;
+  if(info){
+    let t='';
+    if(anchor){
+      t=prevBad?'⚠️ Здесь занято или блок не помещается':'Клетка '+(anchor.i+1)+'×'+(anchor.j+1)+' · '+d.qty+' шт → '+count+' кл.';
+    } else if(auto){
+      t='Авто: клетка '+(auto.cell.i+1)+'×'+(auto.cell.j+1)+' · '+d.qty+' шт → '+count+' кл.';
+    } else {
+      t='⚠️ Свободного места на грядке нет — уменьши количество';
+    }
+    info.textContent=t;
+    info.style.color=(prevBad||(!auto&&!anchor))?'#8a4a17':'';
+  }
+  if(hint){
+    const cap=Math.max(1,plantsPerCell(d));
+    const cl=Math.round(g.cw*100)+'×'+Math.round(g.ch*100);
+    hint.textContent='Клетка '+cl+' см, норма '+cap+' шт'+(d.v&&d.v.name?' ('+d.v.name+')':'')+'. '
+      +(anchor?'Нажми «Авто», чтобы вернуть автораскладку.':'Нажми клетку, чтобы закрепить место вручную.');
+  }
+}
+function readPlantingRecFromForm(v){
+  const d=plantingFormDraft();
+  const obj=resolveObjInPlot(d.plotId,d.objId);
+  return {varietyId:String(v.id), plotId:String(d.plotId), objId:String(d.objId),
+    place:obj?String(obj.name||objKind(obj).t):'', qty:d.qty, status:d.status,
+    sowDate:d.sowDate, sproutDate:d.sproutDate, pickDate:d.pickDate,
+    plantDate:d.plantDate, harvestDate:d.harvestDate, note:d.note,
+    year:d.year, _obj:obj};
+}
+function resetPlantingCellPick(){
+  plantingCellSel=null; plantingCellBedKey='';
+  const w=$('plCellWrap'); if(w) w.style.display='none';
+  const g=$('plCellGrid'); if(g) g.innerHTML='';
+}
 let harvestEditId=null, harvestCtx={};
 function fillPlantingVarietySelect(selId){
   const sel=$('plVariety'); if(!sel) return;
@@ -4752,6 +4907,9 @@ function openPlantingModal(varietyId,plantingId,preset){
   $('plPlant').value=p&&p.plantDate||'';
   $('plHarvest').value=p&&p.harvestDate||'';
   $('plNote').value=p&&p.note||'';
+  plantingCellSel=p&&p.cell?cellNorm(p.cell):null;
+  plantingCellBedKey=String($('plPlot').value||'')+'|'+String($('plBed').value||'');
+  renderPlantingCellPicker();
   modalOpened('plantingModal');
   $('plantingModal').classList.add('on');
 }
@@ -4759,6 +4917,7 @@ function closePlantingModal(){
   $('plantingModal').classList.remove('on');
   modalClosed('plantingModal');
   plantingEditId=null;
+  resetPlantingCellPick();
 }
 function deletePlantingWithUndo(id){
   const i=PLANTINGS.findIndex(p=>p&&String(p.id)===String(id));
@@ -4773,33 +4932,79 @@ function deletePlantingWithUndo(id){
 $('plantingModal').addEventListener('click',e=>{ if(e.target===$('plantingModal')) closePlantingModal(); });
 $('plClose').addEventListener('click',closePlantingModal);
 $('plCancel').addEventListener('click',closePlantingModal);
-$('plPlot').addEventListener('change',()=>{ fillPlantingBedSelect($('plPlot').value,null); });
+$('plPlot').addEventListener('change',()=>{
+  fillPlantingBedSelect($('plPlot').value,null);
+  plantingCellSel=null;
+  plantingCellBedKey=String($('plPlot').value||'')+'|'+String($('plBed').value||'');
+  renderPlantingCellPicker();
+});
+$('plBed').addEventListener('change',()=>{
+  plantingCellSel=null;
+  plantingCellBedKey=String($('plPlot').value||'')+'|'+String($('plBed').value||'');
+  renderPlantingCellPicker();
+});
+['plVariety','plQty'].forEach(id=>{ const el=$(id); if(el) el.addEventListener(id==='plQty'?'input':'change',renderPlantingCellPicker); });
+['plSow','plSprout','plPick','plPlant','plHarvest','plStatus'].forEach(id=>{ const el=$(id); if(el) el.addEventListener('change',renderPlantingCellPicker); });
+if($('plCellGrid')) $('plCellGrid').addEventListener('click',e=>{
+  const c=e.target&&e.target.closest?e.target.closest('.bcell'):null; if(!c) return;
+  const i=+c.getAttribute('data-pci'), j=+c.getAttribute('data-pcj');
+  if(!Number.isInteger(i)||!Number.isInteger(j)) return;
+  plantingCellSel={i:i,j:j};
+  renderPlantingCellPicker();
+});
+if($('plCellAuto')) $('plCellAuto').addEventListener('click',()=>{
+  plantingCellSel=null;
+  renderPlantingCellPicker();
+});
 $('plSave').addEventListener('click',()=>{
-  const sv=$('plVariety').value;
-  const v=VARIETIES.find(x=>String(x.id)===String(sv));
+  const v=VARIETIES.find(x=>String(x.id)===String($('plVariety').value));
   if(!v){ toast('🌱 Нужно выбрать сорт'); return; }
-  const plotId=$('plPlot').value||currentPlotId();
-  const objId=$('plBed').value||'';
-  const obj=resolveObjInPlot(plotId,objId);
-  const place=obj?String(obj.name||objKind(obj).t):'';
-  const qty=Math.max(1,Math.min(999,parseInt($('plQty').value,10)||1));
-  const status=PLANTING_STATUS[$('plStatus').value]?$('plStatus').value:'growing';
-  const dates={sowDate:$('plSow').value||'', sproutDate:$('plSprout').value||'', pickDate:$('plPick').value||'',
-    plantDate:$('plPlant').value||'', harvestDate:$('plHarvest').value||''};
-  const edited=!!plantingEditId;
-  const rec={varietyId:String(v.id), plotId:String(plotId), objId:String(objId), place:place,
-    qty:qty, status:status, sowDate:dates.sowDate, sproutDate:dates.sproutDate, pickDate:dates.pickDate,
-    plantDate:dates.plantDate, harvestDate:dates.harvestDate, note:$('plNote').value.trim(),
-    year:plantingYearFromDates(dates)};
-  if(edited){
-    const old=PLANTINGS.find(x=>x&&String(x.id)===String(plantingEditId));
-    if(old) Object.assign(old,rec);
-  } else {
-    PLANTINGS.push(Object.assign({id:'pl-'+Date.now()},rec));
+  const rec=readPlantingRecFromForm(v);
+  const old=plantingEditId?PLANTINGS.find(x=>x&&String(x.id)===String(plantingEditId)):null;
+  const edited=!!old;
+  const temp=old?Object.assign({},old,rec):Object.assign({id:newPlantingId()},rec);
+  delete temp._obj;
+  const obj=rec._obj;
+  delete rec._obj;
+  const grid=obj?bedGrid(obj):null;
+  let chosen=null;
+  if(grid&&plantingCellSel&&plantingCellBedKey===String(rec.plotId)+'|'+String(rec.objId)){
+    const c=cellNorm(plantingCellSel);
+    if(c&&cellInGrid(grid,c)) chosen=c;
   }
+  let warning='';
+  if(grid){
+    if(chosen){
+      const chk=canPlacePlanting(temp,chosen.i,chosen.j,temp.year,temp.plotId);
+      if(!chk.ok){
+        toast(chk.reason==='occupied'?'⚠️ Клетка занята\nвыбери свободную':'⚠️ Не хватает места\nуменьши количество или расширь грядку');
+        return;
+      }
+      temp.cell={i:chosen.i,j:chosen.j};
+    } else {
+      let kept=false;
+      if(old&&old.cell){
+        const oc=cellNorm(old.cell);
+        if(oc){
+          const chk=canPlacePlanting(temp,oc.i,oc.j,temp.year,temp.plotId);
+          if(chk.ok){ temp.cell={i:oc.i,j:oc.j}; kept=true; }
+        }
+      }
+      if(!kept){
+        const auto=autoPlacePlanting(temp);
+        if(auto.ok) temp.cell={i:auto.cell.i,j:auto.cell.j};
+        else { delete temp.cell; warning='⚠️ На грядке нет свободного места\nпосадка сохранена без клетки'; }
+      }
+    }
+  } else if(temp.cell){
+    delete temp.cell;
+  }
+  if(edited) Object.assign(old,temp);
+  else PLANTINGS.push(temp);
   closePlantingModal();
   renderPlants(); save();
-  toast(edited?'✏️ Посадка обновлена':'🌱 Посадка добавлена');
+  if($('planLayer')) renderPlan();
+  toast(warning||(edited?'✏️ Посадка обновлена':'🌱 Посадка добавлена'));
 });
 $('plDelete').addEventListener('click',()=>{
   const id=plantingEditId;
@@ -5018,9 +5223,10 @@ function renderSheetPlantings(o){
   });
   if(!list.length){
     box.innerHTML='<div class="pl-empty shpl-empty">Здесь на грядке пока ничего не посажено — нажми «＋ Посадка».</div>';
-    return;
+  } else {
+    box.innerHTML=list.map(plantingSheetHtml).join('');
   }
-  box.innerHTML=list.map(plantingSheetHtml).join('');
+  renderBedLayout(o);
 }
 /* D3: сборы и итог по объекту в шите */
 function harvestDateLabel(iso){
@@ -5056,6 +5262,7 @@ function openSheet(key){
   const demo=(S.mode==='demo'&&o.bkey&&BED_DATA[o.bkey])?BED_DATA[o.bkey]:null;
   const k=objKind(o);
   S.shKey=o.id;
+  cellPickId=null; cellDrag=null;
   const title=(demo&&demo.title)||o.name||k.t;
   $('shTitle').textContent=title;
   const sub=demo?demo.sub:(fmtDim(o.w)+' × '+fmtDim(o.h)+' м · '+k.t+(o.crop?' · '+o.crop:''));
@@ -5370,10 +5577,15 @@ function sanitizePlans(src){
       const kind=OBJ_KINDS[o.kind]?o.kind:'bed';
       const rot=[0,90,180,270].indexOf(+o.rot||0)>-1?(+o.rot||0):0;
       const w=ncl(+o.w||1,0.25,120), h=ncl(+o.h||1,0.25,120);
-      objs.push({id:id, kind:kind, name:String(o.name==null?'':o.name).slice(0,40),
+      const rec={id:id, kind:kind, name:String(o.name==null?'':o.name).slice(0,40),
         x:ncl(+o.x||0,0,Math.max(0,size.w-w)), y:ncl(+o.y||0,0,Math.max(0,size.h-h)),
         w:w, h:h, rot:rot, crop:String(o.crop||'').slice(0,24),
-        fam:String(o.fam||''), bkey:String(o.bkey||'')});
+        fam:String(o.fam||''), bkey:String(o.bkey||'')};
+      if(kind==='bed'&&o.cells&&typeof o.cells==='object'){
+        const cw=+o.cells.w, ch=+o.cells.h;
+        if(isFinite(cw)&&isFinite(ch)&&cw>=0.1&&cw<=2&&ch>=0.1&&ch<=2) rec.cells={w:cw,h:ch};
+      }
+      objs.push(rec);
     });
     const shape=sanitizeShape(pl.shape);
     out[pid]={size:size, objs:objs};
@@ -5403,14 +5615,402 @@ function fmtU(v){
 }
 function fmtU2(v){ const u=unitOf(); return u==='sm'?Math.round(v*100)+' см²':fmt2(v)+' м²'; }
 function fmtUSize(w,h){ return fmtU(w)+' × '+fmtU(h); }   /* пара «6 м × 2,5 м» */
+/* =====================================================
+   E-1: раскладка посадок по клеткам 30×30 см
+   Клетка — квадрат CELL_M × CELL_M внутри грядки (kind:'bed', rot 0).
+   Посадка с qty шт занимает ceil(qty / норма_на_клетку) клеток
+   компактным блоком от якоря cell:{i,j}; блок можно перетаскивать,
+   проверяя границы и занятость. Свободные клетки — «свободно N из M».
+   ===================================================== */
+const CELL_M=0.3;
+const CELL_MAX=60;
+function bedCellSize(o){
+  const c=(o&&o.cells&&typeof o.cells==='object')?o.cells:null;
+  const cw=c&&isFinite(+c.w)&&+c.w>=0.1&&+c.w<=2?+c.w:CELL_M;
+  const ch=c&&isFinite(+c.h)&&+c.h>=0.1&&+c.h<=2?+c.h:CELL_M;
+  return {w:cw, h:ch};
+}
+function bedGrid(o){
+  if(!o||o.kind!=='bed'||((+o.rot||0)%360)!==0) return null;
+  const cs=bedCellSize(o);
+  const cols=Math.floor((+o.w||0)/cs.w+1e-6), rows=Math.floor((+o.h||0)/cs.h+1e-6);
+  if(cols<1||rows<1||cols>CELL_MAX||rows>CELL_MAX) return null;
+  return {cols:cols, rows:rows, cw:cs.w, ch:cs.h};
+}
+function cellNorm(c){
+  if(!c||typeof c!=='object') return null;
+  const i=+c.i, j=+c.j;
+  if(!Number.isInteger(i)||!Number.isInteger(j)||i<0||j<0||i>CELL_MAX||j>CELL_MAX) return null;
+  return {i:i, j:j};
+}
+function plantingCell(p){ return p?cellNorm(p.cell):null; }
+/* норма посадок на клетку 30×30 см: крупные — 1, средние — 4, мелочь/зелень — 9 */
+function cellDensity(name){
+  const s=String(name||'').toLowerCase();
+  if(/редис|морков|укроп|петруш|салат|зелень|лук|чеснок|шпинат|щавел|рукол|горчиц|сидерат|фацелия/.test(s)) return 9;
+  if(/фасол|горох|свёкл|свекл|боб|репа|редьк|базилик/.test(s)) return 4;
+  return 1;
+}
+function plantsPerCell(p){
+  const v=p?plantingVariety(p):null;
+  if(v&&v.name) return cellDensity(v.name);
+  return 1;
+}
+function plantingCellCount(p){
+  const qty=Math.max(1,Math.min(999,parseInt(p&&p.qty,10)||1));
+  const cap=Math.max(1,plantsPerCell(p));
+  return Math.max(1,Math.ceil(qty/cap));
+}
+function footprintShape(g,count){
+  count=Math.max(1,Math.floor(+count||1));
+  if(!g) return {w:0, h:0, count:count};
+  let rows=Math.max(1,Math.min(g.rows,count,Math.round(Math.sqrt(count*g.rows/Math.max(1,g.cols)))));
+  let cols=Math.max(1,Math.ceil(count/rows));
+  if(cols>g.cols){ cols=g.cols; rows=Math.max(1,Math.ceil(count/cols)); }
+  return {w:cols, h:rows, count:count};
+}
+function footprintCells(g,anchor,count,shape){
+  anchor=cellNorm(anchor);
+  if(!g||!anchor) return null;
+  shape=shape||footprintShape(g,count);
+  const cells=[];
+  for(let k=0;k<shape.count;k++) cells.push({i:anchor.i+(k%shape.w), j:anchor.j+Math.floor(k/shape.w)});
+  return cells;
+}
+function firstFreeCell(g,owner,count,shape){
+  if(!g) return null;
+  shape=shape||footprintShape(g,count);
+  for(let j=0;j<g.rows;j++){
+    for(let i=0;i<g.cols;i++){
+      const cells=footprintCells(g,{i:i,j:j},count,shape);
+      if(cells&&cells.every(c=>cellInGrid(g,c)&&owner[c.i+','+c.j]===undefined)) return {cell:{i:i,j:j}, cells:cells};
+    }
+  }
+  return null;
+}
+function cellInGrid(g,c){ return !!g&&!!c&&c.i>=0&&c.j>=0&&c.i<g.cols&&c.j<g.rows; }
+function resolvePlantingObj(p){
+  if(!p) return null;
+  try{ return resolveObjInPlot(p.plotId,p.objId)||null; }catch(e){ return null; }
+}
+function bedPlantingsForObj(o,pid){
+  const p0=pid!=null?String(pid):currentPlotId();
+  return PLANTINGS.filter(p=>p&&plantingMatchesObj(p,o,p0));
+}
+/* карта занятых клеток грядки за сезон (для проверки переноса чужого блока) */
+function bedOwnerMap(o,year,ignorePid,pid){
+  const g=bedGrid(o), owner={};
+  if(!g) return owner;
+  const y=validYear(year)||seasonYear();
+  bedPlantingsForObj(o,pid).forEach(p=>{
+    if(!p||p.status==='removed'||plantingYear(p)!==y) return;
+    if(ignorePid&&String(p.id)===String(ignorePid)) return;
+    const cell=plantingCell(p); if(!cell) return;
+    const count=plantingCellCount(p), shape=footprintShape(g,count);
+    const cells=footprintCells(g,cell,count,shape);
+    if(!cells||!cells.every(c=>cellInGrid(g,c))) return;
+    cells.forEach(c=>{ owner[c.i+','+c.j]=String(p.id); });
+  });
+  return owner;
+}
+function bedSeasonLayout(o,year,pid){
+  year=validYear(year)||seasonYear();
+  const g=bedGrid(o);
+  const all=bedPlantingsForObj(o,pid).filter(p=>p&&p.status!=='removed'&&plantingYear(p)===year);
+  const out={grid:g, year:year, total:g?g.cols*g.rows:0, used:0, free:0, plantings:all,
+    blocks:[], unplaced:[], conflicts:[], needed:0, overcrowded:false};
+  if(!g) return out;
+  const owner={};
+  all.forEach(p=>{
+    const count=plantingCellCount(p); out.needed+=count;
+    const cell=plantingCell(p); if(!cell) return;
+    const shape=footprintShape(g,count);
+    const cells=footprintCells(g,cell,count,shape);
+    const ok=cells&&cells.every(c=>cellInGrid(g,c)&&owner[c.i+','+c.j]===undefined);
+    if(!ok){ out.conflicts.push({p:p, cell:cell, count:count}); return; }
+    cells.forEach(c=>{ owner[c.i+','+c.j]=String(p.id); });
+    out.used+=cells.length;
+    out.blocks.push({p:p, cell:cell, cells:cells, count:count, shape:shape});
+  });
+  const placed={};
+  out.blocks.forEach(b=>{ placed[String(b.p.id)]=1; });
+  out.unplaced=all.filter(p=>!placed[String(p.id)]);
+  out.free=Math.max(0,out.total-out.used);
+  out.overcrowded=out.needed>out.total;
+  return out;
+}
+function canPlacePlanting(p,i,j,year,pid){
+  const cell=cellNorm({i:i,j:j});
+  if(!p) return {ok:false, reason:'nope'};
+  const o=resolvePlantingObj(p); if(!o) return {ok:false, reason:'nobed'};
+  const g=bedGrid(o); if(!g) return {ok:false, reason:'grid'};
+  if(!cell) return {ok:false, reason:'nofit'};
+  const y=validYear(year)||plantingYear(p)||seasonYear();
+  const owner=bedOwnerMap(o,y,String(p.id),pid!=null?pid:p.plotId);
+  const count=plantingCellCount(p), shape=footprintShape(g,count);
+  const cells=footprintCells(g,cell,count,shape);
+  if(!cells) return {ok:false, reason:'nofit'};
+  for(const c of cells){
+    if(!cellInGrid(g,c)) return {ok:false, reason:'nofit', need:count, cell:c};
+    if(owner[c.i+','+c.j]!==undefined) return {ok:false, reason:'occupied', by:owner[c.i+','+c.j], cell:c};
+  }
+  return {ok:true, cells:cells, count:count};
+}
+function placePlantingCell(pid,i,j){
+  const p=PLANTINGS.find(x=>x&&String(x.id)===String(pid));
+  if(!p) return {ok:false, reason:'nope'};
+  const res=canPlacePlanting(p,i,j);
+  if(!res.ok) return res;
+  p.cell={i:+i, j:+j};
+  return res;
+}
+function autoPlacePlanting(pOrId,year){
+  const p=(pOrId&&typeof pOrId==='object')?pOrId:PLANTINGS.find(x=>x&&String(x.id)===String(pOrId));
+  if(!p) return {ok:false, reason:'nope'};
+  const o=resolvePlantingObj(p); if(!o) return {ok:false, reason:'nobed'};
+  const g=bedGrid(o); if(!g) return {ok:false, reason:'grid'};
+  const y=validYear(year)||plantingYear(p)||seasonYear();
+  const owner=bedOwnerMap(o,y,String(p.id),p.plotId);
+  const count=plantingCellCount(p), shape=footprintShape(g,count);
+  const hit=firstFreeCell(g,owner,count,shape);
+  if(hit){
+    p.cell={i:hit.cell.i, j:hit.cell.j};
+    return {ok:true, cell:{i:hit.cell.i,j:hit.cell.j}, cells:hit.cells};
+  }
+  return {ok:false, reason:'nofit'};
+}
+function clearPlantingCell(pid){
+  const p=PLANTINGS.find(x=>x&&String(x.id)===String(pid));
+  if(!p||p.cell===undefined) return false;
+  delete p.cell;
+  return true;
+}
+function sanitizePlantingCells(){
+  PLANTINGS.forEach(p=>{
+    if(!p||p.cell===undefined) return;
+    const c=cellNorm(p.cell);
+    if(c) p.cell=c; else delete p.cell;
+  });
+}
+const CELL_FAM_COLOR={sol:'#d9774d',cuc:'#6aa84f',fab:'#a3a63a',ama:'#d0a52b',ast:'#57a07a',oth:'#7ba56a'};
+function plantingColor(p){
+  const v=p?plantingVariety(p):null;
+  const fam=v?cropFamily(v.name):null;
+  return CELL_FAM_COLOR[fam]||'#6f9a5f';
+}
+function plantingShortName(p){
+  const v=p?plantingVariety(p):null;
+  if(!v) return '🌱 Сорт';
+  return (v.emo||'🌱')+' '+String(v.name||'').replace(/[«»"]/g,'').replace(/\s+/g,' ').trim();
+}
+function blockAtCell(lay,i,j){
+  if(!lay) return null;
+  for(let n=0;n<lay.blocks.length;n++){
+    const b=lay.blocks[n];
+    if(b.cells.some(c=>c.i===i&&c.j===j)) return b;
+  }
+  return null;
+}
+let cellPickId=null, cellDrag=null, cellSuppressClick=false;
+/* слой посадок на SVG-плане: цветные клетки + эмодзи в центре блока */
+function bedCellMarkers(o){
+  const g=bedGrid(o); if(!g) return '';
+  const lay=bedSeasonLayout(o,seasonYear());
+  if(!lay.blocks.length) return '';
+  const zw=(g.cw*PSCALE).toFixed(1), zh=(g.ch*PSCALE).toFixed(1);
+  let s='<g class="bedplanted" pointer-events="none">';
+  lay.blocks.forEach(b=>{
+    const col=plantingColor(b.p), v=plantingVariety(b.p), emo=(v&&v.emo)?v.emo:'🌱';
+    b.cells.forEach(c=>{
+      const x=(o.x*PSCALE+c.i*g.cw*PSCALE).toFixed(1), y=(o.y*PSCALE+c.j*g.ch*PSCALE).toFixed(1);
+      s+='<rect class="pcell" data-plid="'+pEsc(b.p.id)+'" x="'+x+'" y="'+y+'" width="'+zw+'" height="'+zh+'" fill="'+col+'" stroke="#fffdf8" stroke-width="0.4" opacity="0.9"/>';
+    });
+    if(b.cells.length){
+      const cx=b.cells.reduce((a,c)=>a+c.i,0)/b.cells.length+0.5;
+      const cy=b.cells.reduce((a,c)=>a+c.j,0)/b.cells.length+0.5;
+      s+='<text x="'+(o.x*PSCALE+cx*g.cw*PSCALE).toFixed(1)+'" y="'+(o.y*PSCALE+cy*g.ch*PSCALE+3).toFixed(1)+'" font-size="9.5" text-anchor="middle">'+pEsc(emo)+'</text>';
+    }
+  });
+  return s+'</g>';
+}
+/* мини-сетка грядки в шите: чипы посадок, клетки, «свободно N из M» */
+function renderBedLayout(o){
+  const wrap=$('shLayoutWrap'), box=$('shLayout'); if(!wrap||!box) return;
+  const g=o?bedGrid(o):null;
+  if(!g){ wrap.style.display='none'; box.innerHTML=''; return; }
+  wrap.style.display='';
+  const year=seasonYear();
+  const lay=bedSeasonLayout(o,year);
+  if(cellPickId&&!lay.plantings.some(p=>String(p.id)===String(cellPickId))) cellPickId=null;
+  const owner={};
+  lay.blocks.forEach(b=>b.cells.forEach(c=>{ owner[c.i+','+c.j]=b; }));
+  const selPl=cellPickId?lay.plantings.find(p=>String(p.id)===String(cellPickId)):null;
+  let h='<div class="cellmeta"><span>Свободно <b>'+lay.free+'</b> из '+lay.total+' клеток</span>'
+    +'<span class="cellsize">Клетки: '
+    +'<button type="button" class="'+(g.cw===0.3&&g.ch===0.3?'on':'')+'" data-cellsize="0.3" aria-pressed="'+(g.cw===0.3&&g.ch===0.3)+'">30×30</button>'
+    +'<button type="button" class="'+(g.cw===0.4&&g.ch===0.4?'on':'')+'" data-cellsize="0.4" aria-pressed="'+(g.cw===0.4&&g.ch===0.4)+'">40×40</button>'
+    +'</span></div>';
+  if(lay.plantings.length){
+    h+='<div class="plcell-chips">'+lay.plantings.map(p=>{
+      const cnt=plantingCellCount(p);
+      const placed=lay.blocks.some(b=>String(b.p.id)===String(p.id));
+      return '<button type="button" class="plcell-chip'+(String(p.id)===String(cellPickId)?' on':'')+'" data-cellplid="'+pEsc(p.id)+'" title="'+pEsc(plantingShortName(p))+'">'
+        +'<i style="background:'+plantingColor(p)+'"></i>'+pEsc(plantingShortName(p))
+        +' <small>'+Math.max(1,parseInt(p.qty,10)||1)+' шт · '+cnt+' кл.'+(placed?'':' · не размещено')+'</small></button>';
+    }).join('')+'</div>';
+  }
+  const warns=[];
+  if(lay.overcrowded) warns.push('Загущение: посадкам нужно '+lay.needed+' клеток, а на грядке '+lay.total+' — уменьши количество или расширь грядку');
+  lay.conflicts.forEach(c=>{ warns.push('«'+plantingShortName(c.p)+'» не помещается в '+c.count+' кл. — выбери другую клетку'); });
+  if(warns.length) h+='<div class="cellwarn">⚠️ '+pEsc(warns.join('; '))+'</div>';
+  h+='<div class="cellgrid" style="--cols:'+g.cols+'" data-oid="'+pEsc(o.id)+'" role="group" aria-label="Клетки грядки '+g.cols+' на '+g.rows+'">';
+  for(let j=0;j<g.rows;j++){
+    for(let i=0;i<g.cols;i++){
+      const b=owner[i+','+j];
+      const isSel=b&&selPl&&String(b.p.id)===String(selPl.id);
+      const first=b&&b.cells[0]&&b.cells[0].i===i&&b.cells[0].j===j;
+      const v=b?plantingVariety(b.p):null;
+      const label='Клетка '+(i+1)+', '+(j+1)+(b?': '+plantingShortName(b.p):': свободно');
+      const style=b?' style="background:'+plantingColor(b.p)+'"':'';
+      const content=(b&&first&&v&&v.emo)?esc(v.emo):'';
+      h+='<button type="button" tabindex="-1" class="bcell '+(b?'on':'free')+(isSel?' pick':'')+'" data-ci="'+i+'" data-cj="'+j+'"'+(b?' data-owner="'+pEsc(b.p.id)+'"':'')+style+' aria-label="'+pEsc(label)+'">'+content+'</button>';
+    }
+  }
+  h+='</div>';
+  if(cellPickId) h+='<div class="cellact"><button type="button" class="sbtn" id="cellUnplace">✖ Снять с грядки</button></div>';
+  h+='<div class="cellhint">'+(lay.plantings.length
+    ?(cellPickId?'Тапни клетку — посадка встанет туда. Занятые клетки подсвечиваются.'
+      :'Выбери посадку выше и тапни клетку. Посадку можно перетащить по сетке.')
+    :'Добавь посадку кнопкой «＋ Посадка» — она автоматически встанет на свободные клетки.')+'</div>';
+  if(lay.unplaced.length&&!lay.overcrowded&&!lay.conflicts.length){
+    h+='<div class="cellhint" style="color:#8a4a17">Не размещено: '+lay.unplaced.map(p=>esc(plantingShortName(p))).join(', ')+'</div>';
+  }
+  box.innerHTML=h;
+}
+function refreshPlantingLayout(){
+  if($('planLayer')) renderPlan();
+  if($('plantList')) renderPlants();
+  save();
+}
+/* E-1: клики и drag по сетке грядки в шите */
+(function(){
+  const box=$('shLayout'); if(!box) return;
+  box.addEventListener('click',e=>{
+    if(cellSuppressClick){ cellSuppressClick=false; return; }
+    const o=resolveObj(S.shKey); if(!o) return;
+    const szBtn=e.target.closest?e.target.closest('[data-cellsize]'):null;
+    if(szBtn){
+      const size=+szBtn.getAttribute('data-cellsize');
+      if(size===0.3||size===0.4){
+        o.cells={w:size,h:size};
+        refreshPlantingLayout();
+        toast('🧩 Клетки грядки: '+(size===0.4?'40×40':'30×30')+' см');
+      }
+      return;
+    }
+    const chip=e.target.closest?e.target.closest('[data-cellplid]'):null;
+    if(chip){
+      const id=String(chip.getAttribute('data-cellplid'));
+      cellPickId=String(cellPickId)===id?null:id;
+      renderBedLayout(o);
+      return;
+    }
+    const un=e.target.closest?e.target.closest('#cellUnplace'):null;
+    if(un){
+      if(!cellPickId) return;
+      if(clearPlantingCell(cellPickId)){ refreshPlantingLayout(); toast('🧩 Посадка снята с грядки'); }
+      return;
+    }
+    const cell=e.target.closest?e.target.closest('.bcell'):null;
+    if(!cell) return;
+    const i=+cell.getAttribute('data-ci'), j=+cell.getAttribute('data-cj');
+    if(!Number.isInteger(i)||!Number.isInteger(j)) return;
+    if(cell.dataset.owner){
+      const owner=String(cell.dataset.owner);
+      if(String(cellPickId)!==owner){ cellPickId=owner; renderBedLayout(o); }
+      return;
+    }
+    if(!cellPickId){ toast('🧩 Сначала выбери посадку выше'); return; }
+    const res=placePlantingCell(cellPickId,i,j);
+    if(!res.ok){
+      toast(res.reason==='occupied'?'⚠️ Клетка занята':'⚠️ Блок не помещается\nнужны свободные клетки правее и ниже');
+      return;
+    }
+    cellPickId=String(cellPickId);
+    refreshPlantingLayout();
+    toast('🧩 Посадка на клетке '+(i+1)+'×'+(j+1));
+  });
+  box.addEventListener('pointerdown',e=>{
+    const cell=e.target.closest?e.target.closest('.bcell[data-owner]'):null;
+    if(!cell) return;
+    const i=+cell.getAttribute('data-ci'), j=+cell.getAttribute('data-cj');
+    if(!Number.isInteger(i)||!Number.isInteger(j)) return;
+    cellDrag={pid:String(cell.dataset.owner), from:{i:i,j:j}, x:e.clientX||0, y:e.clientY||0, moved:false};
+  });
+  document.addEventListener('pointermove',e=>{
+    if(!cellDrag) return;
+    if(Math.abs((e.clientX||0)-cellDrag.x)>6||Math.abs((e.clientY||0)-cellDrag.y)>6) cellDrag.moved=true;
+  });
+  document.addEventListener('pointerup',e=>{
+    if(!cellDrag) return;
+    const drag=cellDrag; cellDrag=null;
+    if(!drag.moved) return;
+    const grid=box.querySelector('.cellgrid');
+    const o=resolveObj(S.shKey);
+    if(!grid||!o) return;
+    let target=null;
+    if(typeof document.elementFromPoint==='function'){
+      try{
+        const el=document.elementFromPoint(e.clientX||0,e.clientY||0);
+        if(el&&el.closest) target=el.closest('.bcell');
+      }catch(_){}
+    }
+    if(target&&!grid.contains(target)) target=null;
+    if(!target){
+      const r=grid.getBoundingClientRect?grid.getBoundingClientRect():null;
+      const cs=grid.querySelectorAll('.bcell');
+      if(r&&r.width&&r.height&&cs.length){
+        const first=cs[0].getBoundingClientRect?cs[0].getBoundingClientRect():null;
+        const last=cs[cs.length-1].getBoundingClientRect?cs[cs.length-1].getBoundingClientRect():null;
+        if(first&&last&&first.width&&last.width){
+          const g=bedGrid(o);
+          if(g){
+            const fx=e.clientX||0, fy=e.clientY||0;
+            if(fx>=r.left-4&&fx<=r.right+4&&fy>=r.top-4&&fy<=r.bottom+4){
+              const dx=(last.left-first.left)||1, dy=(last.top-first.top)||1;
+              const col=Math.max(0,Math.min(g.cols-1,Math.round((fx-first.left)/dx*(g.cols-1))));
+              const row=Math.max(0,Math.min(g.rows-1,Math.round((fy-first.top)/dy*(g.rows-1))));
+              target=cs[row*g.cols+col]||null;
+            }
+          }
+        }
+      }
+    }
+    if(!target) return;
+    const ti=+target.getAttribute('data-ci'), tj=+target.getAttribute('data-cj');
+    if(!Number.isInteger(ti)||!Number.isInteger(tj)) return;
+    if(ti===drag.from.i&&tj===drag.from.j) return;
+    cellSuppressClick=true;
+    if(typeof setTimeout==='function') setTimeout(()=>{ cellSuppressClick=false; },0);
+    const res=placePlantingCell(drag.pid,ti,tj);
+    if(!res.ok){
+      toast(res.reason==='occupied'?'⚠️ Клетка занята':'⚠️ Блок не помещается\nнужны свободные клетки правее и ниже');
+      return;
+    }
+    cellPickId=drag.pid;
+    refreshPlantingLayout();
+    toast('🧩 Посадка перенесена на клетку '+(ti+1)+'×'+(tj+1));
+  });
+})();
 /* одна запись плана → <g class="plobj"> с фигурой и подписями */
 function bedCells(o){
-  /* K-12: сетка ячеек 30x30 см внутри грядки (точки посадки) */
+  /* K-12: сетка ячеек внутри грядки (по умолчанию 30x30 см) */
   if(o.kind!=='bed'||(+o.rot||0)) return '';
-  const X=o.x*PSCALE, Y=o.y*PSCALE, W=o.w*PSCALE, H=o.h*PSCALE, step=0.3*PSCALE;
+  const X=o.x*PSCALE, Y=o.y*PSCALE, W=o.w*PSCALE, H=o.h*PSCALE;
+  const cs=bedCellSize(o), sx=cs.w*PSCALE, sy=cs.h*PSCALE;
   let g='<g class="bedcells" pointer-events="none">';
-  for(let x=step;x<W-0.5;x+=step) g+='<line x1="'+(X+x).toFixed(1)+'" y1="'+Y.toFixed(1)+'" x2="'+(X+x).toFixed(1)+'" y2="'+(Y+H).toFixed(1)+'" stroke="#7a9a6d" stroke-width="0.7" stroke-dasharray="2 3" opacity="0.65"/>';
-  for(let y=step;y<H-0.5;y+=step) g+='<line x1="'+X.toFixed(1)+'" y1="'+(Y+y).toFixed(1)+'" x2="'+(X+W).toFixed(1)+'" y2="'+(Y+y).toFixed(1)+'" stroke="#7a9a6d" stroke-width="0.7" stroke-dasharray="2 3" opacity="0.65"/>';
+  for(let x=sx;x<W-0.5;x+=sx) g+='<line x1="'+(X+x).toFixed(1)+'" y1="'+Y.toFixed(1)+'" x2="'+(X+x).toFixed(1)+'" y2="'+(Y+H).toFixed(1)+'" stroke="#7a9a6d" stroke-width="0.7" stroke-dasharray="2 3" opacity="0.65"/>';
+  for(let y=sy;y<H-0.5;y+=sy) g+='<line x1="'+X.toFixed(1)+'" y1="'+(Y+y).toFixed(1)+'" x2="'+(X+W).toFixed(1)+'" y2="'+(Y+y).toFixed(1)+'" stroke="#7a9a6d" stroke-width="0.7" stroke-dasharray="2 3" opacity="0.65"/>';
   return g+'</g>';
 }
 function objSvg(pl,o){
@@ -5437,7 +6037,7 @@ function objSvg(pl,o){
     else if(!k.solid) txt+='<text x="'+(X+7).toFixed(1)+'" y="'+(Y+29).toFixed(1)+'" font-size="10" fill="#8a8571">'+sizeTxt+'</text>';
     else txt+='<text x="'+(X+7).toFixed(1)+'" y="'+(Y+H-6).toFixed(1)+'" font-size="9.5" fill="#8a9484">'+sizeTxt+'</text>';
   }
-  const inner=(rot?'<g transform="rotate('+rot+' '+cx.toFixed(1)+' '+cy.toFixed(1)+')">':'')+body+bedCells(o)+txt+(rot?'</g>':'');
+  const inner=(rot?'<g transform="rotate('+rot+' '+cx.toFixed(1)+' '+cy.toFixed(1)+')">':'')+body+bedCells(o)+bedCellMarkers(o)+txt+(rot?'</g>':'');
   const label=(o.name||k.t)+' · '+sizeTxt+(o.bkey?' · открыть карточку':'');
   return '<g class="plobj'+(o.bkey?' bedrect':'')+'" data-obj="'+pEsc(o.id)+'" data-oid="'+pEsc(o.id)+'"'
     +(o.bkey?' data-bedkey="'+pEsc(o.bkey)+'" data-bed="'+pEsc(o.name||k.t)+'"':'')
@@ -6456,6 +7056,7 @@ const Store={
     S.layout=sanitizeLayout(S.layout);
     S.layEdit=false;
     migrateState(Array.isArray(d.plants)&&!hasPlantings);
+    sanitizePlantingCells();
     return true;
   },
   /* немедленный сброс отложенного save() — при закрытии модалок/онбординга
@@ -7509,6 +8110,10 @@ function validateBackup(d){
     if(d[k]!==undefined&&(!Array.isArray(d[k])||d[k].some(x=>!x||typeof x!=='object'||Array.isArray(x)))) throw new Error('not-diary');
   });
   if(Array.isArray(d.plantings)&&d.plantings.some(p=>p.qty!==undefined&&p.qty!==null&&(typeof p.qty!=='number'||!isFinite(p.qty)))) throw new Error('not-diary');
+  if(Array.isArray(d.plantings)&&d.plantings.some(p=>p.cell!==undefined&&(
+    !p.cell||typeof p.cell!=='object'||Array.isArray(p.cell)
+    ||!Number.isInteger(p.cell.i)||!Number.isInteger(p.cell.j)
+    ||p.cell.i<0||p.cell.j<0||p.cell.i>60||p.cell.j>60))) throw new Error('not-diary');
   if(Array.isArray(d.harvest)&&d.harvest.some(h=>h.kg!==undefined&&h.kg!==null&&(typeof h.kg!=='number'||!isFinite(h.kg)||h.kg<0))) throw new Error('not-diary');
   ['s','plans','plan','rotation','profile'].forEach(k=>{
     if(d[k]!==undefined&&(!d[k]||typeof d[k]!=='object'||Array.isArray(d[k]))) throw new Error('not-diary');
@@ -7559,7 +8164,7 @@ function applyBackup(d){
   else if(d.rotation&&typeof d.rotation==='object') S.plan2027=d.rotation;   /* сторы после переименования */
   if(d.profile&&typeof d.profile==='object') S.profile={...(S.profile||{}),name:String(d.profile.name||'')};
   /* миграция — после планов/участков, чтобы placeId искался в новых данных */
-  parseEntryMonths(); migrateState(hadPlants&&!hadPlantings);
+  parseEntryMonths(); migrateState(hadPlants&&!hadPlantings); sanitizePlantingCells();
   syncToday(); demoBanner();
   S.filter='all'; S.jMonth='all'; S.jq='';
   if($('jSearch')) $('jSearch').value='';
