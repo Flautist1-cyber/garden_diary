@@ -5707,6 +5707,68 @@ t('60.4 H-1 UI: модалка посадки — авто/выбор клетк
   return ok?{ok:1}:{ok:0,got:JSON.stringify({preInfo,preBad:preBad&&preBad.textContent.slice(0,50),preNbad,gInfo,gGood:gGood&&gGood.textContent.slice(0,60),farInfo,farMarks,badMarks}).slice(0,500)};
 });
 
+t('62.1 H-3: harvestMoney — кг × цена, фолбэк цены сорта, год, лидер/убыточный',()=>{
+  const {w}=boot('?demo=1');
+  const r=JSON.parse(w.eval(`JSON.stringify((()=>{
+    const v=VARIETIES.find(x=>x.id==='v-tom'); if(v) v.price=100;
+    HARVEST.length=0;
+    HARVEST.push({id:'h1',varietyId:'v-tom',date:'2026-08-01',kg:10,price:200,note:'томат'});
+    HARVEST.push({id:'h2',varietyId:'v-tom',date:'2026-08-10',kg:5,price:0,note:'томат'}); /* фолбэк 100 */
+    HARVEST.push({id:'h3',varietyId:'v-cuc',date:'2026-07-01',kg:4,price:150,note:'огурец'});
+    HARVEST.push({id:'h4',varietyId:'',date:'2026-08-01',kg:3,price:0,note:'без цены'});
+    HARVEST.push({id:'h5',varietyId:'v-tom',date:'2025-08-01',kg:99,price:999,note:'прошлый год'});
+    const m=harvestMoney(2026);
+    const tom=m.rows.find(x=>x.varietyId==='v-tom');
+    const cuc=m.rows.find(x=>x.varietyId==='v-cuc');
+    return {total:m.total, count:m.count, pricedKg:m.pricedKg, unpricedKg:m.unpricedKg,
+      tom:tom&&{kg:tom.kg,money:tom.money,pricedKg:tom.pricedKg}, cuc:cuc&&{kg:cuc.kg,money:cuc.money},
+      best:m.best&&{varietyId:m.best.varietyId,money:m.best.money}, worst:m.worst&&{varietyId:m.worst.varietyId,money:m.worst.money},
+      all:harvestMoney(null).total, rub:fmtRub(12345), priceOf:harvestPrice({varietyId:'v-tom',price:0})};
+  })())`));
+  return r.total===3100 && r.count===4 && r.pricedKg===19 && r.unpricedKg===3
+    && r.tom && r.tom.kg===15 && r.tom.money===2500 && r.tom.pricedKg===15
+    && r.cuc && r.cuc.kg===4 && r.cuc.money===600
+    && r.best && r.best.varietyId==='v-tom' && r.best.money===2500
+    && r.worst && r.worst.varietyId==='v-cuc' && r.worst.money===600
+    && r.all===102001 /* 3100 + 99×999 */ && r.rub==='12\u00a0345 \u20bd' && r.priceOf===100
+    ?{ok:1}:{ok:0,got:JSON.stringify(r).slice(0,600)};
+});
+t('62.2 H-3: cashRows — колонки цены и суммы, фильтр по году',()=>{
+  const {w}=boot('?demo=1');
+  const r=JSON.parse(w.eval(`JSON.stringify((()=>{
+    HARVEST.length=0;
+    HARVEST.push({id:'h1',varietyId:'v-tom',date:'2026-08-01',kg:2,price:180,note:'томаты'});
+    HARVEST.push({id:'h2',varietyId:'v-cuc',date:'2025-08-01',kg:3,price:0,note:'огурцы'});
+    return {head:cashRows(2026)[0], n26:cashRows(2026).length, row:cashRows(2026)[1], nAll:cashRows(null).length};
+  })())`));
+  return r.head.join('|')==='Дата|Культура|Место|кг|Цена, ₽/кг|Сумма, ₽|Заметка'
+    && r.n26===2 && r.row[4]===180 && r.row[5]===360 && r.nAll===3
+    ?{ok:1}:{ok:0,got:JSON.stringify(r).slice(0,400)};
+});
+t('62.3 H-3 UI: карточка кассы — выручка, лидер, пустое состояние, CSV/печать',()=>{
+  const {w}=boot('?demo=1');
+  w.eval(`setTab('plants')`);
+  const doc=w.document;
+  const card=doc.getElementById('cashCard');
+  const ok=!!card && /Касса урожая/.test(card.textContent) && !!doc.getElementById('cashYear')
+    && !!doc.getElementById('cashCsv') && !!doc.getElementById('cashPrint');
+  const demo=JSON.parse(w.eval(`JSON.stringify((()=>{ const m=harvestMoney(seasonYear()); return {total:m.total, rows:m.rows.length}; })())`));
+  return ok?{ok:1}:{ok:0,got:'card='+!!card+' demo='+JSON.stringify(demo)};
+});
+t('62.4 H-3: модалка сбора сохраняет цену; бэкап валидирует price, миграция без цены',()=>{
+  const {w,doc}=boot('?demo=1');
+  const r=JSON.parse(w.eval(`JSON.stringify((()=>{
+    openHarvestModal({}); $('hvKg').value='2.5'; $('hvDate').value='2026-08-15'; $('hvPrice').value='180';
+    $('hvSave').click();
+    const rec=HARVEST[HARVEST.length-1];
+    const okPrice=rec.price===180 && rec.kg===2.5;
+    const okNeg=(()=>{ try{ validateBackup({v:1,harvest:[{kg:1,price:-5}]}); return false; }catch(e){ return true; } })();
+    const okOld=(()=>{ try{ return validateBackup({v:1,harvest:[{kg:1}]})===1; }catch(e){ return false; } })();
+    const okBadPlant=(()=>{ try{ validateBackup({v:1,plants:[{price:'abc'}]}); return false; }catch(e){ return true; } })();
+    return {okPrice, okNeg, okOld, okBadPlant, saved:(()=>{ Store.save(); const d=JSON.parse(localStorage.getItem(Store.KEY)||'{}'); const h=(d.harvest||[]).slice(-1)[0]; return h?h.price:undefined; })()};
+  })())`));
+  return r.okPrice&&r.okNeg&&r.okOld&&r.okBadPlant&&r.saved===180?{ok:1}:{ok:0,got:JSON.stringify(r)};
+});
 t('61.1 H-2: tasksFromPlantings — даты посадки → задачи, ключи, полив +7, заморозки региона',()=>{
   const {w}=boot('?demo=1');
   const r=JSON.parse(w.eval(`JSON.stringify((()=>{

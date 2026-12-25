@@ -1108,6 +1108,7 @@ window.__gdErrs=[];
           <button data-csv="harvest">📦 Урожай (кг по датам)</button>
           <button data-csv="diary">📔 Дневник (записи)</button>
           <button data-csv="all">📊 Всё сразу — 2 файла</button>
+          <button data-csv="cash">💰 Касса урожая (выручка)</button>
         </div>
       </div>
       <button class="expbtn" id="printBtn" title="Печать листа «Сезон»" aria-label="Печать листа «Сезон»" style="position:static">🖨️</button>
@@ -1490,6 +1491,7 @@ window.__gdErrs=[];
       <button class="sbtn main" id="plantAdd" style="width:100%;margin-bottom:10px">＋ Добавить сорт</button>
       <div id="plantList"></div>
       <div id="plantingsBox"></div>
+      <div id="cashBox"></div>
       <div id="seasonStats"></div>
       <div id="knowList" style="display:none"></div>
       <div class="sec" id="seedsTitle">🌰 Семена · остатки</div>
@@ -1762,6 +1764,7 @@ window.__gdErrs=[];
       <div class="mrow">
         <div><label for="plantPlace">Где</label><input type="text" id="plantPlace" placeholder="Грядка № 3"></div>
         <div><label for="plantStars">Оценка</label><input type="text" id="plantStars" placeholder="1–5" inputmode="numeric"></div>
+        <div><label for="plantPrice">Цена, ₽/кг</label><input type="number" id="plantPrice" min="0" max="99999" step="1" inputmode="decimal" placeholder="напр. 180"></div>
       </div>
       <label for="plantPlot">Участок</label>
       <select id="plantPlot"></select>
@@ -1833,8 +1836,8 @@ window.__gdErrs=[];
         <div><label for="hvKg">Сколько, кг</label><input id="hvKg" type="number" min="0.01" max="9999" step="0.1" inputmode="decimal" placeholder="напр. 3,5"></div>
         <div><label for="hvDate">Дата сбора</label><input id="hvDate" type="date"></div>
       </div>
-      <label for="hvNote">Заметка</label>
-      <input id="hvNote" type="text" maxlength="120" placeholder="Что собрано, с какой грядки">
+      <div class="mrow"><div><label for="hvPrice">Цена, ₽/кг</label><input id="hvPrice" type="number" min="0" max="99999" step="1" inputmode="decimal" placeholder="напр. 180"></div>
+        <div><label for="hvNote">Заметка</label><input id="hvNote" type="text" maxlength="120" placeholder="Что собрано"></div></div>
       <div class="mbtns">
         <button class="sbtn" id="hvDelete" style="display:none">🗑 Удалить</button>
         <button class="sbtn" id="hvCancel">Отмена</button>
@@ -2232,8 +2235,9 @@ const HARVEST=[];
       if(!crop||/^—+$/.test(crop)) return;
       const kg=parseFloat(String(r[2]==null?'':r[2]).replace(',','.'));
       if(!(kg>0)) return;
+      const price=/томат/i.test(crop)?180:/огур/i.test(crop)?140:/перец|перц/i.test(crop)?220:/земляник/i.test(crop)?350:/тыкв|кабач/i.test(crop)?90:/фасол|боб/i.test(crop)?200:/лук/i.test(crop)?70:0;
       HARVEST.push({id:'hv-'+(bedObj[bk]||bk)+'-'+y, plantingId:'', objId:bedObj[bk]||'',
-        varietyId:varOfCrop(crop), date:y+'-08-15', kg:kg, note:crop});
+        varietyId:varOfCrop(crop), date:y+'-08-15', kg:kg, price:price, note:crop});
     });
   });
 })();
@@ -3328,6 +3332,7 @@ function exportCSV(kind){
   if(kind==='harvest') downloadCSV('urozhay.csv', toCSV(harvestRows()));
   else if(kind==='diary') downloadCSV('dnevnik.csv', toCSV(diaryRows()));
   else if(kind==='all'){ downloadCSV('urozhay.csv', toCSV(harvestRows())); downloadCSV('dnevnik.csv', toCSV(diaryRows())); }
+  else if(kind==='cash'){ downloadCSV('kassa-'+seasonYear()+'.csv', toCSV(cashRows(seasonYear()))); }
   toast('📊 CSV готов — открывается в Excel / Google Sheets');
 }
 $('csvBtn').addEventListener('click',e=>{ e.stopPropagation(); $('csvMenu').hidden=!$('csvMenu').hidden; });
@@ -5280,7 +5285,7 @@ function renderPlants(){
   const vis=VARIETIES.filter(v=>(S.plantFilter==='all'||v.status===S.plantFilter)&&(!q||hit(v)));
   list.innerHTML=vis.length?vis.map(v=>{
     const st=VAR_STATUS[v.status]||VAR_STATUS.planted;
-    const sub=[v.status==='want'?'хочу попробовать':'посажен',v.place,v.date].filter(Boolean).join(' · ');
+    const sub=[v.status==='want'?'хочу попробовать':'посажен',v.place,v.date].filter(Boolean).join(' · ')+(numPrice(v.price)>0?' · 💰 '+fmtRub(numPrice(v.price))+'/кг':'');
     return '<div class="card vcard" data-vid="'+esc(v.id)+'">'
       +'<div class="top"><div class="emo '+v.cls+'">'+v.emo+'</div>'
       +'<div class="grow"><div class="n">'+esc(v.name)+'</div><div class="c">'+esc(sub)+'</div></div>'
@@ -5292,7 +5297,7 @@ function renderPlants(){
   : (VARIETIES.length
       ? '<div class="card" style="text-align:center;color:var(--ink2);font-size:13px;line-height:1.5">Ничего не нашлось<br><span style="font-size:12px">Попробуй «огурец» или «теплица» — или добавь сорт</span></div>'
       : '<div class="card"><div class="ss" style="font-weight:800">🌱 Своих сортов пока нет</div><div class="ss" style="color:var(--ink2);font-size:12.5px;line-height:1.5;margin-top:4px">Добавь первый сорт — с местом, датой и заметками. Приложение помнит уход по культуре: полив, подкормка, обрезка.</div><button type="button" class="sbtn main" id="pFirst" style="width:100%;margin-top:10px">＋ Добавить сорт</button></div>');
-  renderSeeds();
+  renderSeeds(); renderCashCard();
   const shop=SHOP.filter(s=>!q||s.name.toLowerCase().includes(q));
   $('shopTitle').textContent='🛒 Купить в следующем сезоне'+(shop.length?' · '+shop.length:'');
   $('shopList').innerHTML=shop.length
@@ -5353,7 +5358,7 @@ $('plantSaveNew').addEventListener('click',()=>{
     emo:(name.match(/томат|помидор/i)?'🍅':name.match(/огур/i)?'🥒':name.match(/перец/i)?'🌶️':name.match(/земляник|клубник/i)?'🍓':name.match(/морков/i)?'🥕':name.match(/кабач|тыкв/i)?'🎃':'🌱'),
     cls:(name.match(/томат|помидор/i)?'e-tom':name.match(/огур/i)?'e-cuc':name.match(/земляник|клубник/i)?'e-str':name.match(/перец/i)?'e-pep':'e-cuc'),
     status:ch.dataset.st, place:$('plantPlace').value.trim()||'—', date:'', stars:stars, starsNote:'',
-    note:$('plantNote').value.trim()||'Без заметки'});
+    note:$('plantNote').value.trim()||'Без заметки', price:numPrice($('plantPrice').value)});
   const nv=VARIETIES[0]; if(nv) nv.plot=$('plantPlot').value;   /* привязка к участку (п.5) */
   S.plantFilter='all'; S.plantQ=''; $('plantSearch').value='';
   renderPlants(); closePlantModal(); save();
@@ -7866,6 +7871,96 @@ function sumHarvestRecord(h,year){
 function harvestForObj(o,year){
   return Math.round(harvestsForObj(o).reduce((s,h)=>s+sumHarvestRecord(h,year),0)*100)/100;
 }
+/* H-3: «Касса урожая» — цена у сбора (₽/кг), фолбэк — цена сорта.
+   Только личный учёт: без продаж, объявлений и налогов. */
+function fmtRub(n){
+  const v=Math.round(+n||0);
+  return String(v).replace(/\B(?=(\d{3})+(?!\d))/g,'\u00a0')+' \u20bd';
+}
+function numPrice(x){ const n=parseFloat(String(x==null?'':x).replace(',','.')); return (isFinite(n)&&n>0)?Math.round(n*100)/100:0; }
+function harvestPrice(h){
+  if(!h) return 0;
+  const p=numPrice(h.price); if(p>0) return p;
+  const v=h.varietyId?VARIETIES.find(x=>String(x.id)===String(h.varietyId)):null;
+  return v?numPrice(v.price):0;
+}
+function harvestMoney(year,plotId){
+  const y=year!=null?+year:null;
+  const by={}; let total=0, pricedKg=0, unpricedKg=0, count=0;
+  HARVEST.forEach(h=>{
+    if(!h||!(+h.kg>0)) return;
+    if(y!=null){ const d=parseIsoDate(h.date); if(!d||d.y!==y) return; }
+    if(plotId){
+      const pl=resolveHarvestPlanting(h);
+      if(pl&&String(pl.plotId||'')!==String(plotId)) return;
+    }
+    count++;
+    const price=harvestPrice(h);
+    const vid=h.varietyId?String(h.varietyId):'';
+    const v=vid?VARIETIES.find(x=>String(x.id)===vid):null;
+    const key=vid||('note:'+(h.note||'без сорта'));
+    const row=by[key]||(by[key]={varietyId:vid, name:v?v.name:(h.note||'Без сорта'), kg:0, money:0, pricedKg:0, unpricedKg:0});
+    row.kg+=+h.kg;
+    if(price>0){ const m=+h.kg*price; row.money+=m; row.pricedKg+=+h.kg; total+=m; pricedKg+=+h.kg; }
+    else { row.unpricedKg+=+h.kg; unpricedKg+=+h.kg; }
+  });
+  const rows=Object.values(by).map(r=>({varietyId:r.varietyId, name:r.name,
+    kg:Math.round(r.kg*100)/100, money:Math.round(r.money*100)/100,
+    pricedKg:Math.round(r.pricedKg*100)/100, unpricedKg:Math.round(r.unpricedKg*100)/100}));
+  rows.sort((a,b)=>b.money-a.money);
+  return {year:y, count:count, total:Math.round(total*100)/100,
+    pricedKg:Math.round(pricedKg*100)/100, unpricedKg:Math.round(unpricedKg*100)/100,
+    rows:rows, best:rows[0]||null, worst:rows.filter(r=>r.money>0).slice(-1)[0]||null};
+}
+function cashYears(){
+  const set=new Set();
+  HARVEST.forEach(h=>{ const d=parseIsoDate(h.date); if(d) set.add(d.y); });
+  set.add(seasonYear());
+  return [...set].sort((a,b)=>b-a);
+}
+function cashRows(year){
+  const rows=[['Дата','Культура','Место','кг','Цена, ₽/кг','Сумма, ₽','Заметка']];
+  HARVEST.slice().filter(h=>{ if(!year) return true; const d=parseIsoDate(h.date); return d&&d.y===+year; })
+    .sort((a,b)=>String(a.date||'').localeCompare(String(b.date||''))).forEach(h=>{
+      const v=VARIETIES.find(x=>x.id===h.varietyId);
+      const price=harvestPrice(h);
+      rows.push([h.date||'', v?v.name:(h.note||''), h.objId||'', h.kg==null?'':h.kg,
+        price||'', price?Math.round(+h.kg*price*100)/100:'', h.note||'']);
+    });
+  return rows;
+}
+function renderCashCard(){
+  const box=$('cashBox'); if(!box) return;
+  const years=cashYears();
+  let year=(S.cashYear!=null?+S.cashYear:null);
+  if(year==null){ year=years.find(y=>harvestMoney(y).count>0)||seasonYear(); }
+  const r=harvestMoney(year);
+  let html='<div class="card" id="cashCard"><div class="row" style="justify-content:space-between">'
+    +'<b style="font-size:13px">💰 Касса урожая</b>'
+    +'<select id="cashYear" aria-label="Год кассы">'+years.map(y=>'<option value="'+y+'"'+(y===year?' selected':'')+'>'+y+'</option>').join('')+'</select></div>';
+  if(!r.count){
+    html+='<div class="ss" style="color:var(--ink2);font-size:12.5px;line-height:1.5;margin-top:6px">Сборов за '+year+' пока нет — добавь сбор с весом и ценой, касса посчитает выручку сама.</div>';
+  } else if(r.total<=0){
+    html+='<div class="ss" style="color:var(--ink2);font-size:12.5px;line-height:1.5;margin-top:6px">Собрано '+fmtKg(r.unpricedKg)+', но цены не указаны — укажи цену за кг в сборе или у сорта, и касса оживёт.</div>';
+  } else {
+    html+='<div class="row" style="justify-content:space-between;margin-top:8px"><span class="ss">Выручка за '+year+'</span><b style="font-size:17px;color:var(--green-d)">'+fmtRub(r.total)+'</b></div>';
+    html+='<div class="ss" style="color:var(--ink2);font-size:12px;margin-top:2px">по '+r.count+' сбор'+plural(r.count,'у','ам','ам')+' · '+fmtKg(r.pricedKg)+' с ценой'
+      +(r.unpricedKg>0?' · '+fmtKg(r.unpricedKg)+' без цены':'')+'</div>';
+    if(r.best) html+='<div class="ss" style="margin-top:8px">🏆 Лидер: <b>'+esc(r.best.name)+'</b> — '+fmtRub(r.best.money)+' ('+fmtKg(r.best.kg)+')</div>';
+    if(r.worst&&r.worst!==r.best) html+='<div class="ss">🐢 Самый скромный: '+esc(r.worst.name)+' — '+fmtRub(r.worst.money)+' ('+fmtKg(r.worst.kg)+')</div>';
+    html+='<div style="margin-top:8px">'+r.rows.map(row=>
+      '<div class="row" style="justify-content:space-between;padding:4px 0;border-top:1px dashed var(--line)">'
+      +'<span style="font-size:12.5px">'+esc(row.name)+' · '+fmtKg(row.kg)+'</span>'
+      +'<b style="font-size:12.5px">'+(row.money>0?fmtRub(row.money):'— цена')+'</b></div>').join('')+'</div>';
+  }
+  html+='<div class="mbtns" style="margin-top:10px"><button class="sbtn" id="cashCsv">📊 CSV</button>'
+    +'<button class="sbtn" id="cashPrint">🖨 Печать</button></div></div>';
+  box.innerHTML=html;
+  const sel=$('cashYear');
+  if(sel) sel.addEventListener('change',()=>{ S.cashYear=+sel.value; renderCashCard(); save(); });
+  const csv=$('cashCsv'); if(csv) csv.addEventListener('click',()=>{ downloadCSV('kassa-'+year+'.csv', toCSV(cashRows(year))); toast('📊 Касса '+year+' — CSV готов'); });
+  const pr=$('cashPrint'); if(pr) pr.addEventListener('click',()=>{ window.print(); });
+}
 function harvestForVariety(v,year){
   if(!v) return 0;
   let s=0;
@@ -7990,6 +8085,7 @@ function openHarvestModal(opts){
   $('hvKg').value=h&&h.kg!=null?String(h.kg):'';
   $('hvDate').value=h&&h.date?String(h.date):isoDate(TODAY.y,TODAY.m,TODAY.day);
   $('hvNote').value=h&&h.note?String(h.note):'';
+  $('hvPrice').value=h&&h.price!=null?String(h.price):'';
   modalOpened('harvestModal');
   $('harvestModal').classList.add('on');
 }
@@ -8014,8 +8110,9 @@ $('hvSave').addEventListener('click',()=>{
     :(old&&old.objId!=null&&String(old.objId)!==''?String(old.objId):String(harvestCtx.objId||''));
   const varietyId=p&&p.varietyId!=null&&String(p.varietyId)!==''
     ?String(p.varietyId):(old&&old.varietyId!=null?String(old.varietyId):'');
+  const price=numPrice($('hvPrice').value);
   const rec={id:old?old.id:'hv-'+Date.now(), plantingId:pid?String(pid):'',
-    objId:objId, varietyId:varietyId, date:date, kg:Math.round(kg*100)/100, note:$('hvNote').value.trim()};
+    objId:objId, varietyId:varietyId, date:date, kg:Math.round(kg*100)/100, price:price, note:$('hvNote').value.trim()};
   if(old) Object.assign(old,rec); else HARVEST.push(rec);
   closeHarvestModal();
   renderPlants(); renderProfile(); save();
@@ -8570,6 +8667,8 @@ function validateBackup(d){
     ||!Number.isInteger(p.cell.i)||!Number.isInteger(p.cell.j)
     ||p.cell.i<0||p.cell.j<0||p.cell.i>60||p.cell.j>60))) throw new Error('not-diary');
   if(Array.isArray(d.harvest)&&d.harvest.some(h=>h.kg!==undefined&&h.kg!==null&&(typeof h.kg!=='number'||!isFinite(h.kg)||h.kg<0))) throw new Error('not-diary');
+  if(Array.isArray(d.harvest)&&d.harvest.some(h=>h.price!==undefined&&h.price!==null&&(typeof h.price!=='number'||!isFinite(h.price)||h.price<0))) throw new Error('not-diary');
+  if(Array.isArray(d.plants)&&d.plants.some(v=>v.price!==undefined&&v.price!==null&&(typeof v.price!=='number'||!isFinite(v.price)||v.price<0))) throw new Error('not-diary');
   ['s','plans','plan','rotation','profile'].forEach(k=>{
     if(d[k]!==undefined&&(!d[k]||typeof d[k]!=='object'||Array.isArray(d[k]))) throw new Error('not-diary');
   });

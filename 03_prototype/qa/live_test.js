@@ -739,6 +739,20 @@ await t('L45b H-2: кнопка в календаре добавляет 14 за
   const ok=before===14 && after.n===28 && after.auto===14 && after.toast && reloaded===14;
   return ok?1:JSON.stringify({before,after,reloaded}).slice(0,300);
 });
+await t('L45c H-3: касса урожая — карточка на вкладке Растения, смена года, CSV-меню',async()=>{
+  await p.evaluate(()=>{ try{ if($('obWrap')&&$('obWrap').classList.contains('on')&&$('obSkip')) $('obSkip').click(); }catch(e){} setTab('plants'); });
+  await p.waitForTimeout(500);
+  const r=await p.evaluate(()=>{ const c=$('cashCard');
+    return {ok:!!c && /Касса урожая/.test(c.textContent) && /₽/.test(c.textContent),
+      years:[...$('cashYear').options].map(o=>o.value), cashCsv:!!$('cashCsv')}; });
+  await p.selectOption('#cashYear', r.years[r.years.length-1]);
+  await p.waitForTimeout(300);
+  const after=await p.evaluate(()=>({text:$('cashCard').textContent.slice(0,90)}));
+  await p.evaluate(()=>{$('csvBtn').click()}); await p.waitForTimeout(200);
+  const menu=await p.evaluate(()=>!!document.querySelector('#csvMenu [data-csv="cash"]'));
+  return r.ok && r.years.length>=2 && r.cashCsv && menu && /Касса урожая/.test(after.text)
+    ?true:{ok:r.ok, years:r.years, cashCsv:r.cashCsv, menu, after};
+});
 await t('L16 За прогон нет pageerror',()=> errs.length===0?1:errs.join(' | '));
 await b.close();
 const pass=R.filter(r=>r[0]).length, fail=R.length-pass;
