@@ -3,6 +3,15 @@ const fs=require('fs'), path=require('path');
 const {JSDOM}=require('jsdom');
 const html=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
 
+/* 500+ jsdom-окон держат ~4.5 ГБ heap, а Node по умолчанию даёт ~4 ГБ и
+   падает с OOM. Перезапускаем себя с запасным heap (один раз, по флагу). */
+if(!process.env.GD_TEST_HEAP && require('v8').getHeapStatistics().heap_size_limit < 6*1024*1024*1024){
+  const r=require('child_process').spawnSync(process.execPath,
+    ['--max-old-space-size=6144',__filename,...process.argv.slice(2)],
+    {stdio:'inherit',env:Object.assign({},process.env,{GD_TEST_HEAP:'1'})});
+  process.exit(r.status===null?1:r.status);
+}
+
 /* счётчики и результаты прогона; секции помечены комментариями «=== N. … ===» */
 let PASS=0,FAIL=0,WARN=0; const results=[];
 const pending=[];
