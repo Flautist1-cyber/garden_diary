@@ -37,6 +37,6 @@ GitHub Pages отдаёт корневой `index.html` — его собира�
 
 ```bash
 cd 03_prototype/qa
-node test_suite.js     # 332/332 jsdom
-node live_test.js      # 31/31 headless Chrome (нужен сервер: python3 -m http.server 8080)
+node test_suite.js     # 504/504 jsdom (сам перезапустится с достаточным heap)
+node live_test.js      # 54/54 headless Chrome (нужен сервер: python3 -m http.server 8091)
 ```

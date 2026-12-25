@@ -28,6 +28,8 @@ jobs:
           mkdir -p _site/legal
           cp index.html sw.js manifest.json icon-192.png icon-512.png vk-bridge.min.js _site/
           cp legal/terms.html legal/privacy.html _site/legal/
+          mkdir -p _site/img/demo
+          cp img/demo/* _site/img/demo/
 
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
