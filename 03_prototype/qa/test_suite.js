@@ -5125,15 +5125,40 @@ t('49.4 Store.data и applyBackup сохраняют семена',()=>{
 
 
 /* ===== 50. K-13: печать листа «Сезон» ===== */
+t('63.1 H-4: seasonReportHtml — год, посадки, урожай+касса, фото, задачи',()=>{
+  const {w}=boot('?demo=1');
+  const r=JSON.parse(w.eval(`JSON.stringify((()=>{
+    const h=seasonReportHtml(2025);
+    const txt=seasonReportText(2025);
+    return {h2:(h.match(/<h2>/g)||[]).length, hasYear:h.includes('сезон 2025'),
+      hasPls:h.includes('Посадки'), hasMoney:/₽/.test(h), hasImg:/<img/.test(seasonReportHtml(seasonYear())),
+      hasTasks:/Задачи сезона/.test(h), empty:seasonReportHtml(1999).includes('Посадок за 1999 пока нет'),
+      txtLines:txt.split('\\n').length, txtHas:txt.includes('Урожай:')&&txt.includes('Фото:'),
+      emptyTxt:seasonReportText(1999).includes('Урожай:')};
+  })())`));
+  return r.h2===6&&r.hasYear&&r.hasPls&&r.hasMoney&&r.hasImg&&r.hasTasks&&r.empty
+    &&r.txtLines>=6&&r.txtHas&&r.emptyTxt?{ok:1}:{ok:0,got:JSON.stringify(r)};
+});
+t('63.2 H-4: «до/после» — подпись стадии; касса: кнопки Отчёт/Текст',()=>{
+  const {w}=boot('?demo=1');
+  const r=JSON.parse(w.eval(`JSON.stringify((()=>{
+    const items=albumItemsFromEntries(ENTRIES.slice(0,3));
+    const ba=albumBaHtml(items);
+    setTab('plants');
+    return {cap:/ba-cap/.test(ba), items:items.length, shareBtn:!!$('cashShare'), printBtn:!!$('cashPrint')};
+  })())`));
+  return r.items>=2&&r.cap&&r.shareBtn&&r.printBtn?{ok:1}:{ok:0,got:JSON.stringify(r)};
+});
 t('50.1 printSeasonHtml: 5 разделов, все записи дневника',()=>{
   const {w}=boot();
   const h=w.eval("printSeasonHtml()");
-  return ((h.match(/<h2>/g)||[]).length===5 && h.includes('Мой сад') && h.includes('Дневник ('+w.eval('ENTRIES.length')+' записей)') && h.includes('Томаты'))?{ok:1}:{ok:0,got:h.length};
+  return ((h.match(/<h2>/g)||[]).length===6 && h.includes('Мой сад') && h.includes('Посадки') && h.includes('Фото') && h.includes('Томаты') && h===w.eval('seasonReportHtml(seasonYear())'))?{ok:1}:{ok:0,got:h.length};
 });
 t('50.2 printSeasonHtml: урожай сводит HARVEST по культурам',()=>{
   const {w}=boot();
   const h=w.eval("printSeasonHtml()");
-  return (h.includes('Урожай')&&h.includes('кг')&&h.includes('Задачи сезона')&&h.includes('Семена'))?{ok:1}:{ok:0};
+  const y=w.eval('seasonYear()');
+  return (h.includes('Урожай')&&h.includes('Задачи сезона')&&h.includes('Семена')&&h.includes('Фото')&&h.includes('сезон '+y))?{ok:1}:{ok:0};
 });
 t('50.3 UI: #printSheet и кнопка 🖨, @media print скрывает UI',()=>{
   const {d,w}=boot();

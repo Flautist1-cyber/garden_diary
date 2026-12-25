@@ -753,6 +753,15 @@ await t('L45c H-3: касса урожая — карточка на вклад�
   return r.ok && r.years.length>=2 && r.cashCsv && menu && /Касса урожая/.test(after.text)
     ?true:{ok:r.ok, years:r.years, cashCsv:r.cashCsv, menu, after};
 });
+await t('L45d H-4: отчёт сезона — печать заполняет лист, без pageerror',async()=>{
+  await p.evaluate(()=>{ window.__printed=0; window.print=()=>{ window.__printed++; }; });
+  await p.evaluate(()=>{ try{ if($('obWrap')&&$('obWrap').classList.contains('on')&&$('obSkip')) $('obSkip').click(); }catch(e){} $('printBtn').click(); });
+  await p.waitForTimeout(400);
+  const r=await p.evaluate(()=>({printed:window.__printed,
+    h2:(document.getElementById('printSheet').innerHTML.match(/<h2>/g)||[]).length,
+    head:document.getElementById('printSheet').textContent.slice(0,40)}));
+  return r.printed===1&&r.h2===6&&/Мой сад/.test(r.head)?true:r;
+});
 await t('L16 За прогон нет pageerror',()=> errs.length===0?1:errs.join(' | '));
 await b.close();
 const pass=R.filter(r=>r[0]).length, fail=R.length-pass;

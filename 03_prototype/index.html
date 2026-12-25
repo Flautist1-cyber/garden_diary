@@ -108,6 +108,10 @@ window.__gdErrs=[];
   .printSheet table{width:100%;border-collapse:collapse;font-size:10.5pt}
   .printSheet td,.printSheet th{border-bottom:1px solid #ccc;padding:1.6mm 1mm;text-align:left;vertical-align:top}
   .printSheet .pnote{font-size:10pt;color:#444}
+  .printSheet .phgrid{display:flex;gap:3mm;flex-wrap:wrap}
+  .printSheet .phfig{width:55mm}
+  .printSheet img{width:100%;max-height:38mm;object-fit:cover;border-radius:2mm}
+  .printSheet figcaption{font-size:9pt;color:#444;margin-top:1mm}
 }
 .gempty{padding:14px 4px;color:var(--ink2);font-size:14px}
 .skiplink{position:fixed;left:10px;top:-60px;z-index:99998;background:var(--green-d);color:#fff;padding:10px 16px;border-radius:10px;font-weight:700;text-decoration:none;transition:top .15s}
@@ -600,6 +604,7 @@ window.__gdErrs=[];
   .ba-ph{display:flex; align-items:center; justify-content:center; height:64px; border-radius:9px; overflow:hidden;
          font-size:26px; color:rgba(255,255,255,.94)}
   .ba-ph img{width:100%; height:100%; object-fit:cover; display:block}
+  .ba-cap{display:block; font-size:11px; color:var(--ink2); line-height:1.35; padding:4px 2px 2px}
   .alb-grid{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:7px}
   .alb-grid .ph{width:100%; height:64px; min-width:0; flex:none}
   .vd-alb{margin-top:8px; border-top:1px dashed var(--line); padding-top:7px}
@@ -3010,6 +3015,7 @@ function albumBaHtml(items){
     +' aria-label="'+esc(label)+' — открыть фото">'
     +'<span class="ba-head"><span>'+esc(label)+'</span><span class="ba-date">'+esc(it.dateLabel||it.date||'')+'</span></span>'
     +'<span class="ba-ph'+(photoBgClass(it.p)?' '+photoBgClass(it.p):'')+'">'+photoInnerHtml(it.p)+'</span>'
+    +(it.text?'<span class="ba-cap">'+esc(it.text.slice(0,90))+'</span>':'')
     +'</button>';
   return '<div class="alb-ba">'+card(first,'До',0)+card(last,'После',items.length-1)+'</div>';
 }
@@ -3269,27 +3275,55 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape') closeGSearch(); })
 /* =====================================================
    K-13: печать — лист «Сезон» (дневник, урожай, план, задачи)
    ===================================================== */
-function printSeasonHtml(){
-  const year=seasonYear();
+/* H-4: локальный отчёт сезона — HTML для печати/PDF + текст для шаринга.
+   Только локально: window.print() и navigator.share, без сервера и облака. */
+function seasonReportHtml(year){
+  const y=year!=null?+year:seasonYear();
   const fmt=d=>d?String(d).slice(0,10):'—';
-  const harvestByVar={}; HARVEST.forEach(h=>{ const k=h.varietyId||h.note||'—'; harvestByVar[k]=(harvestByVar[k]||0)+(h.kg||0); });
-  const totalKg=Object.values(harvestByVar).reduce((a,b)=>a+b,0);
-  const rowsEntries=ENTRIES.map(e=>'<tr><td>'+esc(fmt(e.date||''))+'</td><td>'+esc(e.when||'')+'</td><td>'+esc(e.text||'')+'</td></tr>').join('');
-  const rowsHarvest=Object.keys(harvestByVar).map(k=>{ const v=VARIETIES.find(x=>x.id===k);
-    return '<tr><td>'+esc(v?v.name:k)+'</td><td>'+harvestByVar[k].toFixed(1).replace('.',',')+' кг</td></tr>'; }).join('');
-  const rowsTasks=TASKS.slice().sort((a,b)=>(a.month-b.month)||(a.day-b.day)).map(t=>'<tr><td>'+t.day+' '+MONgen[t.month]+' '+t.year+'</td><td>'+esc(t.title)+'</td><td>'+(t.done?'✓ выполнено':'○ не сделано')+'</td></tr>').join('');
+  const inYear=d=>{ const dd=parseIsoDate(d); return dd&&dd.y===y; };
   const rowsPlots=PLOTS.map(p=>'<tr><td>'+esc(p.name)+'</td><td>'+esc(p.area||'')+'</td><td>'+esc(p.desc||'')+'</td></tr>').join('');
+  const pls=PLANTINGS.filter(p=>p&&(p.year===y||inYear(p.plantDate)||inYear(p.sowDate)));
+  const rowsPls=pls.map(p=>{ const v=VARIETIES.find(x=>String(x.id)===String(p.varietyId));
+    return '<tr><td>'+esc(fmt(p.plantDate||p.sowDate||''))+'</td><td>'+esc(v?v.name:'—')+'</td><td>'+esc(p.place||'')+'</td><td>'+(p.qty||1)+'</td><td>'+esc((PLANTING_STATUS[p.status]||{}).label||p.status||'')+'</td></tr>'; }).join('');
+  const m=harvestMoney(y);
+  const rowsHarvest=m.rows.map(r=>'<tr><td>'+esc(r.name)+'</td><td>'+fmtKg(r.kg)+'</td><td>'+(r.money>0?fmtRub(r.money):'—')+'</td></tr>').join('');
+  const photos=[];
+  ENTRIES.forEach(e=>{ if(!inYear(entryDateIso(e))) return; (Array.isArray(e.photos)?e.photos:[]).forEach(ph=>{
+    if(photoValid(ph)&&ph&&ph.src) photos.push({src:ph.src, cap:(entryDateLabel(e)||'')+(e.text?' · '+String(e.text).slice(0,60):'')}); }); });
+  const phHtml=photos.slice(0,12).map(ph=>'<figure class="phfig"><img src="'+esc(ph.src)+'" alt="'+esc(ph.cap)+'"><figcaption>'+esc(ph.cap)+'</figcaption></figure>').join('');
+  const rowsTasks=TASKS.filter(t=>t&&t.year===y).slice().sort((a,b)=>(a.month-b.month)||(a.day-b.day))
+    .map(t=>'<tr><td>'+t.day+' '+MONgen[t.month]+' '+t.year+'</td><td>'+esc(t.title)+'</td><td>'+(t.done?'✓ выполнено':'○ не сделано')+'</td></tr>').join('');
   const rowsSeeds=SEEDS.map(sd=>'<tr><td>'+esc(sd.name)+'</td><td>'+seedsLeft(sd)+' из '+sd.qty+' '+esc(sd.unit||'пакетик')+'</td></tr>').join('');
-  return '<h1>🌱 Мой сад · сезон '+year+'</h1>'
-    +'<p class="pnote">Лист «Сезон» · напечатано '+fmt(new Date().toISOString())+' · данные хранятся локально в приложении «Дневник садовода»</p>'
+  return '<h1>🌱 Мой сад · сезон '+y+'</h1>'
+    +'<p class="pnote">Отчёт сезона · напечатано '+fmt(new Date().toISOString())+' · данные хранятся локально в приложении «Дневник садовода»</p>'
     +'<h2>Участки</h2><table><tr><th>Участок</th><th>Размер</th><th>Описание</th></tr>'+rowsPlots+'</table>'
-    +'<h2>Дневник ('+ENTRIES.length+' записей)</h2><table><tr><th>Дата</th><th>Где</th><th>Запись</th></tr>'+rowsEntries+'</table>'
-    +'<h2>Урожай · всего '+totalKg.toFixed(1).replace('.',',')+' кг</h2><table><tr><th>Культура</th><th>Собрано</th></tr>'+(rowsHarvest||'<tr><td colspan="2">Сборов пока нет</td></tr>')+'</table>'
-    +'<h2>Задачи сезона</h2><table><tr><th>Дата</th><th>Задача</th><th>Статус</th></tr>'+rowsTasks+'</table>'
+    +'<h2>Посадки · '+pls.length+'</h2><table><tr><th>Дата</th><th>Сорт</th><th>Место</th><th>Шт</th><th>Статус</th></tr>'+(rowsPls||'<tr><td colspan="5">Посадок за '+y+' пока нет</td></tr>')+'</table>'
+    +'<h2>Урожай · '+fmtKg(m.pricedKg+m.unpricedKg)+(m.total>0?' · выручка '+fmtRub(m.total):'')+'</h2><table><tr><th>Культура</th><th>Собрано</th><th>Выручка</th></tr>'+(rowsHarvest||'<tr><td colspan="3">Сборов пока нет</td></tr>')+'</table>'
+    +'<h2>Фото · '+photos.length+'</h2>'+(phHtml?'<div class="phgrid">'+phHtml+'</div>':'<p class="pnote">Фото пока нет — добавь фото в записи дневника.</p>')
+    +'<h2>Задачи сезона · '+TASKS.filter(t=>t&&t.year===y&&t.done).length+' из '+TASKS.filter(t=>t&&t.year===y).length+' выполнено</h2><table><tr><th>Дата</th><th>Задача</th><th>Статус</th></tr>'+(rowsTasks||'<tr><td colspan="3">Задач за '+y+' пока нет</td></tr>')+'</table>'
     +'<h2>Семена · остатки</h2><table><tr><th>Семена</th><th>Осталось</th></tr>'+(rowsSeeds||'<tr><td colspan="2">Нет данных</td></tr>')+'</table>'
-    +'<p class="pnote">Подсказка: в браузере выберите «Сохранить как PDF», чтобы поделиться листом.</p>';
+    +'<p class="pnote">Подсказка: в браузере выберите «Сохранить как PDF», чтобы сохранить отчёт.</p>';
 }
-function printSeason(){ $('printSheet').innerHTML=printSeasonHtml(); window.print(); }
+function printSeasonHtml(){ return seasonReportHtml(seasonYear()); }
+function seasonReportText(year){
+  const y=year!=null?+year:seasonYear();
+  const pls=PLANTINGS.filter(p=>p&&(p.year===y||(parseIsoDate(p.plantDate||'')||{}).y===y||(parseIsoDate(p.sowDate||'')||{}).y===y));
+  const m=harvestMoney(y);
+  let nPhoto=0; ENTRIES.forEach(e=>{ const d=parseIsoDate(entryDateIso(e)); if(d&&d.y===y) nPhoto+=(Array.isArray(e.photos)?e.photos.length:0); });
+  const done=TASKS.filter(t=>t&&t.year===y&&t.done).length, tot=TASKS.filter(t=>t&&t.year===y).length;
+  const lines=['🌱 Мой сад · сезон '+y,'Участков: '+PLOTS.length,'Посадок: '+pls.length,
+    'Урожай: '+fmtKg(m.pricedKg+m.unpricedKg)];
+  if(m.total>0) lines.push('Выручка: '+fmtRub(m.total));
+  lines.push('Фото: '+nPhoto,'Задач выполнено: '+done+' из '+tot);
+  return lines.join('\n');
+}
+function shareSeasonText(year){
+  const txt=seasonReportText(year);
+  if(navigator.share){ navigator.share({title:'Сезон '+year, text:txt}).catch(()=>{}); return true; }
+  if(navigator.clipboard&&navigator.clipboard.writeText){ navigator.clipboard.writeText(txt).then(()=>toast('📋 Отчёт сезона скопирован')).catch(()=>toast('📋 '+txt.split('\n')[0])); return true; }
+  toast('📋 '+txt.split('\n')[0]); return false;
+}
+function printSeason(){ $('printSheet').innerHTML=seasonReportHtml(seasonYear()); window.print(); }
 $('printBtn').addEventListener('click',printSeason);
 
 /* =====================================================
@@ -7954,12 +7988,13 @@ function renderCashCard(){
       +'<b style="font-size:12.5px">'+(row.money>0?fmtRub(row.money):'— цена')+'</b></div>').join('')+'</div>';
   }
   html+='<div class="mbtns" style="margin-top:10px"><button class="sbtn" id="cashCsv">📊 CSV</button>'
-    +'<button class="sbtn" id="cashPrint">🖨 Печать</button></div></div>';
+    +'<button class="sbtn" id="cashPrint">🖨 Отчёт</button><button class="sbtn" id="cashShare">📤 Текст</button></div></div>';
   box.innerHTML=html;
   const sel=$('cashYear');
   if(sel) sel.addEventListener('change',()=>{ S.cashYear=+sel.value; renderCashCard(); save(); });
   const csv=$('cashCsv'); if(csv) csv.addEventListener('click',()=>{ downloadCSV('kassa-'+year+'.csv', toCSV(cashRows(year))); toast('📊 Касса '+year+' — CSV готов'); });
-  const pr=$('cashPrint'); if(pr) pr.addEventListener('click',()=>{ window.print(); });
+  const pr=$('cashPrint'); if(pr) pr.addEventListener('click',()=>printSeason());
+  const sh=$('cashShare'); if(sh) sh.addEventListener('click',()=>shareSeasonText(year));
 }
 function harvestForVariety(v,year){
   if(!v) return 0;
