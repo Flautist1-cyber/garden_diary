@@ -836,7 +836,12 @@ window.__gdErrs=[];
   .task .del:hover,.entry .del:hover{opacity:1; background:#f3f0e8}
   .entry .del{position:absolute; top:9px; right:9px}
   .entry{position:relative}
-  .entry .when{padding-right:22px}
+  .entry .fav{position:absolute; top:7px; right:31px; border:0; background:none; color:#9a8a68;
+    font-size:17px; line-height:1; cursor:pointer; padding:3px 4px; border-radius:8px; z-index:1}
+  .entry .fav.on{color:#c28a20}
+  .entry .fav:hover{background:#f3f0e8}
+  .entry.isfav{border-color:#dfc98f}
+  .entry .when{padding-right:52px}
   /* ---------- подсказки сбоку ---------- */
   .hints{color:#cfd8c9; max-width:300px; font-size:14px; line-height:1.6}
   .hints h2{color:#fff; font-size:19px; margin-bottom:10px}
@@ -1465,6 +1470,8 @@ window.__gdErrs=[];
         <span class="chip" data-f="tomato">🍅 Томаты</span>
         <span class="chip" data-f="water">💧 Полив</span>
         <span class="chip" data-f="photo">📷 С фото</span>
+        <span class="chip" data-f="recent" title="5 последних записей">🕘 Недавние</span>
+        <span class="chip" data-f="fav" title="Записи с ⭐">⭐ Избранное</span>
       </div>
       <div class="search" id="jSearchWrap">
         <span aria-hidden="true">🔎</span>
@@ -4489,20 +4496,41 @@ function vkBoot(){
 /* =====================================================
    ДНЕВНИК
    ===================================================== */
+const JOURNAL_RECENT=5;
+function journalFilter(){
+  const allowed=['all','tomato','water','photo','recent','fav'];
+  return allowed.includes(S.filter)?S.filter:'all';
+}
+function entryMatchesJournalFilter(e,filter){
+  if(filter==='all'||filter==='recent') return true;
+  if(filter==='fav') return !!e.fav;
+  return (Array.isArray(e.tags)?e.tags:[]).includes(filter);
+}
+function syncJournalFilterChips(){
+  const filter=journalFilter();
+  document.querySelectorAll('#jfilters .chip').forEach(x=>x.classList.toggle('on',x.dataset.f===filter));
+}
 function renderJournal(){
-  const list=$('journalList');
+  const list=$('journalList'); if(!list) return;
   const q=(S.jq||'').trim().toLowerCase();
   const y=seasonYear();
+  const filter=journalFilter(); S.filter=filter;
+  syncJournalFilterChips();
   const vis=ENTRIES.filter(e=>
     ((dateFromEntry(e)||{}).y===y) &&
     (S.jMonth==='all'||e.month===S.jMonth) &&
-    (S.filter==='all'||(S.filter==='photo'?e.tags.includes('photo'):e.tags.includes(S.filter))) &&
+    entryMatchesJournalFilter(e,filter) &&
     (!q || ((e.when||'')+' '+(e.text||'')+' '+(e.tags||[]).join(' ')).toLowerCase().includes(q)));
-  list.innerHTML=vis.length?vis.map(e=>{
+  /* «Недавние» — пять последних по дате в текущем году/месяце/поиске.
+     Не привязываемся к реальной дате: демо и архив тоже остаются удобными. */
+  const shown=filter==='recent'?sortedEntries(vis).slice(0,JOURNAL_RECENT):vis;
+  list.innerHTML=shown.length?shown.map(e=>{
     const ei=ENTRIES.indexOf(e);
     const photos=Array.isArray(e.photos)?e.photos:[];
+    const fav=!!e.fav;
     return `
-    <div class="card entry" data-ei="${ei}">
+    <div class="card entry${fav?' isfav':''}" data-ei="${ei}">
+      <button class="fav${fav?' on':''}" data-fav="${ei}" aria-label="${fav?'Убрать из избранного':'Добавить в избранное'}" aria-pressed="${fav}" title="${fav?'Убрать из избранного':'Добавить в избранное'}">${fav?'⭐':'☆'}</button>
       <button class="del" data-e="${ei}" aria-label="Удалить запись" title="Удалить запись">✕</button>
       <div class="when">${e.when}</div>
       <p>${e.text}</p>
@@ -4520,6 +4548,17 @@ function renderJournal(){
 /* удаление записи с отменой: тап по тосту возвращает */
 $('journalList').addEventListener('click',e=>{
   if(e.target.closest('#jFirst')){ openEntryModal&&openEntryModal(); return; }
+  const favBtn=e.target.closest('.entry .fav');
+  if(favBtn){
+    const i=+favBtn.dataset.fav, entry=ENTRIES[i];
+    if(!entry) return;
+    const was=!!entry.fav; entry.fav=!was;
+    renderJournal(); save();
+    toastAct(was?'☆ Убрана из избранного':'⭐ Добавлена в избранное',()=>{
+      entry.fav=was; renderJournal(); save(); toast('↩ Изменение отменено');
+    });
+    return;
+  }
   const ph=e.target.closest('.entry .ph');
   if(ph){
     const card=ph.closest('.entry'); const ei=+(card&&card.dataset.ei);
@@ -4554,7 +4593,6 @@ $('jSearchClear').addEventListener('click',()=>{
   renderJournal(); $('jSearch').focus();
 });
 document.querySelectorAll('#jfilters .chip').forEach(ch=>ch.addEventListener('click',()=>{
-  document.querySelectorAll('#jfilters .chip').forEach(x=>x.classList.toggle('on',x===ch));
   S.filter=ch.dataset.f; renderJournal(); save();
 }));
 

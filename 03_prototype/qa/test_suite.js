@@ -468,6 +468,37 @@ t('5.6 Активный chip = фильтр',()=>{
   click(d.querySelector('#jfilters .chip[data-f="photo"]'));
   return d.querySelector('#jfilters .chip.on').dataset.f==='photo'?{ok:1}:{ok:0,got:d.querySelector('#jfilters .chip.on').dataset.f};
 });
+t('5.7 ⭐ Избранное: отметка, фильтр и отмена',()=>{
+  const {d,w,click}=boot('');
+  click(d.querySelector('#journalList .entry .fav[data-fav="0"]'));
+  const marked=w.eval('ENTRIES[0].fav===true');
+  const star=d.querySelector('#journalList .entry .fav[data-fav="0"]');
+  const pressed=star&&star.getAttribute('aria-pressed')==='true'&&star.classList.contains('on');
+  click(d.querySelector('#jfilters .chip[data-f="fav"]'));
+  const cards=[...d.querySelectorAll('#journalList .entry')];
+  const only=cards.length===1&&cards[0].dataset.ei==='0';
+  click(d.querySelector('#journalList .entry .fav[data-fav="0"]'));
+  const unmarked=w.eval('ENTRIES[0].fav===false');
+  const empty=/По фильтру записей нет/.test(d.getElementById('journalList').textContent);
+  return marked&&pressed&&only&&unmarked&&empty?{ok:1}:{ok:0,got:{marked,pressed,only,unmarked,empty,cards:cards.length}};
+});
+t('5.8 🕘 Недавние: пять последних по дате, без привязки к реальному «сегодня»',()=>{
+  const {d,w,click}=boot('');
+  w.eval("ENTRIES.push({when:'12 июня · Грядка № 3',date:'2026-06-12',day:12,month:5,year:2026,text:'Новая 12',tags:['запись'],photos:[]});"
+    +"ENTRIES.push({when:'1 июня · Грядка № 3',date:'2026-06-01',day:1,month:5,year:2026,text:'Старая 1',tags:['запись'],photos:[]});");
+  click(d.querySelector('#jfilters .chip[data-f="recent"]'));
+  const cards=[...d.querySelectorAll('#journalList .entry')];
+  const texts=cards.map(c=>c.querySelector('p').textContent);
+  const ok=cards.length===5&&/первая цветочная/.test(texts[0])&&/Новая 12/.test(texts[1])
+    &&!texts.some(x=>/Старая 1/.test(x))&&d.querySelector('#jfilters .chip.on').dataset.f==='recent';
+  return ok?{ok:1}:{ok:0,got:{n:cards.length,texts:texts.join(' | ')}};
+});
+t('5.9 Избранное сохраняется в локальном сторе и бэкапе',()=>{
+  const {d,w,click}=boot('');
+  click(d.querySelector('#journalList .entry .fav[data-fav="1"]'));
+  const r=w.eval("(function(){Store.save();var raw=localStorage.getItem(Store.KEY);var d=JSON.parse(raw);var before=d.entries[1].fav;applyBackup(d);return {before:before,after:ENTRIES[1].fav,store:Store.data().entries[1].fav};})()");
+  return r.before===true&&r.after===true&&r.store===true?{ok:1}:{ok:0,got:r};
+});
 
 /* ============ 6. УЧАСТОК ============ */
 t('6.1 7 bedrect + 3 bedcard',()=>{

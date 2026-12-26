@@ -22,7 +22,7 @@ setTimeout(()=>{
   console.log('tiles:', tiles.length, 'locked:', tiles.filter(t=>t.classList.contains('lock')).length);
   // every BUDDY_IMG entry decodes clean
   const bad=[];
-  for(const [k,u] of Object.entries(W.BUDDY_IMG)){
+  for(const [k,u] of Object.entries((W.BUDDY_IMG||{}))){
     const d=decodeURIComponent(u.replace(/^data:image\/svg\+xml,/,''));
     if(!d.startsWith('<svg')||!d.endsWith('</svg>')||d.includes('"data:')) bad.push(k);
   }

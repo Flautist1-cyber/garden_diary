@@ -762,6 +762,27 @@ await t('L45d H-4: отчёт сезона — печать заполняет �
     head:document.getElementById('printSheet').textContent.slice(0,40)}));
   return r.printed===1&&r.h2===6&&/Мой сад/.test(r.head)?true:r;
 });
+await t('L45e S-5: дневник — ⭐ избранное и 🕘 недавние в реальном DOM',async()=>{
+  await p.evaluate(()=>{ demoStart(); setTab('journal'); S.filter='all'; S.jMonth='all'; S.jq=''; S.year=2026; renderJournal(); });
+  await p.waitForTimeout(300);
+  const initial=await p.evaluate(()=>({n:document.querySelectorAll('#journalList .entry').length,
+    chips:[...document.querySelectorAll('#jfilters .chip')].map(x=>x.dataset.f)}));
+  await p.click('#journalList .entry .fav[data-fav="0"]'); await p.waitForTimeout(200);
+  const marked=await p.evaluate(()=>ENTRIES[0].fav===true&&document.querySelector('#journalList .entry .fav[data-fav="0"]').classList.contains('on'));
+  await p.click('#jfilters .chip[data-f="fav"]'); await p.waitForTimeout(200);
+  const fav=await p.evaluate(()=>({n:document.querySelectorAll('#journalList .entry').length,
+    on:document.querySelector('#jfilters .chip.on').dataset.f}));
+  await p.evaluate(()=>{ ENTRIES.push({when:'12 июня · Грядка № 3',date:'2026-06-12',day:12,month:5,year:2026,text:'Новая 12',tags:['запись'],photos:[]});
+    ENTRIES.push({when:'1 июня · Грядка № 3',date:'2026-06-01',day:1,month:5,year:2026,text:'Старая 1',tags:['запись'],photos:[]}); renderJournal(); });
+  await p.click('#jfilters .chip[data-f="recent"]'); await p.waitForTimeout(200);
+  const recent=await p.evaluate(()=>({n:document.querySelectorAll('#journalList .entry').length,
+    texts:[...document.querySelectorAll('#journalList .entry p')].map(x=>x.textContent),
+    on:document.querySelector('#jfilters .chip.on').dataset.f}));
+  const ok=initial.n===4&&initial.chips.includes('fav')&&initial.chips.includes('recent')&&marked
+    &&fav.n===1&&fav.on==='fav'&&recent.n===5&&recent.on==='recent'
+    &&/первая цветочная/.test(recent.texts[0])&&/Новая 12/.test(recent.texts[1])&&!recent.texts.some(x=>/Старая 1/.test(x));
+  return ok?1:JSON.stringify({initial,marked,fav,recent}).slice(0,500);
+});
 await t('L16 За прогон нет pageerror',()=> errs.length===0?1:errs.join(' | '));
 await b.close();
 const pass=R.filter(r=>r[0]).length, fail=R.length-pass;
