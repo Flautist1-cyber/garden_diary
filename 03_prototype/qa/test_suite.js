@@ -20,7 +20,7 @@ function t(name,fn){
   try{ const r=fn();
     if(r&&typeof r.then==='function') pending.push(r.then(rr=>record(name,rr)).catch(e=>{FAIL++;results.push(['❌',name,'THROW async: '+e.message]);}));
     else record(name,r);
-  }catch(e){FAIL++;results.push(['❌',name,'THROW: '+e.message]);}
+  }catch(e){FAIL++;results.push(['❌',name,'THROW: '+(e.stack||e.message)]);}
 }
 const has=(s,sub)=>s&&s.includes(sub)?{ok:1}:{ok:0,got:String(s).slice(0,110),sub};
 
@@ -1210,7 +1210,9 @@ t('18.5 Календарь: ⦿ возвращает к сегодняшнему
     &&d.getElementById('calSelTitle').textContent.startsWith('13 июня'))?{ok:1}:{ok:0,got:moved};
 });
 t('18.6 Экспорт содержит plants и plan (без потери бэкапа)',()=>{
-  return (html.includes('plants:VARIETIES')&&html.includes('plan:S.plan2027'))?{ok:1}:{ok:0,got:'нет в payload'};
+  const {w}=boot();
+  const keys=JSON.parse(w.eval('JSON.stringify(Object.keys(Store.data()))'));
+  return (keys.includes('plants')&&keys.includes('plan'))?{ok:1}:{ok:0,got:'нет в payload: '+keys.join(',')};
 });
 t('18.7 Все $("id") из скрипта существуют в разметке',()=>{
   const ids=new Set([...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1]));
@@ -1223,6 +1225,21 @@ t('18.8 Каждый id в разметке уникален',()=>{
   const ids=[...html.matchAll(/id="([^"]+)"/g)].map(m=>m[1]).filter(x=>!x.includes("$")&&!x.includes("'"));
   const dup=[...new Set(ids.filter((x,i)=>ids.indexOf(x)!==i))];
   return dup.length===0?{ok:1}:{ok:0,got:dup};
+});
+t('18.9 Ошибки копятся в __gdErrs, но панель видна только в отладке',()=>{
+  const normal=boot('?demo=1');
+  normal.w.dispatchEvent(new normal.w.ErrorEvent('error',{message:'QA silent error',lineno:10,colno:2}));
+  const quiet=normal.w.eval('__gdErrs.length')>0 && !normal.d.getElementById('__gdErr');
+  const debug=boot('?demo=1&errlog=1');
+  debug.w.dispatchEvent(new debug.w.ErrorEvent('error',{message:'QA debug error',lineno:11,colno:3}));
+  const panel=debug.d.getElementById('__gdErr');
+  const shown=!!panel && panel.textContent.includes('QA debug error');
+  return (quiet&&shown)?{ok:1}:{ok:0,got:{quiet,shown}};
+});
+t('18.10 Иконка приложения подключена, чтобы браузер не запрашивал отсутствующий favicon.ico',()=>{
+  const {d}=boot('?demo=1');
+  const icon=d.querySelector('link[rel="icon"][href="icon-192.png"]');
+  return icon?{ok:1}:{ok:0,got:'link[rel=icon] не найден'};
 });
 
 /* ============ 19. РАССТАНОВКА УЧАСТКА ============ */
@@ -1339,7 +1356,7 @@ t('21.1 Профиль: модалка, кнопка «Поделиться»',(
     &&!!d.getElementById('profShare'))?{ok:1}:{ok:0,got:'modal='+d.getElementById('profileModal').className};
 });
 t('21.2 Запуск внутри ВКонтакте: класс vk и ленивая загрузка моста',()=>{
-  const {d}=boot('?vk_user_id=12345&vk_app_id=999&vk_platform=desktop_web');
+  const {d}=boot('?vk_user_id=12345&vk_app_id=999&vk_platform=desktop_web&demo=1');
   const bridge=d.querySelector('script[src*="vk-bridge"]');
   return (d.documentElement.classList.contains('vk')&&!!bridge)?{ok:1}
     :{ok:0,got:'vk='+d.documentElement.className+' bridge='+!!bridge};
@@ -1903,13 +1920,12 @@ t('30.7 store.plan — это севооборот, а не план участ�
 });
 
 /* ============ 31. СОГЛАСИЕ С ДОКУМЕНТАМИ (п. 1.1.4 правил VK) ============ */
-t('31.1 Первый запуск: consent-гейт выключен, онбординг открыт (⏸ law)',()=>{
-  const {d,w}=boot('');
+t('31.1 Первый запуск: согласие требуется до онбординга',()=>{
+  const {d,w}=boot('?fresh=1');
   const on=d.getElementById('consentWrap').classList.contains('on');
-  const ob=d.getElementById('obWrap').classList.contains('on');
   const accepted=w.eval('S.consent===true');
-  return (!on&&ob&&accepted)?{ok:1}
-    :{ok:0,got:'экран='+on+' ob='+ob+' consent='+accepted};
+  return (on&&!accepted)?{ok:1}
+    :{ok:0,got:'экран='+on+' consent='+accepted};
 });
 t('31.2 Галочка разблокирует «Принять», снятие — снова блокирует',()=>{
   const {d}=boot('');
@@ -1919,7 +1935,7 @@ t('31.2 Галочка разблокирует «Принять», снятие
   return (on&&off)?{ok:1}:{ok:0,got:'вкл='+on+' выкл='+off};
 });
 t('31.3 Принятие: отдельный ключ, экран закрыт, онбординг открыт',()=>{
-  const {d,w}=boot('');
+  const {d,w}=boot('?fresh=1');
   d.getElementById('csCheck').click();
   d.getElementById('csAccept').click();
   const saved=JSON.parse(w.localStorage.getItem('gd_consent_v1')||'{}');
@@ -1955,10 +1971,8 @@ t('31.6 Ссылки на соглашение и политику ведут н
     &&priv.includes('localStorage');
   return ok?{ok:1}:{ok:0,got:'ссылки='+links.join(',')};
 });
-t('31.7 consentOpen() открывает экран поверх готового стейта (⏸ law)',()=>{
-  /* гейт по умолчанию выключен, но экран согласия всё ещё рабочий —
-     открываем вручную и проверяем, что он показывается */
-  const {d,w}=boot('');
+t('31.7 consentOpen() открывает экран поверх готового стейта',()=>{
+  const {d,w}=boot('?demo=1');
   w.eval('consentOpen()');
   const on=d.getElementById('consentWrap').classList.contains('on');
   const dis=d.getElementById('csAccept').disabled;
@@ -1969,23 +1983,30 @@ t('31.8 Согласие не уезжает в Store.data (бэкап и sync)'
   const keys=w.eval("Object.keys(Store.data()).join(',')+'|'+Object.keys(Store.data().s).join(',')");
   return (!/consent/i.test(keys))?{ok:1}:{ok:0,got:keys};
 });
-t('31.9 VK: профиль запрашивается сразу (⏸ law: consent не блокирует)',()=>{
-  const {w}=boot('?vk_user_id=123');
+t('31.9 VK: профиль не запрашивается без согласия',()=>{
+  const {w}=boot('?vk_user_id=123&fresh=1');
   const calls=[];
   w.vkBridge={send:m=>{calls.push(m); return Promise.resolve({});}};
   w.eval('vkLoadUser()');
-  return (calls.indexOf('VKWebAppGetUserInfo')>=0)
-    ?{ok:1}:{ok:0,got:'вызовы='+calls.join(',')};
+  return calls.length===0?{ok:1}:{ok:0,got:'вызовы='+calls.join(',')};
 });
-t('31.10 VK: подпись запуска уходит на сервер без лишних параметров (⏸ law)',()=>{
-  const {w}=boot('?vk_user_id=123&vk_app_id=777&vk_ts=1&sign=abc&tab=home');
+t('31.10 VK: локальный прототип не шлёт подпись на чужой origin',()=>{
+  const {w}=boot('?vk_user_id=123&vk_app_id=777&vk_ts=1&sign=abc&tab=home&demo=1');
+  const calls=[];
+  w.fetch=(u,o)=>{calls.push({u:u,o:o}); return Promise.resolve({ok:true,json:()=>Promise.resolve({ok:true})});};
+  w.eval('vkVerifyLaunch()');
+  w.eval('fbSendBackend("тест")');
+  return calls.length===0?{ok:1}:{ok:0,got:'вызовов='+calls.length};
+});
+t('31.11 VK: при настроенном backend шлёт только signature-параметры',()=>{
+  const {w}=boot('?vk_user_id=123&vk_app_id=777&vk_ts=1&sign=abc&tab=home&demo=1');
   const calls=[];
   w.fetch=(u,o)=>{calls.push({u:u,o:o}); return Promise.resolve({ok:true,json:()=>Promise.resolve({ok:true,vk_user_id:123})});};
-  w.eval('vkVerifyLaunch()');
+  w.eval("FB.cfg.backendUrl='https://example.test'; vkVerifyLaunch()");
   if(calls.length!==1) return {ok:0,got:'вызовов='+calls.length};
   const body=JSON.parse(calls[0].o.body);
   const keys=Object.keys(body).sort().join(',');
-  const ok=/\/api\/vk\/verify$/.test(calls[0].u)&&keys==='sign,vk_app_id,vk_ts,vk_user_id';
+  const ok=calls[0].u==='https://example.test/api/vk/verify'&&keys==='sign,vk_app_id,vk_ts,vk_user_id';
   return ok?{ok:1}:{ok:0,got:calls[0].u+' keys='+keys};
 });
 
@@ -3612,8 +3633,9 @@ t('44.2 ?demo=1 → демо: сиды, 13.06.2026, баннер виден',()=
   return (mode==='demo'&&today==='{"m":5,"y":2026,"day":13}'&&banner&&tasks>0&&calM===5&&plots>0)
     ?{ok:1}:{ok:0,got:'mode='+mode+' today='+today+' banner='+banner+' tasks='+tasks+' calM='+calM+' plots='+plots};
 });
-t('44.3 первый запуск → modeAsk, шаг 0 онбординга: «Свой сад» / «Посмотреть демо»',()=>{
-  const {d,$}=boot('?fresh=1');
+t('44.3 первый запуск → после согласия modeAsk, шаг 0 онбординга',()=>{
+  const {d,w,$}=boot('?fresh=1');
+  d.getElementById('csCheck').click(); d.getElementById('csAccept').click();
   const ask=d.getElementById('obWrap').classList.contains('on');
   const title=$('obTitle').textContent;
   const next=$('obNext').textContent;
@@ -3624,6 +3646,7 @@ t('44.3 первый запуск → modeAsk, шаг 0 онбординга: «
 });
 t('44.4 шаг 0 «Свой сад» → mine + шаг 1 + модалка участка открыта',()=>{
   const {d,w,click,$}=boot('?fresh=1');
+  d.getElementById('csCheck').click(); d.getElementById('csAccept').click();
   click('obNext');   /* шаг 0 → Свой сад */
   const mode=w.eval('S.mode');
   const tasks=w.eval('TASKS.length');
@@ -5150,7 +5173,8 @@ t('49.3 renderSeeds: 4 строки, 1 кнопка «докупить», −1 �
 t('49.4 Store.data и applyBackup сохраняют семена',()=>{
   const {w}=boot();
   const n=w.eval("Store.data().seeds.length");
-  w.eval("const _b=Store.data(); _b.seeds=[{id:'sd-x',name:'Тест',qty:5,sown:1}]; applyBackup(_b);");
+  try{ w.eval("const _b=Store.data(); _b.seeds=[{id:'sd-x',name:'Тест',qty:5,sown:1}]; applyBackup(_b);"); }
+  catch(e){ return {ok:0,got:String(e.stack||e)}; }
   return (n===4&&w.eval("SEEDS.length")===1&&w.eval("SEEDS[0].id")==='sd-x')?{ok:1}:{ok:0,got:n};
 });
 
@@ -5894,6 +5918,46 @@ t('61.4 H-2: демо-контракт — 14 задач не меняются, 
   const ok=r.before.split(',').length===14 && r.added===14 && r.autoExp===14
     && r.first.src==='planting' && /^(pl-|frost:)/.test(r.first.srcKey);
   return ok?{ok:1}:{ok:0,got:JSON.stringify(r)};
+});
+
+/* ============ 63. СКВОЗНАЯ ЦЕЛОСТНОСТЬ БЭКАПОВ ============ */
+t('63.1 Store: семена, склад, урожай и meta участка переживают перезагрузку',()=>{
+  const {w}=boot('?demo=1');
+  const r=JSON.parse(w.eval(`JSON.stringify((()=>{
+    PLOTS[0].meta={soil:'суглинок',sun:'юг',water:'частый'};
+    SEEDS.push({id:'qa-seed',name:'Тестовый пакет',qty:2,sown:1,unit:'пакетик',year:2026});
+    SHOP.push({id:'qa-shop',name:'Тестовый товар'});
+    const harvestN=HARVEST.length, tasksN=TASKS.length;
+    Store.save();
+    TASKS.length=0; ENTRIES.length=0; HARVEST.length=0; SEEDS.length=0; SHOP.length=0;
+    PLOTS[0].meta={};
+    const ok=Store.load();
+    return {ok,harvestN,tasksN,harvest:HARVEST.length,tasks:TASKS.length,
+      seed:SEEDS.some(x=>x.id==='qa-seed'),shop:SHOP.some(x=>x.id==='qa-shop'),
+      meta:PLOTS[0].meta&&PLOTS[0].meta.soil};
+  })())`));
+  return r.ok&&r.harvest===r.harvestN&&r.tasks===r.tasksN&&r.seed&&r.shop&&r.meta==='суглинок'
+    ?{ok:1}:{ok:0,got:JSON.stringify(r)};
+});
+t('63.2 applyBackup: harvest:[] — пустой сад, не демо-урожай',()=>{
+  const {w}=boot('?demo=1');
+  const r=JSON.parse(w.eval(`JSON.stringify((()=>{
+    applyBackup({v:2,s:{mode:'demo'},tasks:[],entries:[],plants:[],plantings:[],harvest:[],seeds:[],shop:[],plots:[{id:'empty',name:'Пусто'}]});
+    return {harvest:HARVEST.length,seeds:SEEDS.length,shop:SHOP.length,tasks:TASKS.length,entries:ENTRIES.length};
+  })())`));
+  return r.harvest===0&&r.seeds===0&&r.shop===0&&r.tasks===0&&r.entries===0
+    ?{ok:1}:{ok:0,got:JSON.stringify(r)};
+});
+t('63.3 экспорт содержит seeds/shop/profile/meta — можно восстановить полный сад',()=>{
+  const {w}=boot('?demo=1');
+  let text=null;
+  w.Blob=function(parts){ text=String((parts&&parts[0])||''); };
+  w.eval(`PLOTS[0].meta={soil:'глинистая'}; SHOP.push({id:'qa-export',name:'Проверка'});`);
+  w.eval("document.getElementById('expBtn').dispatchEvent(new Event('click'))");
+  let p=null; try{ p=JSON.parse(text); }catch(e){}
+  const ok=!!p&&Array.isArray(p.seeds)&&Array.isArray(p.shop)&&p.shop.some(x=>x.id==='qa-export')
+    &&p.profile&&p.profile.name&&p.plots&&p.plots[0].meta&&p.plots[0].meta.soil==='глинистая';
+  return ok?{ok:1}:{ok:0,got:'payload='+JSON.stringify(p&&Object.keys(p))};
 });
 
 (async()=>{ await Promise.all(pending);

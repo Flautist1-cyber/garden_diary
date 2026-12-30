@@ -16,19 +16,19 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Дневник садовода">
+<link rel="icon" href="icon-192.png" type="image/png">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="icon-192.png">
 <title>Электронный дневник садовода — прототип MVP</title>
 <script>
-/* ОТЛАДОЧНЫЙ ШИНА ОКШИБОК — включается ?dbg=1 (или всегда, если ?errlog=1).
-   Нужен потому, что в file-превью консоли нет: ошибка копится в window.__gdErrs
-   и при ?errlog=1 показывается панелью внизу. */
+/* ОТЛАДОЧНАЯ ШИНА ОШИБОК: ошибки всегда копятся в window.__gdErrs,
+   а панель внизу показывается только при ?dbg=1 или ?errlog=1.
+   Иначе обычный 404 favicon или ошибка VK Bridge не перекрывает интерфейс. */
 window.__gdErrs=[];
 (function(){
-  /* пишем всегда: в file-превью консоли нет, а флаг нужен лишь для
-     молчаливого режима — буфер копится бесплатно */
-  var quiet=/[?&](noerrlog)=1/.test(location.search);
-  function push(o){ if(quiet) return; window.__gdErrs.push(o);
+  var showPanel=/[?&](dbg|errlog)=1/.test(location.search);
+  function push(o){ window.__gdErrs.push(o);
+    if(!showPanel) return;
     var b=document.getElementById('__gdErr');
     if(!b){ b=document.createElement('pre'); b.id='__gdErr';
       b.style.cssText='position:fixed;left:4px;right:4px;bottom:4px;z-index:99999;margin:0;background:rgba(10,20,10,.92);color:#9f6;font:10px/1.35 monospace;padding:6px;border-radius:8px;max-height:45%;overflow:auto;white-space:pre-wrap';
@@ -144,7 +144,7 @@ window.__gdErrs=[];
     font-size:12px; color:#6b5520; box-shadow:0 2px 8px rgba(34,48,31,.05)}
   .demoBanner[hidden]{display:none}
   .demoBanner .dbtn{border:1px solid #d9be7a; background:#fffdf8; color:var(--green-d); border-radius:999px;
-    padding:4px 10px; font:inherit; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap}
+    padding:4px 10px; min-height:44px; font:inherit; font-size:11.5px; font-weight:700; cursor:pointer; white-space:nowrap}
   /* C6: «Первые шаги» пустого сада */
   .fsbox{margin:0 0 11px}
   .fsrow{display:flex; align-items:center; gap:10px; width:100%; border:0; background:none; text-align:left;
@@ -163,10 +163,10 @@ window.__gdErrs=[];
   .remh-row{display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 2px 5px}
   .remh-row .remh{margin:0}
   .rembell{border:1px solid var(--line); background:#fff; color:var(--green-d); border-radius:999px;
-    padding:4px 9px; font:inherit; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap}
+    padding:4px 9px; min-height:44px; font:inherit; font-size:11px; font-weight:700; cursor:pointer; white-space:nowrap}
   .rembell:active{transform:scale(.96)}
   .remrow{display:flex; align-items:center; justify-content:space-between; gap:10px; background:var(--card);
-    border:1px solid var(--line); border-radius:12px; padding:8px 10px; font-size:12.5px; margin-bottom:6px}
+    border:1px solid var(--line); border-radius:12px; padding:8px 10px; min-height:44px; font-size:12.5px; margin-bottom:6px}
   button.remrow{width:100%; font:inherit; font-size:12.5px; color:inherit; text-align:left; cursor:pointer}
   .remrow .remtx{flex:1; min-width:0}
   .remrow .remtx b{display:block; font-size:12.5px; font-weight:600; color:var(--ink)}
@@ -281,7 +281,8 @@ window.__gdErrs=[];
   .h-harvest[data-hv="4"] .h-hv-drop{animation-duration:1.2s}
   /* A/B: ?ab=0 выключает стрик-сцену — старая версия для замера */
   .hero[data-ab="0"] .h-lamps,.hero[data-ab="0"] .h-harvest,.hero[data-ab="0"] #heroChip{display:none}
-  .hero-cap.chip{left:auto; right:8px; font-weight:700}
+  .hero-cap.chip{left:auto; right:8px; max-width:calc(100% - 104px); font-weight:700;
+                 white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
   /* мягкое «живое» мерцание лампочек в тестовой ветке A/B */
   @keyframes h-glint{0%,100%{opacity:.85}50%{opacity:.2}}
   .hero[data-ab="1"][data-time="night"] .h-lamp,.hero[data-ab="1"][data-time="eve"] .h-lamp{animation:h-glint 1.7s ease-in-out infinite}
@@ -657,7 +658,7 @@ window.__gdErrs=[];
   /* ---------- календарь ---------- */
   .calhead{display:flex; justify-content:space-between; align-items:center; margin-bottom:10px}
   .calhead b{font-size:16px}
-  .carnav{border:1px solid var(--line); background:#fff; border-radius:10px; width:38px; height:38px; cursor:pointer; font-size:14px; position:relative; flex:0 0 auto}
+  .carnav{border:1px solid var(--line); background:#fff; border-radius:10px; width:44px; height:44px; cursor:pointer; font-size:14px; position:relative; flex:0 0 auto}
   .carnav::after{content:''; position:absolute; inset:-3px}
   .week,.days{display:grid; grid-template-columns:repeat(7,1fr); gap:4px}
   .week div{text-align:center; font-size:10.5px; color:var(--ink2); font-weight:700; padding-bottom:6px}
@@ -1086,6 +1087,20 @@ window.__gdErrs=[];
   .syncbar .mbtns{margin-top:8px}
   /* скрыть syncBtn из шапки */
   #syncBtn{display:none!important}
+  /* ---------- настоящий телефон, а не уменьшенная макетная рамка ---------- */
+  @media (max-width:480px){
+    body{padding:0; display:block; min-height:100dvh; background:var(--cream); overflow-x:hidden}
+    .phone{width:100%; max-width:100%; height:100dvh; border-radius:0; box-shadow:none}
+    .notch{display:none}
+    .appbar{height:calc(78px + env(safe-area-inset-top,0px)); padding-top:env(safe-area-inset-top,0px); padding-bottom:8px}
+    main{top:calc(78px + env(safe-area-inset-top,0px)); bottom:calc(76px + env(safe-area-inset-bottom,0px))}
+    .tabbar{height:calc(76px + env(safe-area-inset-bottom,0px)); padding-bottom:calc(8px + env(safe-area-inset-bottom,0px))}
+    .expbtn{top:calc(84px + env(safe-area-inset-top,0px)); right:10px}
+  }
+  @media (max-height:900px) and (min-width:481px){
+    body{padding:10px}
+    .phone{height:min(844px,calc(100dvh - 20px))}
+  }
   /* ---------- VK Mini App / iframe: без рамки телефона ---------- */
   html.vk body, html.embed body{padding:0; display:block; background:var(--cream)}
   html.vk .phone, html.embed .phone{width:100%; height:100vh; height:100dvh; max-width:100%; border-radius:0; box-shadow:none}
@@ -1107,7 +1122,7 @@ window.__gdErrs=[];
 </head>
 <body>
 <a class="skiplink" href="#main">К содержанию</a>
-<div class="phone">
+<div class="phone" id="app">
   <div class="notch"></div>
   <div class="appbar">
     <div><h1 id="barTitle">Главная</h1><div class="sub" id="barSub">суббота, 13 июня</div></div>
@@ -2391,7 +2406,7 @@ let TODAY={...DEMO_TODAY};
    а при смене редакции документов версия поднимается и экран показывается снова */
 const CONSENT_KEY='gd_consent_v1', CONSENT_V=1;
 const S={ tab:'home', plot:0, filter:'all', jMonth:'all', jq:'', year:2026, calMonth:5, calYear:2026, calSel:{m:5,y:2026,day:13}, rotSel:'2', shKey:null, sec:'map', streak:6, frozen:false, pet:{xp:64,stage:3}, obSeen:false,
-  consent:true, consentAt:null,  /* ⏸ law: пока accepted по умолчанию — сервер не трогаем */
+  consent:true, consentAt:null,  /* ⏸ law: локальный режим — гейт выключен */
   plantQ:'', plantFilter:'all', plan2027:{}, editId:null,
   region:'mid', layout:{}, layEdit:false, plans:{}, units:'m', avatar:null, tourSeen:false,
   mode:'demo', modeAsk:false, profile:{name:'Мария Садководова'} }; /* 'demo' = демо-профиль v0.5, 'mine' = свой сад */
@@ -2824,7 +2839,7 @@ function obOpen(){ obI=0; obRender(); modalOpened('obWrap'); $('obWrap').classLi
 function obClose(){ $('obWrap').classList.remove('on'); modalClosed('obWrap'); S.obSeen=true; S.modeAsk=false; save(); Store.flush();
   /* 🐱 Котопыт здоровается после онбординга (один раз на устройство) */
   if(!BUDDY.hi){ BUDDY.hi=true; try{ localStorage.setItem('gd_buddyHi','1'); }catch(e){} }
-  setTimeout(()=>buddySay('hello'),700);
+  /* после онбординга не всплываем поверх списка задач — кот поздоровается по тапу */
 }
 $('obNext').addEventListener('click',()=>{
   /* C0 шаг 0: «Свой сад» — пустой сад, живой календарь; дальше сразу к настройке участка */
@@ -2857,15 +2872,21 @@ $('obWrap').addEventListener('click',e=>{ if(e.target===$('obWrap')) obClose(); 
    и не должно переезжать в бэкап или на сервер синхронизации.
    ===================================================== */
 function consentLoad(){
-  try{
-    const d=JSON.parse(localStorage.getItem(CONSENT_KEY)||'null');
-    if(d&&d.v===CONSENT_V&&d.accepted===true){
-      S.consent=true;
-      S.consentAt=typeof d.at==='string'?d.at:null;
-      return true;
-    }
-  }catch(e){}
-  S.consent=true; S.consentAt=null;  /* ⏸ law: пока accepted по умолчанию */
+  /* Локальный режим (roadmap 4.0.3) не блокирует запуск. Явные QA-флаги
+     fresh/consent позволяют проверить обязательный экран согласия. */
+  const q=new URLSearchParams(location.search);
+  const forced=q.get('fresh')==='1'||q.get('consent')==='1';
+  if(!forced){
+    try{
+      const d=JSON.parse(localStorage.getItem(CONSENT_KEY)||'null');
+      if(d&&d.v===CONSENT_V&&d.accepted===true){
+        S.consent=true;
+        S.consentAt=typeof d.at==='string'?d.at:null;
+        return true;
+      }
+    }catch(e){}
+  }
+  S.consent=!forced; S.consentAt=null;
   return false;
 }
 function consentSave(){
@@ -2883,9 +2904,14 @@ function consentAccept(){
   S.consentAt=new Date().toISOString();
   consentSave();
   $('consentWrap').classList.remove('on');
+  $('app').removeAttribute('aria-hidden');
+  if(Q.get('ob')==='1' && !S.obSeen && !restored) S.modeAsk=true;
+  if(!S.obSeen && !restored && location.protocol!=='file:') obOpen();
+  if(VK_CTX.inVK) vkBoot();
   toast('✅ Документы приняты');
   if(VK_CTX.inVK) vkLoadUser();                 /* имя и аватар — только после согласия */
-  if(!S.obSeen && !restored && location.protocol!=='file:' && !$('obWrap').classList.contains('on')) obOpen();
+  if(Q.get('tour')==='1' && !$('obWrap').classList.contains('on')) tourOpen();
+  renderHome(); renderJournal(); renderCal(); renderRot(); renderPlants(); renderProfile();
 }
 $('csCheck').addEventListener('change',()=>{ $('csAccept').disabled=!$('csCheck').checked; });
 $('csAccept').addEventListener('click',consentAccept);
@@ -2909,14 +2935,17 @@ $('installBtn').addEventListener('click',()=>{
 });
 /* экспорт */
 $('expBtn').addEventListener('click',()=>{
+  /* Один источник правды для бэкапа: Store.data() уже содержит участки,
+     задачи, записи, сорта, посадки, урожай, семена и склад. Не дублируем
+     списки вручную — иначе новые поля легко выпадут из копии. */
   const __rd=rotData();
-  const payload={ app:'dnevnik-saovoda', v:SCHEMA_V, schema:SCHEMA_V, exported:new Date().toISOString(),
-    plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden',desc:p.desc||'',cover:p.cover||'',size:p.size||null})),
-    plans:S.plans,
-    tasks:TASKS.map(t=>({id:t.id,title:t.title,sub:t.sub,done:t.done,where:t.where,place:t.place,day:t.day,month:t.month,year:t.year,status:t.status,src:t.src||'',srcKey:t.srcKey||''})),
-    entries:ENTRIES, plants:VARIETIES, plantings:PLANTINGS, harvest:HARVEST, plan:S.plan2027, beds:BED_DATA, rotation:{years:__rd.years,beds:__rd.beds}, journal:ENTRIES.length, streak:S.streak, frozen:S.frozen,
-    s:{plot:S.plot,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout,units:S.units,mode:S.mode,year:seasonYear()},
-    pet:{stage:PET.stages[PET.stage()].name, need:PET.stages[PET.stage()].need} };
+  const payload=Object.assign({
+    app:'dnevnik-saovoda', schema:SCHEMA_V, exported:new Date().toISOString(),
+    beds:BED_DATA, rotation:{years:__rd.years,beds:__rd.beds},
+    journal:ENTRIES.length, streak:S.streak, frozen:S.frozen,
+    pet:{stage:PET.stages[PET.stage()].name, need:PET.stages[PET.stage()].need}
+  },Store.data());
+  payload.v=SCHEMA_V; /* на случай старого Store.data без версии */
   const blob=new Blob([JSON.stringify(payload,null,2)],{type:'application/json'});
   const url=URL.createObjectURL(blob); const a=document.createElement('a');
   a.href=url; a.download='dnevnik-saovoda.json'; document.body.appendChild(a); a.click(); a.remove();
@@ -3210,6 +3239,7 @@ function setTab(id){
   if($('harvestModal').classList.contains('on')) closeHarvestModal();
   if($('photoView')&&$('photoView').classList.contains('on')) closePhotoView();
   S.tab=id;
+  const speech=$('buddySay'); if(speech) speech.classList.remove('show');
   
   document.querySelectorAll('.tab').forEach(x=>{ const on=x.dataset.s===id; x.classList.toggle('on',on); x.setAttribute('aria-selected',on?'true':'false'); x.tabIndex=on?0:-1; if(on)x.setAttribute('aria-current','page'); else x.removeAttribute('aria-current'); });
   var _gs=document.getElementById('gsearch'); if(_gs) _gs.classList.remove('on');
@@ -4310,31 +4340,30 @@ function fbBuildText(){
 }
 
 /* ---------- канал 1: бэкенд ---------- */
-function fbSendBackend(txt){
-  /* ⏸ law: серверный канал выключен — данные не уходят на сервер */
-  return Promise.resolve(false);
+async function fbSendBackend(txt){
+  if(!S.consent) return false;
+  const base=String(FB.cfg.backendUrl||'').replace(/\/+$/,'');
+  if(!base||base==='null') return false;       /* локальный прототип никуда не отправляет данные */
+  try{
+    const r=await fetch(base+'/api/feedback',{
+      method:'POST', headers:{'Content-Type':'application/json'},
+      body:JSON.stringify({
+        rating:FB.rating, comment:$('fbText').value.trim(),
+        user:$('profName').textContent||'Аноним',
+        platform:VK_CTX.inVK?'vk':'browser', vk_user_id:VK_CTX.userID||null
+      })
+    });
+    if(!r.ok) return false;
+    const d=await r.json(); return !!(d&&d.ok);
+  }catch(e){ return false; }
 }
 
 /* ---------- канал 2: VK messages.send ---------- */
 function fbSendVK(txt){
   return new Promise(resolve=>{
-    if(!VK_CTX.inVK||!window.vkBridge){ resolve(false); return; }
-    if(!FB.cfg.vkToken){ resolve(false); return; }
-    window.vkBridge.send('VKWebAppCallAPIMethod',{
-      method:'messages.send',
-      params:{
-        peer_id:FB.cfg.vkPeerId||2000000001,
-        random_id:Math.floor(Math.random()*999999),
-        user_id:VK_CTX.userID||0,
-        v:'5.131'
-      }
-    }).then(res=>{
-      /* VKWebAppCallAPIMethod вернул {response:...} — но messages.send
-         требует access_token, который нельзя передать из Bridge напрямую.
-         Поэтому: если peer_id задан — используем messages.send через API.
-         Иначе fallback на буфер. */
-      resolve(!!res);
-    }).catch(()=>resolve(false));
+    /* messages.send нельзя вызвать из статического клиента: нужен токен
+       сообщества. Не подставляем фиктивный peer_id и не обещаем отправку. */
+    resolve(false);
   });
 }
 
@@ -4361,32 +4390,29 @@ function fbSend(){
   $('fbStatus').textContent='⏳ Отправляем…';
   $('fbSend').disabled=true;
 
-  /* пробуем все каналы параллельно */
-  Promise.allSettled([
-    fbSendBackend(txt),
-    fbSendVK(txt),
-    fbCopyToClipboard(txt)
-  ]).then(results=>{
+  /* Не копируем отзыв молча: без подтверждённого канала пользователь должен
+     сам скопировать текст. Иначе «отправка» выглядит успешно, но отзыва нет. */
+  Promise.allSettled([fbSendBackend(txt), fbSendVK(txt)]).then(results=>{
     const be=results[0].status==='fulfilled'&&results[0].value;
     const vk=results[1].status==='fulfilled'&&results[1].value;
-    const cb=results[2].status==='fulfilled'&&results[2].value;
-
-    /* сохраняем в историю */
-    FB.history.unshift({rating:FB.rating,comment:$('fbText').value.trim(),ts:Date.now()});
-    fbSaveHistory();
-    fbRenderHistory();
-
-    /* статус */
-    let msg='✅ Спасибо! Отзыв сохранён';
-    if(be) msg+=' · отправлен на сервер';
-    else if(vk) msg+=' · отправлен через ВКонтакте';
-    else if(cb) msg+=' · скопирован в буфер обмена';
-    $('fbStatus').textContent=msg;
-
-    /* тост */
-    closeFeedback();
-    toast('💬 '+msg);
+    const sent=be||vk;
+    const item={rating:FB.rating,comment:$('fbText').value.trim(),ts:Date.now(),sent:!!sent};
+    FB.history.unshift(item);
+    fbSaveHistory(); fbRenderHistory();
     $('fbSend').disabled=false;
+    if(sent){
+      let msg='✅ Спасибо! Отзыв отправлен';
+      if(be) msg+=' на сервер'; else msg+=' через ВКонтакте';
+      $('fbStatus').textContent=msg;
+      closeFeedback(); toast('💬 '+msg);
+      return;
+    }
+    fbCopyToClipboard(txt).then(ok=>{
+      $('fbStatus').textContent=ok
+        ?'📋 Отправка недоступна — отзыв скопирован. Вставьте его в сообщение сообщества.'
+        :'⚠️ Отправка недоступна. Нажмите «Копировать текст» и отправьте отзыв вручную.';
+      toast(ok?'📋 Текст отзыва скопирован':'⚠️ Не удалось отправить или скопировать');
+    });
   });
 }
 
@@ -4435,7 +4461,8 @@ function vkVerifyLaunch(){
   const p={};
   VK_CTX.q.forEach((v,k)=>{ if(k==='sign'||/^vk_/.test(k)) p[k]=v; });
   if(!p.sign || typeof fetch!=='function') return Promise.resolve(false);
-  const base=(FB.cfg.backendUrl||location.origin).replace(/\/+$/,'');
+  const base=String(FB.cfg.backendUrl||'').replace(/\/+$/,'');
+  if(!base||base==='null') return Promise.resolve(false);
   return fetch(base+'/api/vk/verify',{
     method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(p)
   }).then(r=>r&&r.ok?r.json():null).then(d=>{
@@ -4447,15 +4474,18 @@ function vkVerifyLaunch(){
 }
 /* имя и аватар из ВК — персональные данные, поэтому только после согласия */
 function vkLoadUser(){
+  if(!S.consent) return Promise.resolve(false);
   const b=window.vkBridge;
-  if(!b) return;  /* ⏸ law: согласие не требуется — профиль грузим всегда */
-  vkVerifyLaunch();
-  try{ b.send('VKWebAppGetUserInfo',{}).then(setVKUser).catch(()=>{}); }catch(e){}
+  if(!b) return Promise.resolve(false);
+  return vkVerifyLaunch().then(()=>{
+    try{ return b.send('VKWebAppGetUserInfo',{}).then(setVKUser).then(()=>true).catch(()=>false); }
+    catch(e){ return false; }
+  });
 }
 function vkConnect(){
   const b=window.vkBridge; if(!b) return;
   try{ b.send('VKWebAppInit',{}).catch(()=>{}); }catch(e){}
-  vkLoadUser();
+  if(S.consent) vkLoadUser();
   try{
     b.subscribe(e=>{
       const detail=(e&&e.detail)||{};
@@ -7445,6 +7475,9 @@ function parseEntryMonths(){
 }
 
 /* ---------- персистентность: localStorage (zustand-подход для прототипа) ---------- */
+/* Снимок данных, а не живые массивы: applyBackup очищает и заполняет
+   глобальные массивы, поэтому без копии исходный бэкап тоже опустел бы. */
+function storeSnapshot(value){ return JSON.parse(JSON.stringify(value)); }
 const Store={
   KEY:'gd_state_v1',
   _t:null,
@@ -7452,18 +7485,21 @@ const Store={
   data(){
     return {v:SCHEMA_V,
       tasks:TASKS.map(t=>({id:t.id,title:t.title,sub:t.sub,done:t.done,where:t.where,place:t.place,day:t.day,month:t.month,year:t.year,status:t.status,src:t.src||'',srcKey:t.srcKey||''})),
-      entries:ENTRIES,
-      plants:VARIETIES,
-      plantings:PLANTINGS,
-      harvest:HARVEST,
-      seeds:SEEDS,
-      plan:S.plan2027,   /* севооборот по грядкам; план участка живёт в S.plans */
-      plots:PLOTS.map(p=>({id:p.id,name:p.name,area:p.area,type:p.type||'garden',desc:p.desc||'',cover:p.cover||'',size:p.size||null})),
-      plans:S.plans,
-      profile:S.profile,
-      s:{plot:S.plot,filter:S.filter,jMonth:S.jMonth,year:seasonYear(),calMonth:S.calMonth,calYear:S.calYear,calSel:S.calSel,
+      entries:storeSnapshot(ENTRIES),
+      plants:storeSnapshot(VARIETIES),
+      plantings:storeSnapshot(PLANTINGS),
+      harvest:storeSnapshot(HARVEST),
+      seeds:storeSnapshot(SEEDS),
+      shop:storeSnapshot(SHOP),
+      plan:storeSnapshot(S.plan2027),   /* севооборот по грядкам; план участка живёт в S.plans */
+      /* Не сокращаем объекты при сериализации: у участка есть meta (почва,
+         солнце, полив), а у посадки — клетки грядки. Иначе бэкап молча теряет данные. */
+      plots:storeSnapshot(PLOTS),
+      plans:storeSnapshot(S.plans),
+      profile:storeSnapshot(S.profile),
+      s:storeSnapshot({plot:S.plot,filter:S.filter,jMonth:S.jMonth,year:seasonYear(),calMonth:S.calMonth,calYear:S.calYear,calSel:S.calSel,
          rotSel:S.rotSel,sec:S.sec,streak:S.streak,frozen:S.frozen,obSeen:S.obSeen,units:S.units,
-         plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout,avatar:S.avatar,tourSeen:S.tourSeen,mode:S.mode}};
+         plantQ:S.plantQ,plantFilter:S.plantFilter,region:S.region,layout:S.layout,avatar:S.avatar,tourSeen:S.tourSeen,mode:S.mode})};
   },
   save(){
     const data=this.data();
@@ -7502,6 +7538,11 @@ const Store={
       toast('⚠️ Сохранение не распознано\nданные не тронуты');
       return false;
     }
+    try{ validateBackup(d); }catch(e){
+      copyStateBackup(raw,false);
+      toast('⚠️ Сохранение повреждено\nданные не тронуты');
+      return false;
+    }
     if(d.v===1) copyStateBackup(raw,true);
     /* пустой массив — тоже состояние (пустой «свой сад»), а не «оставить сиды» */
     if(Array.isArray(d.tasks)){
@@ -7515,6 +7556,14 @@ const Store={
     if(Array.isArray(d.plants)){
       VARIETIES.length=0;
       d.plants.forEach(v=>VARIETIES.push(v));
+    }
+    if(Array.isArray(d.seeds)){
+      SEEDS.length=0;
+      d.seeds.forEach(x=>SEEDS.push(x));
+    }
+    if(Array.isArray(d.shop)){
+      SHOP.length=0;
+      d.shop.forEach(x=>SHOP.push(x));
     }
     const hasPlantings=Array.isArray(d.plantings);
     if(hasPlantings){
@@ -7530,16 +7579,20 @@ const Store={
     /* участки, включая созданные плитками «Домашний огород» и «Комнатные» */
     if(Array.isArray(d.plots)&&d.plots.length){
       PLOTS.length=0;
-      d.plots.forEach(p=>PLOTS.push({id:p.id||'p'+PLOTS.length, name:p.name||'Участок', area:p.area||'', type:p.type||'garden', desc:p.desc||'', cover:p.cover||'', size:p.size||null}));
+      d.plots.forEach(p=>PLOTS.push(Object.assign({id:'p'+PLOTS.length,name:'Участок',area:'',type:'garden',desc:'',cover:'',size:null},p)));
       if(!(S.plot>=0&&S.plot<PLOTS.length)) S.plot=0;
     }
-    if(d.s) Object.keys(d.s).forEach(k=>{ if(d.s[k]!==undefined) S[k]=d.s[k]; });
+    if(d.s) Object.keys(d.s).forEach(k=>{
+      /* согласие — отдельный ключ, не должен восстанавливаться из бэкапа */
+      if(k!=='consent'&&k!=='consentAt'&&d.s[k]!==undefined) S[k]=d.s[k];
+    });
     /* D6: старый стор без S.year не наследует чужой год — syncToday даст TODAY.y */
     S.year=validYear(d.s&&d.s.year);
     /* старый стор без harvest: в демо возвращаем сид из hist, в своём саду — пусто */
     if(!hasHarvest && S.mode==='mine') HARVEST.length=0;
     if(!hasHarvest && S.mode!=='mine'){ HARVEST.length=0; SEED_DEMO.harvest.forEach(h=>HARVEST.push(JSON.parse(JSON.stringify(h)))); }
-    if(d.profile&&typeof d.profile==='object') S.profile={...(S.profile||{}),name:String(d.profile.name||'')};
+    if(d.profile&&typeof d.profile==='object') S.profile={...(S.profile||{}),...d.profile};
+    if(d.s&&d.s.profile&&typeof d.s.profile==='object') S.profile={...(S.profile||{}),...d.s.profile};
     /* распознаём только известные регионы и безопасные смещения */
     if(!REGIONS.some(r=>r.key===S.region)) S.region='mid';
     S.plans=sanitizePlans(d.plans||{});
@@ -8277,8 +8330,8 @@ function renderHeroHarvest(){
   /* чип-подпись на сцене: сколько урожаев закрыто и что растёт */
   const chip=$('heroChip');
   if(chip) chip.textContent = n>0
-    ? '🍎 '+n+' '+plural(n,'урожайная задача','урожайные задачи','урожайных задач')+' · деревце растёт'
-    : '🍎 закрой «сбор урожая» — посадим деревце';
+    ? '🍎 '+n+' '+plural(n,'урожай','урожая','урожаев')+' · деревце'
+    : '🍎 Закрой задачу → деревце';
 }
 /* питомец на сцене: до цветения — росток, после — цветущий куст */
 function syncHeroPet(){
@@ -8387,6 +8440,8 @@ function buddyPupilsInit(){ if(buddyPupilsInit.done) return; buddyPupilsInit.don
   }); },{passive:true}); }
 function buddySay(key,ms){
   const b=$('buddySay'); if(!b) return;
+  /* не разговариваем поверх модалки/шита: реплика не должна закрывать форму */
+  if(document.querySelector('.mwrap.on,.sheet.on,.obwrap.on,.cswrap.on,.tourwrap.on')) return;
   let pool=(BUDDY_LINES[key]||BUDDY_LINES.tap).slice();
   let avail=pool.filter(l=>!BUDDY.shown.includes(l));
   if(!avail.length){ BUDDY.shown=BUDDY.shown.filter(l=>!pool.includes(l)); avail=pool; }
@@ -8432,10 +8487,8 @@ function buddyInit(){
   const Qb=new URLSearchParams(location.search);
   const qp=Qb.get('pose'); if(qp&&BUDDY_IMG[qp]) buddyPose(qp);
   if(Qb.get('buddy')==='1'){ setTimeout(()=>buddySay('hello'),1200); return; } /* QA: ?buddy=1 — хелло при каждом запуске */
-  if(!BUDDY.hi){
-    BUDDY.hi=true; try{ localStorage.setItem('gd_buddyHi','1'); }catch(e){}
-    setTimeout(()=>{ const ow=$('obWrap'); if(ow&&ow.classList.contains('on')) return; buddySay('hello'); },2400);
-  }
+  /* Автоматического приветствия нет: оно перекрывало задачи и формы.
+     Кот по-прежнему реагирует на тап, задачи, полив и праздники. */
 }
 
 const HERO_SEASON={'winter':'❄️ Зима','spring':'🌱 Весна','summer':'☀️ Лето','autumn':'🍂 Осень'};
@@ -8655,6 +8708,7 @@ function isVisibleEl(el){
 function modalOpened(id){
   const el=document.getElementById(id); if(!el) return;
   if(el.classList.contains('on')) return;
+  const speech=$('buddySay'); if(speech) speech.classList.remove('show');
   const ae=document.activeElement;
   const hiddenWrap=ae&&ae.closest?ae.closest('.mwrap:not(.on),.obwrap:not(.on),.cswrap:not(.on),.tourwrap:not(.on),.sheet:not(.on)'):null;
   el._prevFocus=(ae&&ae!==document.body&&!el.contains(ae)&&!hiddenWrap&&isVisibleEl(ae))?ae:null;
@@ -8731,7 +8785,7 @@ function backupVersion(d){
 function validateBackup(d){
   const v=backupVersion(d);
   if(!v) throw new Error('not-diary');
-  ['tasks','entries','plants','plantings','harvest','plots'].forEach(k=>{
+  ['tasks','entries','plants','plantings','harvest','plots','seeds','shop'].forEach(k=>{
     if(d[k]!==undefined&&(!Array.isArray(d[k])||d[k].some(x=>!x||typeof x!=='object'||Array.isArray(x)))) throw new Error('not-diary');
   });
   if(Array.isArray(d.plantings)&&d.plantings.some(p=>p.qty!==undefined&&p.qty!==null&&(typeof p.qty!=='number'||!isFinite(p.qty)))) throw new Error('not-diary');
@@ -8747,19 +8801,26 @@ function validateBackup(d){
   });
   if(d.s&&d.s.mode!==undefined&&d.s.mode!=='demo'&&d.s.mode!=='mine') throw new Error('not-diary');
   const diary=Array.isArray(d.tasks)||Array.isArray(d.entries)||Array.isArray(d.plants)||Array.isArray(d.plots)
-    ||Array.isArray(d.plantings)||Array.isArray(d.harvest)
-    ||(d.s&&typeof d.s==='object')||(d.plans&&typeof d.plans==='object')||(d.plan&&typeof d.plan==='object');
+    ||Array.isArray(d.plantings)||Array.isArray(d.harvest)||Array.isArray(d.seeds)||Array.isArray(d.shop)
+    ||(d.s&&typeof d.s==='object')||(d.plans&&typeof d.plans==='object')||(d.plan&&typeof d.plan==='object')
+    ||(d.profile&&typeof d.profile==='object');
   if(!diary) throw new Error('not-diary');
   return v;
 }
 function applyBackup(d){
   validateBackup(d);
+  /* Защита от aliasing: вызывающий код может передать Store.data() или
+     другие живые ссылки. Работаем только с независимой копией. */
+  d=storeSnapshot(d);
   const hadPlantings=Array.isArray(d.plantings), hadPlants=Array.isArray(d.plants);
-  if(Array.isArray(d.tasks)&&d.tasks.length){
+  const hadHarvest=Array.isArray(d.harvest), hadSeeds=Array.isArray(d.seeds);
+  /* Пустой массив — осмысленное состояние: «очистить». Не путаем его с
+     отсутствующим полем в старом бэкапе, иначе теряем пользовательские данные. */
+  if(Array.isArray(d.tasks)){
     TASKS.length=0;
     d.tasks.forEach(t=>{ t._sub0=t.sub; TASKS.push(t); });
   }
-  if(Array.isArray(d.entries)&&d.entries.length){
+  if(Array.isArray(d.entries)){
     ENTRIES.length=0;
     d.entries.forEach(en=>ENTRIES.push(en));
   }
@@ -8773,23 +8834,33 @@ function applyBackup(d){
   if(s.obSeen!==undefined)S.obSeen=s.obSeen;
   if(s.units!==undefined)S.units=s.units==='ft'||s.units==='sm'?s.units:'m';
   if(s.mode==='demo'||s.mode==='mine')S.mode=s.mode;
+  /* остальные локальные настройки, которые уже есть в Store.data */
+  ['filter','jMonth','jq','plantQ','plantFilter','sec','rotSel','calMonth','calYear','calSel','tourSeen','avatar'].forEach(k=>{
+    if(s[k]!==undefined) S[k]=s[k];
+  });
   /* 📐 шаг 3.6: план и участки из бэкапа */
   if(d.plans&&typeof d.plans==='object') S.plans=sanitizePlans(d.plans);
   if(Array.isArray(d.plots)&&d.plots.length){
     PLOTS.length=0;
-    d.plots.forEach(p=>PLOTS.push({id:p.id||'p'+PLOTS.length, name:p.name||'Участок', area:p.area||'', type:p.type||'garden', desc:p.desc||'', cover:p.cover||'', size:p.size||null}));
+    d.plots.forEach(p=>PLOTS.push(Object.assign({id:'p'+PLOTS.length,name:'Участок',area:'',type:'garden',desc:'',cover:'',size:null},p)));
     if(!(S.plot>=0&&S.plot<PLOTS.length)) S.plot=0;
   }
-  if(Array.isArray(d.plants)&&d.plants.length){ VARIETIES.length=0; d.plants.forEach(v=>VARIETIES.push(v)); }
-  if(Array.isArray(d.plantings)){ PLANTINGS.length=0; d.plantings.forEach(p=>PLANTINGS.push(p)); }
+  if(Array.isArray(d.plants)){ VARIETIES.length=0; d.plants.forEach(v=>VARIETIES.push(v)); }
+  if(hadPlantings){ PLANTINGS.length=0; d.plantings.forEach(p=>PLANTINGS.push(p)); }
   else if(hadPlants){ PLANTINGS.length=0; }   /* старый бэкап: посадки из plants */
-  if(Array.isArray(d.harvest)){ HARVEST.length=0; d.harvest.forEach(h=>HARVEST.push(h)); }
-  if(Array.isArray(d.seeds)){ SEEDS.length=0; d.seeds.forEach(x=>SEEDS.push(x)); }
-  else if(S.mode==='mine') HARVEST.length=0;   /* старый бэкап своего сада: сборов нет */
-  else { HARVEST.length=0; SEED_DEMO.harvest.forEach(h=>HARVEST.push(JSON.parse(JSON.stringify(h)))); }
+  if(hadHarvest){ HARVEST.length=0; d.harvest.forEach(h=>HARVEST.push(h)); }
+  if(hadSeeds){ SEEDS.length=0; d.seeds.forEach(x=>SEEDS.push(x)); }
+  if(Array.isArray(d.shop)){ SHOP.length=0; d.shop.forEach(x=>SHOP.push(x)); }
+  /* Только legacy-бэкап без поля harvest получает демо-сид. Полный экспорт
+     с harvest:[] должен остаться пустым, а не превращаться в демо-урожай. */
+  if(!hadHarvest){
+    if(S.mode==='mine') HARVEST.length=0;
+    else { HARVEST.length=0; SEED_DEMO.harvest.forEach(h=>HARVEST.push(JSON.parse(JSON.stringify(h)))); }
+  }
   if(d.plan&&typeof d.plan==='object') S.plan2027=d.plan;
   else if(d.rotation&&typeof d.rotation==='object') S.plan2027=d.rotation;   /* сторы после переименования */
-  if(d.profile&&typeof d.profile==='object') S.profile={...(S.profile||{}),name:String(d.profile.name||'')};
+  if(d.profile&&typeof d.profile==='object') S.profile={...(S.profile||{}),...d.profile};
+  if(s.profile&&typeof s.profile==='object') S.profile={...(S.profile||{}),...s.profile};
   /* миграция — после планов/участков, чтобы placeId искался в новых данных */
   parseEntryMonths(); migrateState(hadPlants&&!hadPlantings); sanitizePlantingCells();
   syncToday(); demoBanner();
@@ -9055,12 +9126,13 @@ function heroSeason(){
 }
 renderHome(); renderJournal(); renderCal(); renderRot(); renderPet(); renderJMonths(); renderHero(); renderHeroCap(); syncHeroPet(); renderPlants(); renderProfile(); renderAchCard();
 if(TITLES[S.tab]){ $('barTitle').textContent=TITLES[S.tab][0]; $('barSub').textContent=subtitleFor(S.tab); }
-layApply(); layMode(); vkBoot();
-/* ⏸ law: sync-кнопка скрыта — сервер не трогаем до подтверждения */
+layApply(); layMode();
+if(!consentNeeded()) vkBoot();
 /* UX-14: сброс отложенного save() при уходе со страницы */
 window.addEventListener('pagehide',()=>Store.flush());
 document.addEventListener('visibilitychange',()=>{ if(document.hidden) Store.flush(); });
-/* первый запуск: онбординг (в preview не показываем — ?ob=1 принудительно) */
+/* первый запуск: локальный режим открывает онбординг сразу;
+   fresh=1/consent=1 — принудительно проверяем экран согласия */
 const Q=new URLSearchParams(location.search);
 applyHeroTime(Q.get('time')||null); /* ?time=day|eve|night — для демо и QA */
 
@@ -9068,11 +9140,14 @@ catInit(); catWire(); buddyInit(); /* 🐱 кот-домовой в сцене +
 /* C0: ?ob=1 при первом запуске — показываем шаг 0 выбора режима, даже если
    режим уже решён флагом ?mine=1/?demo=1 (QA и скриншоты приветствия) */
 if(Q.get('ob')==='1' && !S.obSeen && !restored) S.modeAsk=true;
-if(Q.get('ob')==='1') obOpen();
+if(consentNeeded()){
+  /* Данные ещё не загружены: до согласия не показываем дневник и не запускаем VK. */
+  if(!S.obSeen && !restored) S.modeAsk=true;
+  $('app').setAttribute('aria-hidden','true');
+  consentOpen();
+} else if(Q.get('ob')==='1') obOpen();
 else if(!S.obSeen && !restored && location.protocol!=='file:') obOpen();
-if(Q.get('tour')==='1') tourOpen();   /* 🎓 ?tour=1 — принудительный запуск (демо/QA) */
-/* ⏸ law: consent-gate выключен; экран только через ?consent=1 для скриншота */
-if(Q.get('consent')==='1') consentOpen();
+if(Q.get('tour')==='1'&&!consentNeeded()) tourOpen();   /* 🎓 ?tour=1 — принудительный запуск (демо/QA) */
 if(Q.get('tab')&&TITLES[Q.get('tab')]) setTab(Q.get('tab'));
 if(Q.get('sec')==='rot'&&Q.get('tab')!=='plot'){ setTab('plot'); setSec('rot'); }
 else if(Q.get('sec')==='rot'){ setSec('rot'); }
