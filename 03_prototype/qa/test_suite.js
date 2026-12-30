@@ -5302,9 +5302,9 @@ t('54.2 K-18: manifest — standalone, иконки 192/512, start_url',()=>{
   const sizes=m.icons.map(i=>i.sizes).join(',');
   return (m.display==='standalone'&&m.start_url==='./index.html'&&sizes.includes('192x192')&&sizes.includes('512x512'))?{ok:1}:{ok:0,got:sizes+' '+m.display};
 });
-t('54.3 K-18: sw.js — кэш v18, прекеш index+иконок, регистрация в index.html',()=>{
+t('54.3 K-18: sw.js — кэш v19, прекеш index+иконок, регистрация в index.html',()=>{
   const sw=fs.readFileSync(path.join(__dirname,'..','sw.js'),'utf8');
-  return (sw.includes("gd-cache-v18")&&sw.includes("'./index.html'")&&sw.includes('icon-512.png')
+  return (sw.includes("gd-cache-v19")&&sw.includes("'./index.html'")&&sw.includes('icon-512.png')
     && html.includes("navigator.serviceWorker.register('./sw.js')"))?{ok:1}:{ok:0,got:'sw'};
 });
 t('54.4 K-18: кнопка 📲 installBtn + beforeinstallprompt',()=>{
